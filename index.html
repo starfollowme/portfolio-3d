@@ -29,9 +29,6 @@
       <button id="btn-feedback" class="pill-btn" type="button">
         <span data-i18n="feedbackBtn">Feedback</span>
       </button>
-      <button id="btn-admin" class="pill-btn" type="button" title="Owner Admin Inbox (/admin)">
-        <span>🔒 Admin</span>
-      </button>
       <button id="btn-archive" class="pill-btn pill-accent" type="button">
         <span data-i18n="archiveBtn">22 Proyek</span>
       </button>
@@ -198,15 +195,15 @@
       <div class="feedback-modal-body">
         <!-- Login View -->
         <form id="admin-login-form" class="feedback-form">
-          <p style="margin:0;font-size:13px;color:var(--muted)">Login dengan akun Supabase kamu (<code>irhammuhamad124@gmail.com</code>) untuk melihat & mengelola semua feedback masuk.</p>
+          <p style="margin:0;font-size:13px;color:var(--muted)">Login dengan akun admin untuk membuka & mengelola inbox feedback.</p>
           <div class="feedback-row">
             <label class="field">
               <span>Email</span>
-              <input id="admin-email" type="email" required value="irhammuhamad124@gmail.com" />
+              <input id="admin-email" type="email" required placeholder="Email admin..." autocomplete="username" />
             </label>
             <label class="field">
               <span>Password</span>
-              <input id="admin-pass" type="password" required placeholder="Password admin..." />
+              <input id="admin-pass" type="password" required placeholder="Password admin..." autocomplete="current-password" />
             </label>
           </div>
           <div class="feedback-submit-row">
