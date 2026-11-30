@@ -650,6 +650,7 @@ adminLoginForm.addEventListener('submit', async (e) => {
   loadAdminInbox();
 });
 
+document.getElementById('btn-admin').addEventListener('click', openAdminModal);
 document.getElementById('btn-close-admin').addEventListener('click', closeAdminModal);
 document.getElementById('admin-backdrop').addEventListener('click', closeAdminModal);
 document.getElementById('btn-admin-refresh').addEventListener('click', loadAdminInbox);
