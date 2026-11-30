@@ -11,6 +11,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createEnvironment, U } from './three/env.js';
 import { buildWorld } from './three/world.js';
 import { ALL_REPOS, CHAPTERS, PROFILE } from './data/portfolio.js';
+import { fetchFeedback, isSupabaseConfigured, submitFeedback } from './lib/supabase.js';
 
 const params = new URLSearchParams(location.search);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -25,6 +26,14 @@ let activeChapterIdx = 0;
 const UI_TEXT = {
   id: {
     aboutBtn: 'Profil & Stats',
+    feedbackBtn: 'Feedback',
+    feedbackTitle: 'Feedback & Kesan Pengunjung',
+    fbName: 'Nama',
+    fbRole: 'Peran / Asal (Opsional)',
+    fbRating: 'Rating Portofolio 3D',
+    fbMessage: 'Pesan / Masukan',
+    fbSubmit: 'Kirim Feedback',
+    fbWallTitle: 'Feedback Terbaru',
     archiveBtn: '22 Proyek',
     exploreBtn: 'Explore 3D',
     exploreActive: 'Story Mode',
@@ -44,6 +53,14 @@ const UI_TEXT = {
   },
   en: {
     aboutBtn: 'Profile & Stats',
+    feedbackBtn: 'Feedback',
+    feedbackTitle: 'Visitor Feedback & Guestbook',
+    fbName: 'Name',
+    fbRole: 'Role / Origin (Optional)',
+    fbRating: '3D Portfolio Rating',
+    fbMessage: 'Message / Feedback',
+    fbSubmit: 'Send Feedback',
+    fbWallTitle: 'Recent Feedback',
     archiveBtn: '22 Projects',
     exploreBtn: 'Explore 3D',
     exploreActive: 'Story Mode',
@@ -258,9 +275,9 @@ function renderStory() {
             idx === CHAPTERS.length - 1
               ? `
             <div class="cta-row">
-              <button class="cta-btn" data-open-archive="all" type="button">${t.viewAll}</button>
+              <button class="cta-btn" data-open-feedback="1" type="button">${t.fbSubmit}</button>
+              <button class="cta-btn cta-secondary" data-open-archive="all" type="button">${t.viewAll}</button>
               <a class="cta-btn cta-secondary" href="mailto:${PROFILE.email}">${t.contactMe}</a>
-              <a class="cta-btn cta-secondary" href="${PROFILE.githubUrl}" target="_blank" rel="noopener noreferrer">${t.githubProfile}</a>
             </div>`
               : ''
           }
@@ -276,6 +293,9 @@ function renderStory() {
 
   storyEl.querySelectorAll('[data-open-archive]').forEach((btn) => {
     btn.addEventListener('click', () => openArchive(btn.dataset.openArchive));
+  });
+  storyEl.querySelectorAll('[data-open-feedback]').forEach((btn) => {
+    btn.addEventListener('click', openFeedbackModal);
   });
   storyEl.querySelectorAll('[data-open-project]').forEach((btn) => {
     btn.addEventListener('click', () => openProjectModal(btn.dataset.openProject));
@@ -447,6 +467,132 @@ document.getElementById('btn-about').addEventListener('click', openAboutModal);
 document.getElementById('btn-close-about').addEventListener('click', closeAboutModal);
 document.getElementById('about-backdrop').addEventListener('click', closeAboutModal);
 
+// ---- Feedback & Guestbook Modal (Supabase)
+const feedbackModal = document.getElementById('feedback-modal');
+const feedbackForm = document.getElementById('feedback-form');
+const feedbackList = document.getElementById('feedback-list');
+const feedbackCount = document.getElementById('fb-count');
+const feedbackStatus = document.getElementById('fb-status');
+const feedbackWarn = document.getElementById('feedback-config-warn');
+const feedbackSubmitBtn = document.getElementById('fb-submit');
+const starButtons = [...document.querySelectorAll('#fb-stars button')];
+let selectedRating = 5;
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function updateStarsUI(val) {
+  selectedRating = val;
+  starButtons.forEach((b) => {
+    const n = Number(b.dataset.star);
+    b.classList.toggle('is-lit', n <= selectedRating);
+    b.setAttribute('aria-pressed', String(n === selectedRating));
+  });
+}
+starButtons.forEach((b) => b.addEventListener('click', () => updateStarsUI(Number(b.dataset.star))));
+updateStarsUI(5);
+
+function renderFeedbackItems(items) {
+  feedbackCount.textContent = String(items.length);
+  if (!items.length) {
+    feedbackList.innerHTML = `<p style="margin:0;font-size:13px;color:var(--muted)">${
+      lang === 'id' ? 'Belum ada feedback. Jadilah yang pertama memberi masukan!' : 'No feedback yet. Be the first to leave a note!'
+    }</p>`;
+    return;
+  }
+  feedbackList.innerHTML = items
+    .map((item) => {
+      const stars = '★'.repeat(item.rating || 5) + '☆'.repeat(5 - (item.rating || 5));
+      const dt = item.created_at
+        ? new Date(item.created_at).toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+        : '';
+      return `
+        <article class="fb-item">
+          <div class="fb-item-head">
+            <div>
+              <span class="fb-author">${escapeHtml(item.name)}</span>
+              ${item.role ? `<span class="fb-role">· ${escapeHtml(item.role)}</span>` : ''}
+            </div>
+            <span class="fb-stars-view" aria-label="${item.rating} stars">${stars}</span>
+          </div>
+          <p class="fb-msg">${escapeHtml(item.message)}</p>
+          ${dt ? `<div class="fb-date">${dt}</div>` : ''}
+        </article>`;
+    })
+    .join('');
+}
+
+async function loadFeedbackWall() {
+  if (!isSupabaseConfigured) {
+    feedbackWarn.hidden = false;
+    feedbackWarn.innerHTML =
+      lang === 'id'
+        ? '<strong>Supabase belum terhubung.</strong> Tambahkan <code>VITE_SUPABASE_URL</code> dan <code>VITE_SUPABASE_ANON_KEY</code> di Vercel Environment Variables (atau <code>.env.local</code>) lalu jalankan <code>supabase/schema.sql</code> di Supabase SQL Editor.'
+        : '<strong>Supabase is not configured yet.</strong> Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> in Vercel Environment Variables (or <code>.env.local</code>) and run <code>supabase/schema.sql</code>.';
+    renderFeedbackItems([]);
+    return;
+  }
+  feedbackWarn.hidden = true;
+  feedbackList.innerHTML = `<p style="margin:0;font-size:13px;color:var(--muted)">${lang === 'id' ? 'Memuat feedback...' : 'Loading feedback...'}</p>`;
+  const { data, error } = await fetchFeedback(30);
+  if (error) {
+    feedbackList.innerHTML = `<p style="margin:0;font-size:13px;color:#fda4af">${
+      lang === 'id' ? 'Gagal memuat dari Supabase. Pastikan tabel portfolio_feedback sudah dibuat.' : 'Failed to load from Supabase. Ensure table portfolio_feedback exists.'
+    }</p>`;
+    return;
+  }
+  renderFeedbackItems(data);
+}
+
+function openFeedbackModal() {
+  feedbackStatus.textContent = '';
+  feedbackStatus.classList.remove('is-error');
+  feedbackModal.hidden = false;
+  loadFeedbackWall();
+}
+
+function closeFeedbackModal() {
+  feedbackModal.hidden = true;
+}
+
+feedbackForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  feedbackStatus.classList.remove('is-error');
+  if (!isSupabaseConfigured) {
+    feedbackStatus.classList.add('is-error');
+    feedbackStatus.textContent = lang === 'id' ? 'Set env Supabase dulu ya!' : 'Configure Supabase env vars first!';
+    return;
+  }
+  const name = document.getElementById('fb-name').value.trim();
+  const role = document.getElementById('fb-role').value.trim();
+  const message = document.getElementById('fb-message').value.trim();
+  if (name.length < 2 || message.length < 3) return;
+
+  feedbackSubmitBtn.disabled = true;
+  feedbackStatus.textContent = lang === 'id' ? 'Mengirim...' : 'Sending...';
+  const { error } = await submitFeedback({ name, role, rating: selectedRating, message });
+  feedbackSubmitBtn.disabled = false;
+
+  if (error) {
+    feedbackStatus.classList.add('is-error');
+    feedbackStatus.textContent = lang === 'id' ? 'Gagal kirim. Cek RLS / tabel Supabase.' : 'Submit failed. Check Supabase table/RLS.';
+    return;
+  }
+  feedbackForm.reset();
+  updateStarsUI(5);
+  feedbackStatus.textContent = lang === 'id' ? '✓ Terima kasih atas feedback-nya!' : '✓ Thank you for your feedback!';
+  loadFeedbackWall();
+});
+
+document.getElementById('btn-feedback').addEventListener('click', openFeedbackModal);
+document.getElementById('btn-close-feedback').addEventListener('click', closeFeedbackModal);
+document.getElementById('feedback-backdrop').addEventListener('click', closeFeedbackModal);
+
 function openArchive(cat = 'all') {
   currentCat = cat;
   document.querySelectorAll('#archive-filters button').forEach((b) => {
@@ -525,7 +671,8 @@ autoLightBtn.addEventListener('click', () => {
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key === 'Escape') {
-    if (!projectModal.hidden) closeProjectModal();
+    if (!feedbackModal.hidden) closeFeedbackModal();
+    else if (!projectModal.hidden) closeProjectModal();
     else if (!aboutModal.hidden) closeAboutModal();
     else if (!archiveModal.hidden) closeArchive();
   }
