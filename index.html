@@ -1,181 +1,180 @@
 <!doctype html>
 <html lang="id">
-
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon"
-    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%230b1220'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='%2338bdf8' font-family='sans-serif' font-weight='700' font-size='28'>MI</text></svg>" />
-  <title>Muhammad Irham Bachtiar (@starfollowme) · 3D Story Portfolio</title>
-  <meta name="description"
-    content="Interactive 3D architectural story portfolio of Muhammad Irham Bachtiar (@starfollowme) — 22 web & mobile repositories across Next.js, Laravel, Flutter, and Kotlin." />
+  <meta name="theme-color" content="#f6f2eb" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23f6f2eb'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%23252d31' font-family='Georgia,serif' font-size='30'>M</text></svg>" />
+  <title>Muhammad Irham Bachtiar · Architectural 3D Portfolio</title>
+  <meta name="description" content="Full-Stack Web & Mobile Developer in Bandung — 22 repositories across Next.js, Laravel, Flutter, and Kotlin, presented as an interactive 3D architectural study." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
-
 <body>
-  <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
-  <canvas id="gl" tabindex="0" aria-label="Interactive 3D Story Portfolio of Muhammad Irham Bachtiar"></canvas>
-
-  <!-- Top Navigation Bar -->
-  <header class="topbar">
-    <a class="brand" href="#chapter-prologue">
-      <img class="brand-avatar" src="https://avatars.githubusercontent.com/u/145471861?v=4"
-        alt="Muhammad Irham Bachtiar" width="36" height="36" />
-      <span class="brand-text">
-        <strong>Muhammad Irham Bachtiar</strong>
-        <small>@starfollowme · Bandung</small>
-      </span>
-    </a>
-
-    <div class="top-actions">
-      <button id="btn-lang" class="pill-btn" type="button" aria-label="Toggle language">ID / EN</button>
-      <button id="btn-about" class="pill-btn" type="button">
-        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-3.6 5-5 8-5s6.4 1.4 8 5"/></svg>
-        <span data-i18n="aboutBtn">Profil & Stats</span>
-      </button>
-      <button id="btn-feedback" class="pill-btn" type="button">
-        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        <span data-i18n="feedbackBtn">Feedback</span>
-      </button>
-      <button id="btn-admin" class="pill-btn" type="button" title="Admin Inbox" aria-label="Admin Inbox">
-        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <span>Admin</span>
-      </button>
-      <button id="btn-archive" class="pill-btn pill-accent" type="button">
-        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-        <span data-i18n="archiveBtn">22 Proyek</span>
-      </button>
-      <button id="btn-explore" class="pill-btn" type="button" aria-pressed="false">
-        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-        <span data-i18n="exploreBtn">Explore 3D</span>
-      </button>
+  <!-- Plaster Preloader (Made Good style) -->
+  <div id="loader" class="preloader" aria-hidden="true">
+    <div class="preloader__inner">
+      <span class="preloader__name">Muhammad Irham</span>
+      <span class="preloader__line"></span>
     </div>
+  </div>
+
+  <!-- Minimalist Architectural Site Header -->
+  <header class="site-header">
+    <a class="wordmark" href="#top">Muhammad Irham</a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="#build-section" data-i18n="navStory">Story</a>
+      <a href="#library-section"><span data-i18n="navLibrary">Library</span><sup>22</sup></a>
+      <button id="btn-about" class="nav-link-btn" type="button" data-i18n="aboutBtn">About</button>
+      <button id="btn-feedback" class="nav-link-btn" type="button" data-i18n="feedbackBtn">Feedback</button>
+      <button id="btn-admin" class="nav-link-btn" type="button">Admin</button>
+      <button id="btn-lang" class="lang-pill" type="button" aria-label="Switch language">ID / EN</button>
+    </nav>
+    <span class="site-header__line" aria-hidden="true"></span>
   </header>
 
-  <!-- Right Chapter Progress Rail -->
-  <nav id="chapter-rail" class="chapter-rail" aria-label="Story chapters"></nav>
-
-  <!-- Scrollable Story Container -->
-  <main id="story-scroll" class="story-scroll" aria-label="Portfolio story"></main>
-
-  <!-- Explore Mode Hint Banner -->
-  <div id="explore-banner" class="explore-banner" hidden>
-    <span data-i18n="exploreHint">Mode Bebas Aktif — Drag untuk orbit, scroll untuk zoom</span>
-    <button id="btn-exit-explore" class="pill-btn pill-accent" type="button" data-i18n="backStory">Kembali ke
-      Story</button>
-  </div>
-
-  <!-- Bottom-Left Live Telemetry HUD -->
-  <div id="hud-telemetry" class="hud-telemetry" aria-hidden="true">
-    <span class="hud-dot"></span>
-    <span id="hud-sector">SECTOR 00 · NEON GATE PLAZA</span>
-    <span class="hud-sep">|</span>
-    <span id="hud-fps">60 FPS</span>
-  </div>
-
-  <!-- Hover Tooltip for Clickable 3D Billboards -->
-  <div id="billboard-tip" class="billboard-tip" hidden></div>
-
-  <!-- Bottom Lighting Mood Bar -->
-  <nav class="light-bar" aria-label="Scene lighting">
-    <button data-light="cyber" type="button">TokyoNight</button>
-    <button data-light="rain" type="button">Midnight</button>
-    <button data-light="dawn" type="button">Neon Dawn</button>
-    <button id="btn-auto-light" type="button" aria-pressed="true" title="Sync lighting with story chapter">Auto</button>
-  </nav>
-
-  <!-- All 22 Repositories Drawer / Modal -->
-  <div id="archive-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="archive-title">
-    <div class="modal-backdrop" id="archive-backdrop"></div>
-    <section class="modal-panel">
-      <header class="modal-header">
-        <div>
-          <p class="eyebrow">GITHUB.COM/STARFOLLOWME</p>
-          <h2 id="archive-title" data-i18n="archiveTitle">Arsip Lengkap 22 Repositori</h2>
+  <main id="top">
+    <!--Editorial Opening Lead (Stoke Newington Loft calm architectural intro) -->
+    <section class="opening-lead">
+      <div class="opening-lead__inner">
+        <p class="label label--muted">BANDUNG, INDONESIA · @STARFOLLOWME · 2024—2026</p>
+        <h1 class="display-headline" data-i18n="heroHeadline">
+          Full-stack web &amp; mobile systems, built with clean structure left on show.
+        </h1>
+        <div class="facts-strip">
+          <div><span class="label label--muted">Developer</span><strong>Muhammad Irham Bachtiar</strong></div>
+          <div><span class="label label--muted">Core Stack</span><strong>Next.js · Laravel · Flutter · Kotlin</strong></div>
+          <div><span class="label label--muted">Public Library</span><strong>22 Repositories</strong></div>
+          <div><span class="label label--muted">Interactive Study</span><strong data-i18n="heroCue">Scroll to open the house ↓</strong></div>
         </div>
-        <button id="btn-close-archive" class="icon-close" type="button" aria-label="Close">✕</button>
-      </header>
+      </div>
+    </section>
 
-      <div class="modal-controls">
-        <div class="filter-tabs" id="archive-filters" role="tablist">
-          <button data-cat="all" aria-selected="true" type="button">All (22)</button>
-          <button data-cat="laravel" aria-selected="false" type="button">Laravel / PHP</button>
-          <button data-cat="nextjs" aria-selected="false" type="button">Next.js / TS</button>
-          <button data-cat="mobile" aria-selected="false" type="button">Flutter / Kotlin</button>
-          <button data-cat="web" aria-selected="false" type="button">Web / UI</button>
+    <!-- ACT I: Pinned 3D Architectural Cutaway Stage (madegood.space data-build style) -->
+    <section id="build-section" class="build">
+      <div class="build__stage">
+        <canvas id="gl" class="build__canvas" tabindex="0" aria-label="Interactive 3D architectural cutaway house"></canvas>
+
+        <!-- Subtle Stage Controls (Light & Free 3D Orbit) -->
+        <div class="stage-controls">
+          <div class="light-pills" role="group" aria-label="Daylight angle">
+            <button data-light="daylight" type="button" aria-pressed="true">Daylight</button>
+            <button data-light="lowSun" type="button" aria-pressed="false">Low sun</button>
+            <button data-light="dusk" type="button" aria-pressed="false">Overcast</button>
+            <button id="btn-auto-light" type="button" aria-pressed="true">Auto</button>
+          </div>
+          <button id="btn-explore" class="orbit-btn" type="button" aria-pressed="false">
+            <span data-i18n="exploreBtn">Orbit 3D model</span>
+          </button>
         </div>
-        <input id="archive-search" class="search-input" type="search" placeholder="Cari repo atau stack..."
-          autocomplete="off" />
+
+        <div id="explore-banner" class="explore-banner" hidden>
+          <span data-i18n="exploreHint">Drag to orbit · Scroll to zoom · Click a room to open project</span>
+          <button id="btn-exit-explore" class="orbit-btn is-active" type="button" data-i18n="backStory">Return to story</button>
+        </div>
+
+        <div id="billboard-tip" class="part-tooltip" hidden></div>
       </div>
 
-      <div id="archive-grid" class="archive-grid"></div>
+      <!-- Scrolling Architectural Chapters overlaying the sticky 3D stage -->
+      <ol id="story-scroll" class="chapters"></ol>
     </section>
-  </div>
 
-  <!-- Project Documentation & Visual Preview Modal -->
+    <!-- ACT II: Complete 22-Repository Editorial Library (madegood.space /library/ style) -->
+    <section id="library-section" class="library-section">
+      <div class="library__inner">
+        <header class="library__head">
+          <div>
+            <p class="label label--muted">INDEX · GITHUB.COM/STARFOLLOWME</p>
+            <h2 class="section-serif" data-i18n="archiveTitle">Project Library</h2>
+          </div>
+          <div class="library__controls">
+            <input id="archive-search" class="plaster-search" type="search" placeholder="Describe what you're after (Next.js, Laravel, Flutter...)" autocomplete="off" />
+            <div class="filter-tabs" id="archive-filters" role="tablist">
+              <button data-cat="all" aria-selected="true" type="button">All<sup>22</sup></button>
+              <button data-cat="laravel" aria-selected="false" type="button">Laravel<sup>8</sup></button>
+              <button data-cat="nextjs" aria-selected="false" type="button">Next.js<sup>7</sup></button>
+              <button data-cat="mobile" aria-selected="false" type="button">Mobile<sup>3</sup></button>
+              <button data-cat="web" aria-selected="false" type="button">Web<sup>4</sup></button>
+            </div>
+          </div>
+        </header>
+
+        <div id="archive-grid" class="library-grid"></div>
+      </div>
+    </section>
+
+    <!-- Minimalist Architectural Footer -->
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <div>
+          <p class="wordmark">Muhammad Irham Bachtiar</p>
+          <p class="label label--muted">Bandung, Indonesia · Full-Stack Web &amp; Mobile Developer</p>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/starfollowme" target="_blank" rel="noopener noreferrer">GitHub (@starfollowme)</a>
+          <a href="mailto:irhammuhamad124@gmail.com">irhammuhamad124@gmail.com</a>
+          <button type="button" class="nav-link-btn" id="btn-footer-feedback" data-i18n="fbSubmit">Send Feedback</button>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- STOKE NEWINGTON LOFT STYLE PROJECT CASE-STUDY SHEET -->
   <div id="project-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
     <div class="modal-backdrop" id="project-backdrop"></div>
-    <section class="modal-panel project-panel">
-      <header class="modal-header">
-        <div>
-          <p class="eyebrow" id="project-modal-meta">PROJECT DOCUMENTATION</p>
-          <h2 id="project-modal-title">Project</h2>
-        </div>
-        <button id="btn-close-project" class="icon-close" type="button" aria-label="Close">✕</button>
+    <article class="modal-sheet project-sheet">
+      <header class="sheet-topbar">
+        <p class="label label--muted"><span data-i18n="navLibrary">Library</span> &nbsp;/&nbsp; <span id="project-modal-crumb">Project</span></p>
+        <button id="btn-close-project" class="sheet-close" type="button" aria-label="Close">Close ✕</button>
       </header>
-      <div id="project-modal-body" class="project-modal-body"></div>
-    </section>
+      <div id="project-modal-body" class="sheet-scroll"></div>
+    </article>
   </div>
 
-  <!-- About & GitHub Stats Modal -->
+  <!-- ABOUT & GITHUB STATS SHEET -->
   <div id="about-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
     <div class="modal-backdrop" id="about-backdrop"></div>
-    <section class="modal-panel about-panel">
-      <header class="modal-header">
-        <div>
-          <p class="eyebrow">DEVELOPER PROFILE · BANDUNG</p>
-          <h2 id="about-modal-title">Muhammad Irham Bachtiar</h2>
-        </div>
-        <button id="btn-close-about" class="icon-close" type="button" aria-label="Close">✕</button>
+    <section class="modal-sheet">
+      <header class="sheet-topbar">
+        <p class="label label--muted">ABOUT · BANDUNG, INDONESIA</p>
+        <button id="btn-close-about" class="sheet-close" type="button">Close ✕</button>
       </header>
-      <div id="about-modal-body" class="about-modal-body"></div>
+      <div class="sheet-scroll">
+        <h2 id="about-modal-title" class="section-serif" style="margin:0 0 18px">Muhammad Irham Bachtiar</h2>
+        <div id="about-modal-body" class="about-body"></div>
+      </div>
     </section>
   </div>
 
-  <!-- Private Feedback Modal (Supabase Write-Only) -->
+  <!-- PRIVATE FEEDBACK SHEET (Supabase Write-Only) -->
   <div id="feedback-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title">
     <div class="modal-backdrop" id="feedback-backdrop"></div>
-    <section class="modal-panel feedback-panel">
-      <header class="modal-header">
-        <div>
-          <p class="eyebrow">PRIVATE FEEDBACK · DIRECT TO IRHAM</p>
-          <h2 id="feedback-modal-title" data-i18n="feedbackTitle">Kirim Feedback Privat</h2>
-        </div>
-        <button id="btn-close-feedback" class="icon-close" type="button" aria-label="Close">✕</button>
+    <section class="modal-sheet narrow-sheet">
+      <header class="sheet-topbar">
+        <p class="label label--muted">PRIVATE NOTE · SUPABASE</p>
+        <button id="btn-close-feedback" class="sheet-close" type="button">Close ✕</button>
       </header>
-      <div class="feedback-modal-body">
+      <div class="sheet-scroll">
+        <h2 id="feedback-modal-title" class="section-serif" style="margin:0 0 8px" data-i18n="feedbackTitle">Kirim Feedback Privat</h2>
+        <p class="muted-copy" data-i18n="fbPrivateNote">Pesan kamu bersifat privat dan hanya dibaca langsung oleh Muhammad Irham Bachtiar.</p>
         <div id="feedback-config-warn" class="feedback-warn" hidden></div>
 
-        <p style="margin:0;font-size:13px;color:var(--muted)" data-i18n="fbPrivateNote">
-          🔒 Pesan kamu bersifat privat dan hanya bisa dibaca oleh Muhammad Irham Bachtiar.
-        </p>
-
-        <form id="feedback-form" class="feedback-form">
-          <div class="feedback-row">
+        <form id="feedback-form" class="plaster-form">
+          <div class="form-two-col">
             <label class="field">
-              <span data-i18n="fbName">Nama</span>
+              <span class="label" data-i18n="fbName">Nama</span>
               <input id="fb-name" type="text" required minlength="2" maxlength="60" placeholder="Nama kamu..." />
             </label>
             <label class="field">
-              <span data-i18n="fbRole">Peran / Asal (Opsional)</span>
-              <input id="fb-role" type="text" maxlength="60" placeholder="Recruiter, Dev, Teman..." />
+              <span class="label" data-i18n="fbRole">Peran / Instansi</span>
+              <input id="fb-role" type="text" maxlength="60" placeholder="Recruiter, Engineer, Klien..." />
             </label>
           </div>
 
           <div class="field">
-            <span data-i18n="fbRating">Rating Portofolio 3D</span>
+            <span class="label" data-i18n="fbRating">Rating Portofolio</span>
             <div id="fb-stars" class="star-picker" role="radiogroup" aria-label="Rating">
               <button type="button" data-star="1" aria-pressed="false">★</button>
               <button type="button" data-star="2" aria-pressed="false">★</button>
@@ -186,61 +185,55 @@
           </div>
 
           <label class="field">
-            <span data-i18n="fbMessage">Pesan / Masukan</span>
-            <textarea id="fb-message" rows="4" required minlength="3" maxlength="500"
-              placeholder="Tulis masukan atau kesan kamu tentang portofolio ini..."></textarea>
+            <span class="label" data-i18n="fbMessage">Pesan / Masukan</span>
+            <textarea id="fb-message" rows="4" required minlength="3" maxlength="500" placeholder="Tulis kesan atau masukan kamu..."></textarea>
           </label>
 
-          <div class="feedback-submit-row">
+          <div class="form-actions">
             <span id="fb-status" class="fb-status" role="status"></span>
-            <button id="fb-submit" class="cta-btn" type="submit" data-i18n="fbSubmit">Kirim Feedback</button>
+            <button id="fb-submit" class="solid-btn" type="submit" data-i18n="fbSubmit">Kirim Feedback</button>
           </div>
         </form>
       </div>
     </section>
   </div>
 
-  <!-- Private Owner Admin Inbox Modal (open via ?admin or Ctrl+Shift+A) -->
+  <!-- PRIVATE OWNER ADMIN INBOX SHEET (/admin) -->
   <div id="admin-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
     <div class="modal-backdrop" id="admin-backdrop"></div>
-    <section class="modal-panel feedback-panel">
-      <header class="modal-header">
-        <div>
-          <p class="eyebrow">OWNER INBOX · PRIVATE</p>
-          <h2 id="admin-modal-title">Inbox Feedback Irham</h2>
-        </div>
-        <button id="btn-close-admin" class="icon-close" type="button" aria-label="Close">✕</button>
+    <section class="modal-sheet narrow-sheet">
+      <header class="sheet-topbar">
+        <p class="label label--muted">OWNER INBOX · PRIVATE</p>
+        <button id="btn-close-admin" class="sheet-close" type="button">Close ✕</button>
       </header>
-      <div class="feedback-modal-body">
-        <!-- Login View -->
-        <form id="admin-login-form" class="feedback-form">
-          <p style="margin:0;font-size:13px;color:var(--muted)">Login dengan akun admin untuk membuka & mengelola inbox
-            feedback.</p>
-          <div class="feedback-row">
+      <div class="sheet-scroll">
+        <h2 id="admin-modal-title" class="section-serif" style="margin:0 0 14px">Feedback Inbox</h2>
+
+        <form id="admin-login-form" class="plaster-form">
+          <p class="muted-copy" style="margin:0">Login dengan akun admin untuk membuka &amp; mengelola inbox feedback.</p>
+          <div class="form-two-col">
             <label class="field">
-              <span>Email</span>
+              <span class="label">Email</span>
               <input id="admin-email" type="email" required placeholder="Email admin..." autocomplete="username" />
             </label>
             <label class="field">
-              <span>Password</span>
-              <input id="admin-pass" type="password" required placeholder="Password admin..."
-                autocomplete="current-password" />
+              <span class="label">Password</span>
+              <input id="admin-pass" type="password" required placeholder="Password admin..." autocomplete="current-password" />
             </label>
           </div>
-          <div class="feedback-submit-row">
+          <div class="form-actions">
             <span id="admin-login-status" class="fb-status"></span>
-            <button id="admin-login-btn" class="cta-btn" type="submit">Masuk Inbox</button>
+            <button id="admin-login-btn" class="solid-btn" type="submit">Masuk Inbox</button>
           </div>
         </form>
 
-        <!-- Inbox View -->
         <div id="admin-inbox-view" hidden>
-          <div class="hero-stats" style="margin-bottom:14px">
-            <div class="stat-box"><strong id="admin-total">0</strong><span>Total Feedback</span></div>
-            <div class="stat-box"><strong id="admin-avg">0.0 ★</strong><span>Rata-rata Rating</span></div>
-            <div class="stat-box" style="display:flex;align-items:center;justify-content:center;gap:6px">
-              <button id="btn-admin-refresh" class="pill-btn" type="button" style="padding:7px 11px">Refresh</button>
-              <button id="btn-admin-logout" class="pill-btn" type="button" style="padding:7px 11px">Logout</button>
+          <div class="facts-strip" style="margin-bottom:20px">
+            <div><span class="label label--muted">Total Feedback</span><strong id="admin-total">0</strong></div>
+            <div><span class="label label--muted">Average Rating</span><strong id="admin-avg">0.0 ★</strong></div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button id="btn-admin-refresh" class="outline-btn" type="button">Refresh</button>
+              <button id="btn-admin-logout" class="outline-btn" type="button">Logout</button>
             </div>
           </div>
           <div id="admin-feedback-list" class="feedback-list"></div>
@@ -249,15 +242,6 @@
     </section>
   </div>
 
-  <!-- Loader -->
-  <div id="loader">
-    <div class="loader-inner">
-      <div class="loader-ring"></div>
-      <p>Entering Neo-Bandung · TokyoNight…</p>
-    </div>
-  </div>
-
   <script type="module" src="/src/main.js"></script>
 </body>
-
 </html>
