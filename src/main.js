@@ -11,7 +11,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createEnvironment, U } from './three/env.js';
 import { buildWorld } from './three/world.js';
 import { ALL_REPOS, CHAPTERS, PROFILE } from './data/portfolio.js';
-import { fetchFeedback, isSupabaseConfigured, submitFeedback } from './lib/supabase.js';
+import { isSupabaseConfigured, submitFeedback } from './lib/supabase.js';
 
 const params = new URLSearchParams(location.search);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -27,13 +27,13 @@ const UI_TEXT = {
   id: {
     aboutBtn: 'Profil & Stats',
     feedbackBtn: 'Feedback',
-    feedbackTitle: 'Feedback & Kesan Pengunjung',
+    feedbackTitle: 'Kirim Feedback Privat',
+    fbPrivateNote: '🔒 Pesan kamu bersifat privat dan hanya bisa dibaca oleh Muhammad Irham Bachtiar.',
     fbName: 'Nama',
     fbRole: 'Peran / Asal (Opsional)',
     fbRating: 'Rating Portofolio 3D',
     fbMessage: 'Pesan / Masukan',
     fbSubmit: 'Kirim Feedback',
-    fbWallTitle: 'Feedback Terbaru',
     archiveBtn: '22 Proyek',
     exploreBtn: 'Explore 3D',
     exploreActive: 'Story Mode',
@@ -54,13 +54,13 @@ const UI_TEXT = {
   en: {
     aboutBtn: 'Profile & Stats',
     feedbackBtn: 'Feedback',
-    feedbackTitle: 'Visitor Feedback & Guestbook',
+    feedbackTitle: 'Send Private Feedback',
+    fbPrivateNote: '🔒 Your message is private and only visible to Muhammad Irham Bachtiar.',
     fbName: 'Name',
     fbRole: 'Role / Origin (Optional)',
     fbRating: '3D Portfolio Rating',
     fbMessage: 'Message / Feedback',
     fbSubmit: 'Send Feedback',
-    fbWallTitle: 'Recent Feedback',
     archiveBtn: '22 Projects',
     exploreBtn: 'Explore 3D',
     exploreActive: 'Story Mode',
@@ -467,24 +467,14 @@ document.getElementById('btn-about').addEventListener('click', openAboutModal);
 document.getElementById('btn-close-about').addEventListener('click', closeAboutModal);
 document.getElementById('about-backdrop').addEventListener('click', closeAboutModal);
 
-// ---- Feedback & Guestbook Modal (Supabase)
+// ---- Private Feedback Modal (Supabase Write-Only)
 const feedbackModal = document.getElementById('feedback-modal');
 const feedbackForm = document.getElementById('feedback-form');
-const feedbackList = document.getElementById('feedback-list');
-const feedbackCount = document.getElementById('fb-count');
 const feedbackStatus = document.getElementById('fb-status');
 const feedbackWarn = document.getElementById('feedback-config-warn');
 const feedbackSubmitBtn = document.getElementById('fb-submit');
 const starButtons = [...document.querySelectorAll('#fb-stars button')];
 let selectedRating = 5;
-
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function updateStarsUI(val) {
   selectedRating = val;
@@ -497,63 +487,19 @@ function updateStarsUI(val) {
 starButtons.forEach((b) => b.addEventListener('click', () => updateStarsUI(Number(b.dataset.star))));
 updateStarsUI(5);
 
-function renderFeedbackItems(items) {
-  feedbackCount.textContent = String(items.length);
-  if (!items.length) {
-    feedbackList.innerHTML = `<p style="margin:0;font-size:13px;color:var(--muted)">${
-      lang === 'id' ? 'Belum ada feedback. Jadilah yang pertama memberi masukan!' : 'No feedback yet. Be the first to leave a note!'
-    }</p>`;
-    return;
-  }
-  feedbackList.innerHTML = items
-    .map((item) => {
-      const stars = '★'.repeat(item.rating || 5) + '☆'.repeat(5 - (item.rating || 5));
-      const dt = item.created_at
-        ? new Date(item.created_at).toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
-        : '';
-      return `
-        <article class="fb-item">
-          <div class="fb-item-head">
-            <div>
-              <span class="fb-author">${escapeHtml(item.name)}</span>
-              ${item.role ? `<span class="fb-role">· ${escapeHtml(item.role)}</span>` : ''}
-            </div>
-            <span class="fb-stars-view" aria-label="${item.rating} stars">${stars}</span>
-          </div>
-          <p class="fb-msg">${escapeHtml(item.message)}</p>
-          ${dt ? `<div class="fb-date">${dt}</div>` : ''}
-        </article>`;
-    })
-    .join('');
-}
-
-async function loadFeedbackWall() {
+function openFeedbackModal() {
+  feedbackStatus.textContent = '';
+  feedbackStatus.classList.remove('is-error');
   if (!isSupabaseConfigured) {
     feedbackWarn.hidden = false;
     feedbackWarn.innerHTML =
       lang === 'id'
-        ? '<strong>Supabase belum terhubung.</strong> Tambahkan <code>VITE_SUPABASE_URL</code> dan <code>VITE_SUPABASE_ANON_KEY</code> di Vercel Environment Variables (atau <code>.env.local</code>) lalu jalankan <code>supabase/schema.sql</code> di Supabase SQL Editor.'
-        : '<strong>Supabase is not configured yet.</strong> Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> in Vercel Environment Variables (or <code>.env.local</code>) and run <code>supabase/schema.sql</code>.';
-    renderFeedbackItems([]);
-    return;
+        ? '<strong>Supabase belum terhubung.</strong> Tambahkan <code>VITE_SUPABASE_URL</code> dan <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> di Vercel Environment Variables.'
+        : '<strong>Supabase is not configured yet.</strong> Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> in Vercel Environment Variables.';
+  } else {
+    feedbackWarn.hidden = true;
   }
-  feedbackWarn.hidden = true;
-  feedbackList.innerHTML = `<p style="margin:0;font-size:13px;color:var(--muted)">${lang === 'id' ? 'Memuat feedback...' : 'Loading feedback...'}</p>`;
-  const { data, error } = await fetchFeedback(30);
-  if (error) {
-    feedbackList.innerHTML = `<p style="margin:0;font-size:13px;color:#fda4af">${
-      lang === 'id' ? 'Gagal memuat dari Supabase. Pastikan tabel portfolio_feedback sudah dibuat.' : 'Failed to load from Supabase. Ensure table portfolio_feedback exists.'
-    }</p>`;
-    return;
-  }
-  renderFeedbackItems(data);
-}
-
-function openFeedbackModal() {
-  feedbackStatus.textContent = '';
-  feedbackStatus.classList.remove('is-error');
   feedbackModal.hidden = false;
-  loadFeedbackWall();
 }
 
 function closeFeedbackModal() {
@@ -585,8 +531,7 @@ feedbackForm.addEventListener('submit', async (e) => {
   }
   feedbackForm.reset();
   updateStarsUI(5);
-  feedbackStatus.textContent = lang === 'id' ? '✓ Terima kasih atas feedback-nya!' : '✓ Thank you for your feedback!';
-  loadFeedbackWall();
+  feedbackStatus.textContent = lang === 'id' ? '✓ Feedback privat berhasil terkirim!' : '✓ Private feedback sent!';
 });
 
 document.getElementById('btn-feedback').addEventListener('click', openFeedbackModal);

@@ -12,14 +12,11 @@ create table if not exists public.portfolio_feedback (
 
 alter table public.portfolio_feedback enable row level security;
 
--- Allow anyone to read feedback entries
-create policy "Public read portfolio_feedback"
-  on public.portfolio_feedback
-  for select
-  to anon, authenticated
-  using (true);
+-- Keep feedback private: remove public read policy so only the owner in Supabase Dashboard can view entries
+drop policy if exists "Public read portfolio_feedback" on public.portfolio_feedback;
 
--- Allow anyone to submit new feedback (no update/delete for anon)
+-- Allow anyone to submit new feedback (write-only for public visitors)
+drop policy if exists "Public insert portfolio_feedback" on public.portfolio_feedback;
 create policy "Public insert portfolio_feedback"
   on public.portfolio_feedback
   for insert

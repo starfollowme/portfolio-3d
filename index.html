@@ -126,19 +126,23 @@
     </section>
   </div>
 
-  <!-- Feedback & Guestbook Modal (Supabase) -->
+  <!-- Private Feedback Modal (Supabase Write-Only) -->
   <div id="feedback-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title">
     <div class="modal-backdrop" id="feedback-backdrop"></div>
     <section class="modal-panel feedback-panel">
       <header class="modal-header">
         <div>
-          <p class="eyebrow">SUPABASE GUESTBOOK · LIVE</p>
-          <h2 id="feedback-modal-title" data-i18n="feedbackTitle">Feedback & Kesan Pengunjung</h2>
+          <p class="eyebrow">PRIVATE FEEDBACK · DIRECT TO IRHAM</p>
+          <h2 id="feedback-modal-title" data-i18n="feedbackTitle">Kirim Feedback Privat</h2>
         </div>
         <button id="btn-close-feedback" class="icon-close" type="button" aria-label="Close">✕</button>
       </header>
       <div class="feedback-modal-body">
         <div id="feedback-config-warn" class="feedback-warn" hidden></div>
+
+        <p style="margin:0;font-size:13px;color:var(--muted)" data-i18n="fbPrivateNote">
+          🔒 Pesan kamu bersifat privat dan hanya bisa dibaca oleh Muhammad Irham Bachtiar.
+        </p>
 
         <form id="feedback-form" class="feedback-form">
           <div class="feedback-row">
@@ -165,7 +169,7 @@
 
           <label class="field">
             <span data-i18n="fbMessage">Pesan / Masukan</span>
-            <textarea id="fb-message" rows="3" required minlength="3" maxlength="500" placeholder="Tulis masukan atau kesan kamu tentang portofolio ini..."></textarea>
+            <textarea id="fb-message" rows="4" required minlength="3" maxlength="500" placeholder="Tulis masukan atau kesan kamu tentang portofolio ini..."></textarea>
           </label>
 
           <div class="feedback-submit-row">
@@ -173,14 +177,6 @@
             <button id="fb-submit" class="cta-btn" type="submit" data-i18n="fbSubmit">Kirim Feedback</button>
           </div>
         </form>
-
-        <div class="feedback-wall-wrap">
-          <div class="feedback-wall-head">
-            <h3 data-i18n="fbWallTitle">Feedback Terbaru</h3>
-            <span id="fb-count" class="lang-badge">0</span>
-          </div>
-          <div id="feedback-list" class="feedback-list"></div>
-        </div>
       </div>
     </section>
   </div>

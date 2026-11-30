@@ -13,28 +13,15 @@ export const supabase = isSupabaseConfigured
 
 const TABLE = 'portfolio_feedback';
 
-export async function fetchFeedback(limit = 30) {
-  if (!supabase) return { data: [], error: new Error('NOT_CONFIGURED') };
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select('id, name, role, rating, message, created_at')
-    .order('created_at', { ascending: false })
-    .limit(limit);
-  return { data: data || [], error };
-}
-
 export async function submitFeedback({ name, role, rating, message }) {
-  if (!supabase) return { data: null, error: new Error('NOT_CONFIGURED') };
+  if (!supabase) return { error: new Error('NOT_CONFIGURED') };
   const payload = {
     name: name.trim().slice(0, 60),
     role: (role || '').trim().slice(0, 60),
     rating: Math.min(5, Math.max(1, Number(rating) || 5)),
     message: message.trim().slice(0, 500),
   };
-  const { data, error } = await supabase
-    .from(TABLE)
-    .insert([payload])
-    .select('id, name, role, rating, message, created_at')
-    .single();
-  return { data, error };
+  // Write-only insert (no .select()) so public anon users cannot read other visitors' feedback
+  const { error } = await supabase.from(TABLE).insert([payload]);
+  return { error };
 }
