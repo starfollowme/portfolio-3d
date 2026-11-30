@@ -181,6 +181,53 @@
     </section>
   </div>
 
+  <!-- Private Owner Admin Inbox Modal (open via ?admin or Ctrl+Shift+A) -->
+  <div id="admin-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+    <div class="modal-backdrop" id="admin-backdrop"></div>
+    <section class="modal-panel feedback-panel">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">OWNER INBOX · PRIVATE</p>
+          <h2 id="admin-modal-title">Inbox Feedback Irham</h2>
+        </div>
+        <button id="btn-close-admin" class="icon-close" type="button" aria-label="Close">✕</button>
+      </header>
+      <div class="feedback-modal-body">
+        <!-- Login View -->
+        <form id="admin-login-form" class="feedback-form">
+          <p style="margin:0;font-size:13px;color:var(--muted)">Login dengan akun Supabase kamu (<code>irhammuhamad124@gmail.com</code>) untuk melihat & mengelola semua feedback masuk.</p>
+          <div class="feedback-row">
+            <label class="field">
+              <span>Email</span>
+              <input id="admin-email" type="email" required value="irhammuhamad124@gmail.com" />
+            </label>
+            <label class="field">
+              <span>Password</span>
+              <input id="admin-pass" type="password" required placeholder="Password admin..." />
+            </label>
+          </div>
+          <div class="feedback-submit-row">
+            <span id="admin-login-status" class="fb-status"></span>
+            <button id="admin-login-btn" class="cta-btn" type="submit">Masuk Inbox</button>
+          </div>
+        </form>
+
+        <!-- Inbox View -->
+        <div id="admin-inbox-view" hidden>
+          <div class="hero-stats" style="margin-bottom:14px">
+            <div class="stat-box"><strong id="admin-total">0</strong><span>Total Feedback</span></div>
+            <div class="stat-box"><strong id="admin-avg">0.0 ★</strong><span>Rata-rata Rating</span></div>
+            <div class="stat-box" style="display:flex;align-items:center;justify-content:center;gap:6px">
+              <button id="btn-admin-refresh" class="pill-btn" type="button" style="padding:7px 11px">Refresh</button>
+              <button id="btn-admin-logout" class="pill-btn" type="button" style="padding:7px 11px">Logout</button>
+            </div>
+          </div>
+          <div id="admin-feedback-list" class="feedback-list"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <!-- Loader -->
   <div id="loader">
     <div class="loader-inner">

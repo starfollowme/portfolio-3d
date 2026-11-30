@@ -11,7 +11,15 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createEnvironment, U } from './three/env.js';
 import { buildWorld } from './three/world.js';
 import { ALL_REPOS, CHAPTERS, PROFILE } from './data/portfolio.js';
-import { isSupabaseConfigured, submitFeedback } from './lib/supabase.js';
+import {
+  adminSignIn,
+  adminSignOut,
+  deleteAdminFeedback,
+  fetchAdminFeedback,
+  getAdminSession,
+  isSupabaseConfigured,
+  submitFeedback,
+} from './lib/supabase.js';
 
 const params = new URLSearchParams(location.search);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -538,6 +546,123 @@ document.getElementById('btn-feedback').addEventListener('click', openFeedbackMo
 document.getElementById('btn-close-feedback').addEventListener('click', closeFeedbackModal);
 document.getElementById('feedback-backdrop').addEventListener('click', closeFeedbackModal);
 
+// ---- Private Owner Admin Inbox (?admin or Ctrl+Shift+A)
+const adminModal = document.getElementById('admin-modal');
+const adminLoginForm = document.getElementById('admin-login-form');
+const adminLoginStatus = document.getElementById('admin-login-status');
+const adminInboxView = document.getElementById('admin-inbox-view');
+const adminList = document.getElementById('admin-feedback-list');
+const adminTotal = document.getElementById('admin-total');
+const adminAvg = document.getElementById('admin-avg');
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function loadAdminInbox() {
+  adminList.innerHTML = '<p style="margin:0;font-size:13px;color:var(--muted)">Memuat inbox feedback...</p>';
+  const { data, error } = await fetchAdminFeedback(100);
+  if (error) {
+    adminList.innerHTML = '<p style="margin:0;font-size:13px;color:#fda4af">Gagal membaca feedback. Pastikan sudah menjalankan SQL policy Owner Read di Supabase.</p>';
+    return;
+  }
+  adminTotal.textContent = String(data.length);
+  const avg = data.length ? (data.reduce((s, r) => s + (r.rating || 5), 0) / data.length).toFixed(1) : '0.0';
+  adminAvg.textContent = `${avg} ★`;
+
+  if (!data.length) {
+    adminList.innerHTML = '<p style="margin:0;font-size:13px;color:var(--muted)">Belum ada feedback masuk.</p>';
+    return;
+  }
+
+  adminList.innerHTML = data
+    .map((item) => {
+      const stars = '★'.repeat(item.rating || 5) + '☆'.repeat(5 - (item.rating || 5));
+      const dt = item.created_at
+        ? new Date(item.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : '';
+      return `
+        <article class="fb-item">
+          <div class="fb-item-head">
+            <div>
+              <span class="fb-author">${escapeHtml(item.name)}</span>
+              ${item.role ? `<span class="fb-role">· ${escapeHtml(item.role)}</span>` : ''}
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="fb-stars-view">${stars}</span>
+              <button class="pill-btn" type="button" data-del-fb="${item.id}" style="padding:5px 10px;font-size:11px;border-color:rgba(244,63,94,0.45);color:#fda4af">Hapus</button>
+            </div>
+          </div>
+          <p class="fb-msg">${escapeHtml(item.message)}</p>
+          <div class="fb-date">${dt}</div>
+        </article>`;
+    })
+    .join('');
+
+  adminList.querySelectorAll('[data-del-fb]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = '…';
+      await deleteAdminFeedback(btn.dataset.delFb);
+      loadAdminInbox();
+    });
+  });
+}
+
+async function openAdminModal() {
+  adminLoginStatus.textContent = '';
+  adminLoginStatus.classList.remove('is-error');
+  adminModal.hidden = false;
+  const session = await getAdminSession();
+  if (session) {
+    adminLoginForm.hidden = true;
+    adminInboxView.hidden = false;
+    loadAdminInbox();
+  } else {
+    adminLoginForm.hidden = false;
+    adminInboxView.hidden = true;
+  }
+}
+
+function closeAdminModal() {
+  adminModal.hidden = true;
+}
+
+adminLoginForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  adminLoginStatus.classList.remove('is-error');
+  adminLoginStatus.textContent = 'Masuk...';
+  const email = document.getElementById('admin-email').value.trim();
+  const pass = document.getElementById('admin-pass').value;
+  const { error } = await adminSignIn(email, pass);
+  if (error) {
+    adminLoginStatus.classList.add('is-error');
+    adminLoginStatus.textContent = 'Email / password salah atau user belum dibuat di Supabase Auth.';
+    return;
+  }
+  document.getElementById('admin-pass').value = '';
+  adminLoginForm.hidden = true;
+  adminInboxView.hidden = false;
+  loadAdminInbox();
+});
+
+document.getElementById('btn-close-admin').addEventListener('click', closeAdminModal);
+document.getElementById('admin-backdrop').addEventListener('click', closeAdminModal);
+document.getElementById('btn-admin-refresh').addEventListener('click', loadAdminInbox);
+document.getElementById('btn-admin-logout').addEventListener('click', async () => {
+  await adminSignOut();
+  adminInboxView.hidden = true;
+  adminLoginForm.hidden = false;
+});
+
+if (params.has('admin')) {
+  setTimeout(openAdminModal, 400);
+}
+
 function openArchive(cat = 'all') {
   currentCat = cat;
   document.querySelectorAll('#archive-filters button').forEach((b) => {
@@ -614,9 +739,15 @@ autoLightBtn.addEventListener('click', () => {
 
 // ---- Keyboard Shortcuts
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    adminModal.hidden ? openAdminModal() : closeAdminModal();
+    return;
+  }
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   if (e.key === 'Escape') {
-    if (!feedbackModal.hidden) closeFeedbackModal();
+    if (!adminModal.hidden) closeAdminModal();
+    else if (!feedbackModal.hidden) closeFeedbackModal();
     else if (!projectModal.hidden) closeProjectModal();
     else if (!aboutModal.hidden) closeAboutModal();
     else if (!archiveModal.hidden) closeArchive();
