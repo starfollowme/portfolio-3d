@@ -1,919 +1,715 @@
-// Neo-Bandung / TokyoNight Cyberpunk 3D City — built with open-3d-skills architecture:
-// - Real architectural dimensions in metres, stepped Tokyo skyscraper silhouettes via Kit instancing
-// - Zero-extra-light Wet Asphalt Neon Reflection & Rain-Ripple Shader (onBeforeCompile)
-// - Architectural Curtain-Wall Glass Shader with organic lit office windows driven by uNight
-// - Animated Hover-Traffic Cruisers, Overhead Cyber-Monorail, Catenary Data Cables,
-//   Volumetric Streetlamp Cones, Sidewalk Kiosks, Cyber-Torii Portal, and Clickable Holographic Billboards!
+// 3D Developer Studio & Desk Setup in Bandung (theme/dev-studio)
+// Built to real architectural & industrial-design dimensions in metres (1 unit = 1 m):
+// - Oak plank floor, woven rug, acoustic walnut slat wall with warm LED backlight,
+//   panoramic window overlooking layered Bandung hills & pines
+// - Motorized walnut standing desk (1.88m x 0.88m, y = 0.75m)
+// - 34" Curved Ultrawide Monitor (Next.js/TS), 27" Portrait IDE Monitor (Web Foundations),
+//   Open Aluminum Ultrabook (Flagship Absen + Market), 75% Custom Mechanical Keyboard + Mouse,
+//   MagSafe Smartphone Dock + Tablet (Flutter + Kotlin), 4U Glass-Door Home-Lab Server Rack + Bookshelf,
+//   Articulated Warm Desk Lamp, Ceramic Coffee Mug with rising steam, Ergonomic Studio Chair, & Wall Frames!
 import * as THREE from 'three';
 import { U } from './env.js';
-import { Kit, canvasTex, lathe, makeDisplayTex, place, rng, sweep } from './kit.js';
+import { Kit, canvasTex, lathe, makeDeviceScreenTex, place, rng } from './kit.js';
 
-// ---- Real architectural dimensions (metres)
-const ROAD_W = 13.6;
-const WALK_W = 8.4;
-const ROAD_LEN = 228;
-const ROAD_CENTER_Z = -68;
+const DESK_Y = 0.75;
+const DESK_W = 1.92;
+const DESK_D = 0.88;
 
 export function buildWorld() {
   const group = new THREE.Group();
-  const rand = rng(20261130);
+  const rand = rng(20261201);
   const animated = [];
-  const clickables = []; // 3D billboards clickable via raycaster
+  const clickables = [];
 
   // =========================================================================
-  // 1. WET CYBERPUNK ASPHALT + NEON PUDDLE REFLECTION & RAIN RIPPLE SHADER
+  // 1. PROCEDURAL STUDIO MATERIALS (Walnut, Oak Floor, Felt, Brushed Aluminum)
   // =========================================================================
-  const roadColorTex = canvasTex(512, 1024, (ctx, w, h) => {
-    ctx.fillStyle = '#0c101b';
+  const walnutTex = canvasTex(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#4a2e1d';
     ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) {
+      const n = Math.floor((rand() - 0.5) * 22);
+      ctx.fillStyle = `rgb(${74 + n}, ${46 + Math.floor(n * 0.65)}, ${29 + Math.floor(n * 0.45)})`;
+      ctx.fillRect(0, y, w, 2);
+    }
+    ctx.fillStyle = 'rgba(28, 15, 8, 0.16)';
+    for (let i = 0; i < 45; i++) {
+      ctx.fillRect(rand() * w, rand() * h, 60 + rand() * 160, 1.5);
+    }
+  }, { repeat: [2, 1] });
 
-    for (let i = 0; i < 16000; i++) {
-      const v = 13 + Math.floor(rand() * 20);
-      ctx.fillStyle = `rgb(${v},${v + 2},${v + 7})`;
+  const oakFloorTex = canvasTex(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#6e4f37';
+    ctx.fillRect(0, 0, w, h);
+    const planks = 8;
+    const ph = h / planks;
+    for (let r = 0; r < planks; r++) {
+      const shade = Math.floor((rand() - 0.5) * 24);
+      ctx.fillStyle = `rgb(${108 + shade}, ${78 + Math.floor(shade * 0.7)}, ${54 + Math.floor(shade * 0.5)})`;
+      ctx.fillRect(0, r * ph, w, ph - 2);
+      ctx.fillStyle = 'rgba(30,18,10,0.35)';
+      ctx.fillRect(0, (r + 1) * ph - 2, w, 2);
+      const jointX = ((r * 173) % (w - 80)) + 40;
+      ctx.fillRect(jointX, r * ph, 2, ph);
+    }
+  }, { repeat: [5, 5] });
+
+  const rugTex = canvasTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#1e2433';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5500; i++) {
+      const v = 26 + Math.floor(rand() * 20);
+      ctx.fillStyle = `rgb(${v},${v + 4},${v + 12})`;
       ctx.fillRect(rand() * w, rand() * h, 2, 2);
     }
-
-    // Subtle tire wear sheen channels
-    ctx.fillStyle = 'rgba(255,255,255,0.03)';
-    ctx.fillRect(w * 0.21, 0, w * 0.14, h);
-    ctx.fillRect(w * 0.65, 0, w * 0.14, h);
-
-    // Crisp side lines
-    ctx.fillStyle = 'rgba(125, 211, 252, 0.55)';
-    ctx.fillRect(16, 0, 5, h);
-    ctx.fillRect(w - 21, 0, 5, h);
-
-    // Center double-dashed Tokyo road markings
-    ctx.fillStyle = 'rgba(245, 158, 11, 0.78)';
-    for (let y = 24; y < h; y += 128) {
-      ctx.fillRect(w * 0.5 - 6, y, 4, 62);
-      ctx.fillRect(w * 0.5 + 2, y, 4, 62);
-    }
-
-    // Japanese zebra crosswalk near district intersections
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.34)';
-    for (let x = 42; x < w - 42; x += 44) {
-      ctx.fillRect(x, 0, 24, 64);
-    }
-  }, { repeat: [1, 14] });
-
-  const roadRoughTex = canvasTex(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#686868';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 75; i++) {
-      const px = rand() * w;
-      const py = rand() * h;
-      const r = 16 + rand() * 44;
-      const g = ctx.createRadialGradient(px, py, 2, px, py, r);
-      g.addColorStop(0, '#080808');
-      g.addColorStop(1, 'rgba(104,104,104,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }, { srgb: false, repeat: [2, 22] });
-
-  const asphaltMat = new THREE.MeshStandardMaterial({
-    map: roadColorTex,
-    roughnessMap: roadRoughTex,
-    roughness: 0.24,
-    metalness: 0.45,
+    ctx.strokeStyle = 'rgba(122, 162, 247, 0.22)';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(12, 12, w - 24, h - 24);
   });
-  asphaltMat.customProgramCacheKey = () => 'cyber-wet-road';
-  asphaltMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = U.uTime;
-    shader.uniforms.uNight = U.uNight;
-    shader.vertexShader = `varying vec3 vWorldPos;\n` + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <worldpos_vertex>',
-      `#include <worldpos_vertex>
-       vWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
-    );
-    shader.fragmentShader = `uniform float uTime, uNight;\nvarying vec3 vWorldPos;\n` + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
-      {
-        // Puddle wet factor derived from roughnessFactor (smoother = deeper puddle)
-        float puddle = clamp(1.0 - roughnessFactor * 1.45, 0.0, 1.0);
-        // Subtle animated rain-ripple distortion
-        float rip = sin(vWorldPos.x * 4.5 + uTime * 3.8) * cos(vWorldPos.z * 4.2 - uTime * 3.2) * 0.14;
-        // Stretched neon reflections along left (cyan/amber) & right (pink/purple/emerald) curbs
-        float leftEdge = exp(-abs(vWorldPos.x + 5.8 + rip) * 0.55);
-        float rightEdge = exp(-abs(vWorldPos.x - 5.8 + rip) * 0.55);
-        float centerSheen = exp(-abs(vWorldPos.x + rip * 0.8) * 0.22);
-        // Longitudinal neon light pools matching overhead arches & billboards
-        float poolWave = 0.55 + 0.45 * sin(vWorldPos.z * 0.26 + rip);
-        vec3 colL = mix(vec3(0.18, 0.72, 1.0), vec3(0.96, 0.62, 0.12), 0.5 + 0.5 * sin(vWorldPos.z * 0.09));
-        vec3 colR = mix(vec3(0.95, 0.36, 0.72), vec3(0.62, 0.45, 1.0), 0.5 + 0.5 * cos(vWorldPos.z * 0.08));
-        vec3 refCol = (colL * leftEdge + colR * rightEdge) * 0.82 * poolWave;
-        refCol += vec3(0.32, 0.52, 0.96) * centerSheen * 0.22 * (0.6 + 0.4 * cos(vWorldPos.z * 0.28));
-        totalEmissiveRadiance += refCol * (0.35 + puddle * 1.15) * (0.45 + 0.55 * uNight);
-      }`,
-    );
-  };
 
-  // =========================================================================
-  // 2. ARCHITECTURAL CURTAIN-WALL GLASS SKYSCRAPER MATERIAL (Shader-Patched)
-  // =========================================================================
-  const facadeTex = canvasTex(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#0a0f1e';
-    ctx.fillRect(0, 0, w, h);
-    // Horizontal concrete spandrel bands + fine dark glass mullions
-    const floors = 16;
-    const cols = 16;
-    const fh = h / floors;
-    const cw = w / cols;
-    for (let r = 0; r < floors; r++) {
-      ctx.fillStyle = '#141c33';
-      ctx.fillRect(0, r * fh, w, 5);
-      ctx.fillStyle = '#0d1426';
-      ctx.fillRect(0, r * fh + 5, w, fh - 5);
-    }
-    ctx.fillStyle = '#060913';
-    for (let c = 0; c < cols; c++) {
-      ctx.fillRect(c * cw, 0, 3, h);
-    }
-  }, { repeat: [1, 2] });
-
-  const bldgGlassMat = new THREE.MeshStandardMaterial({
-    color: '#182138',
-    map: facadeTex,
-    roughness: 0.34,
-    metalness: 0.62,
-  });
-  bldgGlassMat.customProgramCacheKey = () => 'tokyo-office-glass';
-  bldgGlassMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uNight = U.uNight;
-    shader.vertexShader = `varying vec3 vBldgW;\n` + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <worldpos_vertex>',
-      `#include <worldpos_vertex>
-       vec4 wpB = vec4(transformed, 1.0);
-       #ifdef USE_INSTANCING
-         wpB = instanceMatrix * wpB;
-       #endif
-       vBldgW = (modelMatrix * wpB).xyz;`,
-    );
-    shader.fragmentShader = `uniform float uNight;\nvarying vec3 vBldgW;\n` + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
-      {
-        // World-space architectural window grid: 1.6m wide panes, 3.2m storey height
-        vec2 cell = vec2(floor((vBldgW.x + vBldgW.z) / 1.6), floor(vBldgW.y / 3.2));
-        vec2 f = vec2(fract((vBldgW.x + vBldgW.z) / 1.6), fract(vBldgW.y / 3.2));
-        // Clean window frame & concrete spandrel margins
-        float pane = step(0.14, f.x) * step(f.x, 0.86) * step(0.22, f.y) * step(f.y, 0.82);
-        // Organic per-office hash + per-floor occupancy bias
-        float floorH = fract(sin(cell.y * 78.233 + floor(vBldgW.z * 0.08) * 19.1) * 43758.5453);
-        float roomH = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-        float lit = step(mix(0.45, 0.82, floorH), roomH) * pane * step(2.6, vBldgW.y);
-        // Natural Tokyo office palette: mostly warm tungsten & cool fluorescent, rare subtle cyan/violet accent
-        vec3 warm = vec3(1.0, 0.78, 0.52);
-        vec3 cool = vec3(0.68, 0.84, 1.0);
-        vec3 cyber = vec3(0.62, 0.52, 1.0);
-        vec3 wCol = roomH > 0.93 ? cyber : (roomH > 0.72 ? cool : warm);
-        // Subtle interior blinds gradient inside each lit window
-        float shade = 0.55 + 0.45 * (1.0 - f.y);
-        totalEmissiveRadiance += wCol * lit * shade * (0.45 + 0.65 * roomH) * (0.28 + 0.72 * uNight);
-      }`,
-    );
-  };
-
-  // ---- Shared Materials
-  const sidewalkTex = canvasTex(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#151b2e';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-    ctx.lineWidth = 2;
-    for (let x = 0; x < w; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
-    for (let y = 0; y < h; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-    // Subtle Japanese yellow tactile paving strip along sidewalk edge
-    ctx.fillStyle = 'rgba(234, 179, 8, 0.35)';
-    ctx.fillRect(w - 22, 0, 12, h);
-  }, { repeat: [2, 34] });
-
-  const sidewalkMat = new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.48, metalness: 0.22 });
-  const darkSteelMat = new THREE.MeshStandardMaterial({ color: '#111728', roughness: 0.38, metalness: 0.78 });
-  const brushedAlumMat = new THREE.MeshStandardMaterial({ color: '#3b4866', roughness: 0.32, metalness: 0.85 });
-  const obsidianGlass = new THREE.MeshPhysicalMaterial({
-    color: '#0b1226',
+  const walnutMat = new THREE.MeshStandardMaterial({ map: walnutTex, roughness: 0.42, metalness: 0.05 });
+  const floorMat = new THREE.MeshStandardMaterial({ map: oakFloorTex, roughness: 0.58, metalness: 0.04 });
+  const rugMat = new THREE.MeshStandardMaterial({ map: rugTex, roughness: 0.92, metalness: 0.0 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: '#1b202c', roughness: 0.85, metalness: 0.02 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: '#111520', roughness: 0.5, metalness: 0.35 });
+  const matteBlack = new THREE.MeshStandardMaterial({ color: '#14171f', roughness: 0.45, metalness: 0.62 });
+  const darkFelt = new THREE.MeshStandardMaterial({ color: '#1b202b', roughness: 0.94, metalness: 0.0 });
+  const aluminum = new THREE.MeshStandardMaterial({ color: '#b8c2d1', roughness: 0.26, metalness: 0.86 });
+  const spaceGray = new THREE.MeshStandardMaterial({ color: '#475163', roughness: 0.28, metalness: 0.82 });
+  const ceramicWhite = new THREE.MeshStandardMaterial({ color: '#f1ede6', roughness: 0.22, metalness: 0.04 });
+  const plantLeafMat = new THREE.MeshStandardMaterial({ color: '#2f6f4e', roughness: 0.68, metalness: 0.02 });
+  const smokedGlass = new THREE.MeshPhysicalMaterial({
+    color: '#0d1526',
     roughness: 0.1,
-    metalness: 0.28,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
+    metalness: 0.1,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.48,
   });
 
-  const neonCyan = new THREE.MeshStandardMaterial({ color: '#e0f2fe', emissive: '#38bdf8', emissiveIntensity: 2.0, roughness: 0.2 });
-  const neonPurple = new THREE.MeshStandardMaterial({ color: '#ede9fe', emissive: '#bb9af7', emissiveIntensity: 2.0, roughness: 0.2 });
-  const neonPink = new THREE.MeshStandardMaterial({ color: '#fce7f3', emissive: '#f472b6', emissiveIntensity: 2.0, roughness: 0.2 });
-  const neonAmber = new THREE.MeshStandardMaterial({ color: '#fef3c7', emissive: '#f59e0b', emissiveIntensity: 1.9, roughness: 0.2 });
-  const neonEmerald = new THREE.MeshStandardMaterial({ color: '#d1fae5', emissive: '#10b981', emissiveIntensity: 1.9, roughness: 0.2 });
-  const neonRed = new THREE.MeshStandardMaterial({ color: '#ffe4e6', emissive: '#ff2a55', emissiveIntensity: 2.4, roughness: 0.2 });
+  const warmLedMat = new THREE.MeshStandardMaterial({ color: '#fff2de', emissive: '#ffaa55', emissiveIntensity: 1.8, roughness: 0.2 });
+  const cyanLedMat = new THREE.MeshStandardMaterial({ color: '#e0f2fe', emissive: '#38bdf8', emissiveIntensity: 2.0, roughness: 0.2 });
+  const purpleLedMat = new THREE.MeshStandardMaterial({ color: '#ede9fe', emissive: '#a78bfa', emissiveIntensity: 1.9, roughness: 0.2 });
+  const emeraldLedMat = new THREE.MeshStandardMaterial({ color: '#d1fae5', emissive: '#10b981', emissiveIntensity: 2.0, roughness: 0.2 });
 
-  // Soft Fresnel + vertical-fade volumetric light cone shader (zero hard edges!)
-  const makeConeMat = (hex) =>
-    new THREE.ShaderMaterial({
-      uniforms: { uColor: { value: new THREE.Color(hex) } },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.FrontSide,
-      vertexShader: `
-        varying vec2 vUv;
-        varying vec3 vN;
-        varying vec3 vV;
-        void main() {
-          vUv = uv;
-          vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-          vN = normalize(mat3(modelViewMatrix * instanceMatrix) * normal);
-          vV = normalize(-mv.xyz);
-          gl_Position = projectionMatrix * mv;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uColor;
-        varying vec2 vUv;
-        varying vec3 vN;
-        varying vec3 vV;
-        void main() {
-          float edge = pow(max(dot(normalize(vN), normalize(vV)), 0.0), 2.0);
-          float vert = smoothstep(0.0, 0.85, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
-          float alpha = edge * vert * 0.24;
-          gl_FragColor = vec4(uColor, alpha);
-        }
-      `,
-    });
-  const cyanConeMat = makeConeMat('#38bdf8');
-  const pinkConeMat = makeConeMat('#f472b6');
-
-  // Vertical Neon Katakana / Stack Blade Signs
-  const makeVerticalNeonTex = (text, sub, accent = '#38bdf8', bg = '#070b18') =>
-    canvasTex(160, 640, (ctx, w, h) => {
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 7;
-      ctx.strokeRect(10, 10, w - 20, h - 20);
-      ctx.fillStyle = accent + '22';
-      ctx.fillRect(16, 16, w - 32, 68);
-      ctx.fillStyle = accent;
-      ctx.font = '700 24px ui-monospace, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(sub, w / 2, 50);
-
-      ctx.font = '800 50px ui-monospace, SFMono-Regular, monospace';
-      const chars = [...text];
-      const step = (h - 120) / Math.max(chars.length, 1);
-      chars.forEach((ch, idx) => {
-        ctx.fillText(ch, w / 2, 102 + step * (idx + 0.5));
-      });
-    });
-
-  // =========================================================================
-  // 3. ROAD, SIDEWALKS, SWEPT KERBS & CITY GROUND
-  // =========================================================================
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, ROAD_LEN), asphaltMat);
-  road.rotation.x = -Math.PI / 2;
-  road.position.set(0, 0, ROAD_CENTER_Z);
-  road.receiveShadow = true;
-  group.add(road);
-
-  const cityFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(480, 480),
-    new THREE.MeshStandardMaterial({ color: '#060913', roughness: 0.85, metalness: 0.15 }),
-  );
-  cityFloor.rotation.x = -Math.PI / 2;
-  cityFloor.position.set(0, -0.06, ROAD_CENTER_Z);
-  group.add(cityFloor);
-
-  for (const side of [-1, 1]) {
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(WALK_W, 0.28, ROAD_LEN), sidewalkMat);
-    walk.position.set(side * (ROAD_W * 0.5 + WALK_W * 0.5), 0.14, ROAD_CENTER_Z);
-    walk.receiveShadow = true;
-    group.add(walk);
-
-    // Swept architectural metallic curb profile
-    const kerbPath = [[side * (ROAD_W * 0.5 + 0.04), 46], [side * (ROAD_W * 0.5 + 0.04), -182]];
-    const kerb = new THREE.Mesh(
-      sweep([[-0.12, 0], [0.12, 0], [0.12, 0.29], [-0.08, 0.29]], kerbPath, { y: 0 }),
-      brushedAlumMat,
-    );
-    group.add(kerb);
-
-    const glowStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.1, 0.06, ROAD_LEN),
-      side < 0 ? neonCyan : neonPink,
-    );
-    glowStrip.position.set(side * (ROAD_W * 0.5 + 0.02), 0.27, ROAD_CENTER_Z);
-    group.add(glowStrip);
-  }
-
-  // =========================================================================
-  // 4. INSTANCED KIT: STEPPED TOKYO SKYSCRAPERS, STREETLAMPS, KIOSKS, CONES
-  // =========================================================================
-  const kit = new Kit();
-  const unitBox = new THREE.BoxGeometry(1, 1, 1);
-  unitBox.translate(0, 0.5, 0);
-
-  kit.def('towerGlass', unitBox, bldgGlassMat, { cast: false, receive: false });
-  kit.def('towerTrim', unitBox, darkSteelMat, { cast: false, receive: false });
-  kit.def('beaconRed', new THREE.SphereGeometry(0.24, 8, 8), neonRed, { cast: false, receive: false });
-
-  // Tapered lathed streetlamp pole + curved top arm
-  const poleGeo = lathe([[0.14, 0], [0.12, 0.4], [0.08, 6.2], [0.07, 6.45], [0, 6.45]], 10);
-  kit.def('lampPost', poleGeo, darkSteelMat, { cast: false });
-  kit.def('lampArm', new THREE.BoxGeometry(1.8, 0.12, 0.18), brushedAlumMat, { cast: false });
-  kit.def('lampHeadCyan', new THREE.BoxGeometry(1.1, 0.09, 0.24), neonCyan, { cast: false });
-  kit.def('lampHeadPink', new THREE.BoxGeometry(1.1, 0.09, 0.24), neonPink, { cast: false });
-
-  const coneGeo = new THREE.ConeGeometry(2.6, 6.1, 16, 1, true);
-  coneGeo.translate(0, -3.05, 0);
-  kit.def('coneCyan', coneGeo, cyanConeMat, { cast: false, receive: false });
-  kit.def('conePink', coneGeo, pinkConeMat, { cast: false, receive: false });
-
-  // Sidewalk Japanese Cyber-Vending / Kiosk Booths for human scale
-  const kioskGeo = new THREE.BoxGeometry(1.4, 2.2, 0.9);
-  kioskGeo.translate(0, 1.1, 0);
-  kit.def('kioskBody', kioskGeo, darkSteelMat, { cast: false });
-  kit.def('kioskGlowC', new THREE.BoxGeometry(1.1, 1.15, 0.08), neonCyan, { cast: false });
-  kit.def('kioskGlowP', new THREE.BoxGeometry(1.1, 1.15, 0.08), neonAmber, { cast: false });
-
-  // Populate multi-tiered stepped Tokyo skyscraper canyon
-  for (let z = 32; z >= -164; z -= 13) {
-    for (const side of [-1, 1]) {
-      const w = 7.8 + rand() * 4.2;
-      const d = 9.2 + rand() * 3.0;
-      const h = 18 + rand() * 26;
-      const x = side * (16.8 + w * 0.5 + rand() * 1.4);
-
-      // Architectural podium + main glass shaft + setback crown + rooftop mechanical box + spire
-      kit.add('towerTrim', place(x, 0, z, 0, w + 0.5, 3.6, d + 0.5));
-      kit.add('towerGlass', place(x, 3.6, z, 0, w, h - 3.6, d));
-      kit.add('towerTrim', place(x, h, z, 0, w * 0.72, 2.2, d * 0.72));
-      if (h > 30) {
-        kit.add('towerTrim', place(x, h + 2.2, z, 0, 0.22, 6.5, 0.22));
-        kit.add('beaconRed', place(x, h + 8.8, z));
-      }
-
-      // Second dramatic skyline silhouette behind front row
-      const w2 = 12 + rand() * 9;
-      const h2 = 34 + rand() * 44;
-      const x2 = side * (34 + rand() * 18);
-      kit.add('towerGlass', place(x2, 0, z - 5, 0, w2, h2, 13));
-      kit.add('towerTrim', place(x2, h2, z - 5, 0, w2 * 0.55, 3.5, 7));
-      if (h2 > 54) {
-        kit.add('towerTrim', place(x2, h2 + 3.5, z - 5, 0, 0.28, 9, 0.28));
-        kit.add('beaconRed', place(x2, h2 + 12.6, z - 5));
-      }
-    }
-
-    // Streetlamps + volumetric light cones along both sidewalks
-    kit.add('lampPost', place(-7.6, 0.26, z));
-    kit.add('lampArm', place(-6.85, 6.45, z));
-    kit.add('lampHeadCyan', place(-6.35, 6.38, z));
-    kit.add('coneCyan', place(-6.35, 6.34, z));
-
-    kit.add('lampPost', place(7.6, 0.26, z));
-    kit.add('lampArm', place(6.85, 6.45, z));
-    kit.add('lampHeadPink', place(6.35, 6.38, z));
-    kit.add('conePink', place(6.35, 6.34, z));
-
-    // Sidewalk vending kiosks spaced naturally between districts
-    if (Math.abs(z) % 26 === 6) {
-      kit.add('kioskBody', place(-12.2, 0.28, z, Math.PI / 2));
-      kit.add('kioskGlowC', place(-11.72, 1.55, z, Math.PI / 2));
-      kit.add('kioskBody', place(12.2, 0.28, z - 5, -Math.PI / 2));
-      kit.add('kioskGlowP', place(11.72, 1.55, z - 5, -Math.PI / 2));
-    }
-  }
-
-  // =========================================================================
-  // 5. CYBER-TORII PROLOGUE GATE (z = 11), OVERHEAD ARCHES & CATENARY CABLES
-  // =========================================================================
-  {
-    const gz = 11;
-    // Two angled Torii pillars
-    for (const side of [-1, 1]) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 9.6, 12), darkSteelMat);
-      col.position.set(side * 7.4, 4.8, gz);
-      col.rotation.z = side * 0.04;
-      group.add(col);
-
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.12, 8.6, 0.12), side < 0 ? neonCyan : neonPink);
-      trim.position.set(side * 7.02, 4.7, gz + 0.22);
-      group.add(trim);
-    }
-    // Lower tie beam (nuki) + curved upper lintel (kasagi)
-    const nuki = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.52, 0.56), darkSteelMat);
-    nuki.position.set(0, 7.6, gz);
-    group.add(nuki);
-    const nukiGlow = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.1, 0.62), neonCyan);
-    nukiGlow.position.set(0, 7.34, gz);
-    group.add(nukiGlow);
-
-    const kasagi = new THREE.Mesh(new THREE.BoxGeometry(18.8, 0.72, 0.92), darkSteelMat);
-    kasagi.position.set(0, 9.5, gz);
-    group.add(kasagi);
-    const kasagiGlow = new THREE.Mesh(new THREE.BoxGeometry(17.8, 0.12, 0.98), neonPurple);
-    kasagiGlow.position.set(0, 9.12, gz);
-    group.add(kasagiGlow);
-
-    // Central hovering cyber-gyroscope sculpture inside Torii portal
-    const gyroGroup = new THREE.Group();
-    gyroGroup.position.set(0, 5.2, gz);
-    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(2.75, 0.065, 14, 64), neonCyan);
-    const midRing = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.055, 12, 56), brushedAlumMat);
-    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.045, 12, 48), neonPurple);
-    const coreCrystal = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 0), obsidianGlass);
-    const coreWire = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.68, 0),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', wireframe: true }),
-    );
-    gyroGroup.add(outerRing, midRing, innerRing, coreCrystal, coreWire);
-    group.add(gyroGroup);
-
-    animated.push((t) => {
-      outerRing.rotation.z = t * 0.35;
-      midRing.rotation.x = t * 0.45;
-      midRing.rotation.y = t * 0.3;
-      innerRing.rotation.z = -t * 0.6;
-      innerRing.rotation.x = Math.sin(t * 0.8) * 0.45;
-      coreCrystal.rotation.y = t * 0.8;
-      coreWire.rotation.y = -t * 0.6;
-      gyroGroup.position.y = 5.2 + Math.sin(t * 1.4) * 0.18;
-    });
-  }
-
-  // Overhead steel street arches + sagging Shinjuku data/power cables
-  const cableMat = new THREE.LineBasicMaterial({ color: '#1f2c4d', transparent: true, opacity: 0.7 });
-  for (let z = -12; z >= -134; z -= 26) {
-    for (const side of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.48, 9.8, 0.62), darkSteelMat);
-      leg.position.set(side * 7.6, 4.9, z);
-      group.add(leg);
-    }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.58, 0.68), darkSteelMat);
-    beam.position.set(0, 9.7, z);
-    group.add(beam);
-
-    const strip = new THREE.Mesh(
-      new THREE.BoxGeometry(14.0, 0.1, 0.2),
-      Math.abs(z) % 52 === 12 ? neonCyan : neonPurple,
-    );
-    strip.position.set(0, 9.38, z);
-    group.add(strip);
-
-    // Sagging overhead catenary cables crossing street
-    for (const hOff of [8.2, 8.7]) {
-      const curve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(-14, hOff, z + 6),
-        new THREE.Vector3(0, hOff - 1.15, z + 6),
-        new THREE.Vector3(14, hOff, z + 6),
-      );
-      const lineGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(14));
-      group.add(new THREE.Line(lineGeo, cableMat));
-    }
-  }
-
-  // =========================================================================
-  // 6. ELEVATED SKY-MONORAIL + ANIMATED CYBER HOVER-TRAFFIC CRUISERS
-  // =========================================================================
-  const railTrack = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.52, ROAD_LEN), darkSteelMat);
-  railTrack.position.set(0, 12.8, ROAD_CENTER_Z);
-  group.add(railTrack);
-
-  const railGlow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, ROAD_LEN), neonCyan);
-  railGlow.position.set(0, 12.5, ROAD_CENTER_Z);
-  group.add(railGlow);
-
-  const train = new THREE.Group();
-  for (let c = 0; c < 3; c++) {
-    const car = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.48, 7.4), obsidianGlass);
-    car.position.set(0, 13.85, c * 8.0);
-    train.add(car);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.16, 7.0), neonCyan);
-    stripe.position.set(0, 13.7, c * 8.0);
-    train.add(stripe);
-  }
-  group.add(train);
-
-  // 6 Sculpted Aerodynamic Wedge Cyber-Cruisers (shared extruded geometry + glowing thrusters!)
-  const carProfile = new THREE.Shape();
-  carProfile.moveTo(-2.2, 0.28);
-  carProfile.lineTo(-2.15, 0.58);
-  carProfile.lineTo(-1.15, 0.78);
-  carProfile.lineTo(-0.35, 1.18);
-  carProfile.lineTo(0.85, 1.16);
-  carProfile.lineTo(1.75, 0.82);
-  carProfile.lineTo(2.2, 0.76);
-  carProfile.lineTo(2.15, 0.32);
-  carProfile.lineTo(1.45, 0.24);
-  carProfile.lineTo(-1.6, 0.24);
-  carProfile.closePath();
-
-  const carBodyGeo = new THREE.ExtrudeGeometry(carProfile, {
-    depth: 1.72,
-    bevelEnabled: true,
-    bevelThickness: 0.08,
-    bevelSize: 0.06,
-    bevelSegments: 2,
-  });
-  carBodyGeo.translate(0, 0, -0.86);
-  carBodyGeo.rotateY(Math.PI / 2); // align length along Z axis
-
-  const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.24, 14);
-  wheelGeo.rotateZ(Math.PI / 2);
-  const wheelRimGeo = new THREE.TorusGeometry(0.22, 0.03, 8, 16);
-  wheelRimGeo.rotateY(Math.PI / 2);
-
-  const cruisers = [];
-  for (let i = 0; i < 6; i++) {
-    const dir = i % 2 === 0 ? -1 : 1; // -1 moves away (-Z), +1 comes toward (+Z)
-    const laneX = dir < 0 ? -3.1 : 3.1;
-    const car = new THREE.Group();
-
-    const body = new THREE.Mesh(carBodyGeo, darkSteelMat);
-    if (dir > 0) body.rotation.y = Math.PI;
-    car.add(body);
-
-    // Tinted glass windshield canopy strip
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.32, 1.75), obsidianGlass);
-    glass.position.set(0, 0.98, dir < 0 ? -0.1 : 0.1);
-    car.add(glass);
-
-    // 4 Cyberpunk glowing-rim wheels
-    for (const wx of [-0.88, 0.88]) {
-      for (const wz of [-1.28, 1.28]) {
-        const w = new THREE.Mesh(wheelGeo, darkSteelMat);
-        w.position.set(wx, 0.34, wz);
-        car.add(w);
-        const rim = new THREE.Mesh(wheelRimGeo, dir < 0 ? neonCyan : neonPink);
-        rim.position.set(wx + (wx > 0 ? 0.13 : -0.13), 0.34, wz);
-        car.add(rim);
-      }
-    }
-
-    // Sleek full-width cyber headlight & crimson rear light-blade
-    const head = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.08, 0.08), neonCyan);
-    head.position.set(0, 0.56, dir < 0 ? -2.24 : 2.24);
-    car.add(head);
-
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.11, 0.08), neonRed);
-    tail.position.set(0, 0.72, dir < 0 ? 2.24 : -2.24);
-    car.add(tail);
-
-    const under = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.04, 3.1), dir < 0 ? neonPurple : neonCyan);
-    under.position.y = 0.2;
-    car.add(under);
-
-    car.position.set(laneX, 0, -150 + i * 32);
-    group.add(car);
-    cruisers.push({ mesh: car, dir, speed: 15 + (i % 3) * 4.5, offset: i * 36 });
-  }
-
-  // High-altitude Blade Runner flying skyline traffic streams (lightweight, shared meshes)
-  const skyTraffic = [];
-  const flyerGeo = new THREE.BoxGeometry(0.45, 0.18, 2.2);
-  for (let i = 0; i < 12; i++) {
-    const dir = i % 2 === 0 ? -1 : 1;
-    const flyer = new THREE.Mesh(flyerGeo, dir < 0 ? neonCyan : neonPink);
-    flyer.position.set((dir < 0 ? -1 : 1) * (10 + (i % 4) * 5), 22 + (i % 5) * 4.5, -160 + i * 18);
-    group.add(flyer);
-    skyTraffic.push({ mesh: flyer, dir, speed: 24 + (i % 4) * 6, offset: i * 19 });
-  }
-
-  animated.push((t) => {
-    train.position.z = 38 - ((t * 15) % 218);
-    for (const c of cruisers) {
-      const span = 210;
-      const dist = (t * c.speed + c.offset) % span;
-      c.mesh.position.z = c.dir < 0 ? 35 - dist : -175 + dist;
-    }
-    for (const f of skyTraffic) {
-      const dist = (t * f.speed + f.offset) % 230;
-      f.mesh.position.z = f.dir < 0 ? 45 - dist : -185 + dist;
-    }
-  });
-
-  // =========================================================================
-  // 7. VERTICAL NEON BLADE SIGNS & CLICKABLE HOLOGRAPHIC DISTRICT BILLBOARDS
-  // =========================================================================
-  const verticalLabels = [
-    { z: 3, side: -1, text: 'BANDUNG', sub: 'IDN', color: '#38bdf8' },
-    { z: -9, side: 1, text: 'NEXTJS', sub: 'TSX', color: '#bb9af7' },
-    { z: -34, side: -1, text: 'LARAVEL', sub: 'PHP', color: '#f472b6' },
-    { z: -61, side: 1, text: 'FLUTTER', sub: 'DART', color: '#38bdf8' },
-    { z: -88, side: -1, text: 'KOTLIN', sub: 'APP', color: '#10b981' },
-    { z: -116, side: 1, text: 'DEV2026', sub: '22X', color: '#f59e0b' },
-  ];
-  verticalLabels.forEach((v) => {
-    const tex = makeVerticalNeonTex(v.text, v.sub, v.color);
-    const mat = new THREE.MeshStandardMaterial({
+  const makeScreenMat = (tex) =>
+    new THREE.MeshStandardMaterial({
       map: tex,
       emissiveMap: tex,
       emissive: new THREE.Color('#ffffff'),
-      emissiveIntensity: 1.05,
-      roughness: 0.85,
+      emissiveIntensity: 0.86,
+      roughness: 0.18,
+      metalness: 0.05,
     });
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.55, 6.8, 0.22), mat);
-    sign.position.set(v.side * 9.8, 7.6, v.z);
-    group.add(sign);
-    // Steel mounting bracket connecting sign to building wall
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, 0.16), darkSteelMat);
-    arm.position.set(v.side * 11.7, 8.8, v.z);
-    group.add(arm);
+
+  // =========================================================================
+  // 2. STUDIO ARCHITECTURE + PANORAMIC BANDUNG WINDOW + ACOUSTIC SLATS
+  // =========================================================================
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 6.5), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  group.add(floor);
+
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.014, 2.25), rugMat);
+  rug.position.set(0, 0.007, 0.35);
+  rug.receiveShadow = true;
+  group.add(rug);
+
+  // Back wall (z = -1.08)
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(7.0, 3.6, 0.14), wallMat);
+  backWall.position.set(0, 1.8, -1.08);
+  backWall.receiveShadow = true;
+  group.add(backWall);
+
+  // Baseboard skirting
+  const baseboard = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.11, 0.03), trimMat);
+  baseboard.position.set(0, 0.055, -1.0);
+  group.add(baseboard);
+
+  // Left wall with large Panoramic Window Opening (x = -2.15)
+  // Window opening: z from -0.82 to +1.05, y from 0.62 to 2.55
+  const leftWallBot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.62, 6.5), wallMat);
+  leftWallBot.position.set(-2.15, 0.31, 0.8);
+  leftWallBot.receiveShadow = true;
+  leftWallBot.castShadow = true;
+  group.add(leftWallBot);
+
+  const leftWallTop = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.05, 6.5), wallMat);
+  leftWallTop.position.set(-2.15, 3.075, 0.8);
+  leftWallTop.castShadow = true;
+  group.add(leftWallTop);
+
+  const leftWallBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.93, 0.42), wallMat);
+  leftWallBack.position.set(-2.15, 1.585, -0.98);
+  leftWallBack.castShadow = true;
+  group.add(leftWallBack);
+
+  const leftWallFront = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.93, 3.1), wallMat);
+  leftWallFront.position.set(-2.15, 1.585, 2.55);
+  leftWallFront.castShadow = true;
+  group.add(leftWallFront);
+
+  // Black aluminum window frame + mullions (casts authentic window-pane shadows onto desk!)
+  const winFrameParts = [
+    [0.18, 0.05, 1.96, -2.15, 0.62, 0.12],
+    [0.18, 0.05, 1.96, -2.15, 2.55, 0.12],
+    [0.18, 1.98, 0.05, -2.15, 1.585, -0.82],
+    [0.18, 1.98, 0.05, -2.15, 1.585, 1.02],
+    [0.08, 1.98, 0.04, -2.15, 1.585, 0.1], // center vertical mullion
+    [0.08, 0.04, 1.9, -2.15, 1.58, 0.1],   // horizontal transom bar
+  ];
+  winFrameParts.forEach(([sx, sy, sz, px, py, pz]) => {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), matteBlack);
+    f.position.set(px, py, pz);
+    f.castShadow = true;
+    group.add(f);
   });
 
-  function addNeonBillboard(x, y, z, rotY, width, height, texConfig, accentMat, { grounded = true, repoName = null } = {}) {
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(width + 0.42, height + 0.42, 0.36), darkSteelMat);
-    frame.position.set(x, y, z);
-    frame.rotation.y = rotY;
+  // Walnut window sill
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.035, 1.96), walnutMat);
+  sill.position.set(-2.1, 0.63, 0.1);
+  sill.receiveShadow = true;
+  group.add(sill);
+
+  // Layered Bandung Mountains & Pine Silhouette outside the left window (-X)
+  const hillMat1 = new THREE.MeshStandardMaterial({ color: '#243b4a', roughness: 0.95 });
+  const hillMat2 = new THREE.MeshStandardMaterial({ color: '#162736', roughness: 0.95 });
+  for (let i = 0; i < 7; i++) {
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(8 + rand() * 6, 7 + rand() * 5, 7), i % 2 === 0 ? hillMat1 : hillMat2);
+    hill.position.set(-26 - (i % 3) * 8, 1.2, -16 + i * 6.2);
+    hill.scale.set(1, 1, 1.8);
+    group.add(hill);
+  }
+
+  // Instanced Kit: Acoustic Walnut Wall Slats + Custom Mechanical Keyboard Keycaps + Exterior Pines
+  const kit = new Kit();
+  kit.def('slat', new THREE.BoxGeometry(0.036, 2.45, 0.032), walnutMat, { cast: true, receive: true });
+  kit.def('keyBase', new THREE.BoxGeometry(0.017, 0.011, 0.017), matteBlack, { cast: false });
+  kit.def('keyLight', new THREE.BoxGeometry(0.017, 0.011, 0.017), ceramicWhite, { cast: false });
+  kit.def('keyAccent', new THREE.BoxGeometry(0.017, 0.011, 0.017), cyanLedMat, { cast: false });
+
+  // Acoustic walnut slat feature panel behind the desk (x = -1.05 .. +1.05)
+  const slatBacking = new THREE.Mesh(new THREE.BoxGeometry(2.22, 2.5, 0.02), trimMat);
+  slatBacking.position.set(0, 1.48, -1.0);
+  group.add(slatBacking);
+  for (let sx = -1.06; sx <= 1.061; sx += 0.062) {
+    kit.add('slat', place(sx, 1.48, -0.98));
+  }
+
+  // Warm + Cyan LED bias light strips framing the acoustic slat panel
+  const topLed = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.022, 0.025), warmLedMat);
+  topLed.position.set(0, 2.73, -0.975);
+  group.add(topLed);
+  const deskBackLed = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.018, 0.02), cyanLedMat);
+  deskBackLed.position.set(0, DESK_Y - 0.01, -0.62);
+  group.add(deskBackLed);
+
+  // Framed Wall Posters on Back Wall (Left of slats: @starfollowme, Right: Bandung Dev)
+  function addWallPoster(x, y, title, sub, accent) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.68, 0.03), matteBlack);
+    frame.position.set(x, y, -0.99);
+    frame.castShadow = true;
     group.add(frame);
 
-    if (grounded) {
-      const legH = Math.max(y - height * 0.5, 0.8);
-      for (const sx of [-width * 0.36, width * 0.36]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, legH, 0.28), darkSteelMat);
-        leg.position.set(sx, -height * 0.5 - legH * 0.5 - 0.1, 0);
-        frame.add(leg);
-      }
-      const cross = new THREE.Mesh(new THREE.BoxGeometry(width * 0.72, 0.16, 0.22), brushedAlumMat);
-      cross.position.set(0, -height * 0.5 - Math.min(legH * 0.5, 1.0), 0);
-      frame.add(cross);
-    }
-
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(width * 0.72, 0.08, 0.42), accentMat);
-    topBar.position.set(0, height * 0.5 + 0.19, 0);
-    frame.add(topBar);
-
-    const botBar = new THREE.Mesh(new THREE.BoxGeometry(width * 0.72, 0.08, 0.42), accentMat);
-    botBar.position.set(0, -height * 0.5 - 0.19, 0);
-    frame.add(botBar);
-
-    for (const sx of [-1, 1]) {
-      const sideTrim = new THREE.Mesh(new THREE.BoxGeometry(0.08, height * 0.34, 0.42), accentMat);
-      sideTrim.position.set(sx * (width * 0.5 + 0.19), 0, 0);
-      frame.add(sideTrim);
-    }
-
-    const tex = makeDisplayTex(texConfig);
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex,
-      emissiveMap: tex,
-      emissive: new THREE.Color('#ffffff'),
-      emissiveIntensity: 0.82,
-      roughness: 0.92,
-      metalness: 0.0,
+    const pTex = canvasTex(384, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#0c1222';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(22, 22, w - 44, h - 44);
+      // Minimalist geometric art circles
+      ctx.fillStyle = accent + '33';
+      ctx.beginPath(); ctx.arc(w / 2, 185, 86, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(w / 2, 185, 58, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 30px ui-sans-serif, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, w / 2, 345);
+      ctx.fillStyle = accent;
+      ctx.font = '600 17px ui-monospace, monospace';
+      ctx.fillText(sub, w / 2, 382);
     });
-    // Subtle animated holographic scanline shimmer on billboard screens
-    mat.customProgramCacheKey = () => 'holo-billboard';
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = U.uTime;
-      shader.fragmentShader = `uniform float uTime;\n` + shader.fragmentShader;
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        {
-          float scan = 0.96 + 0.04 * sin(vMapUv.y * 220.0 - uTime * 5.0);
-          float sweepBand = smoothstep(0.96, 1.0, sin(vMapUv.y * 3.14159 - uTime * 0.9));
-          totalEmissiveRadiance = totalEmissiveRadiance * scan + vec3(0.06, 0.12, 0.2) * sweepBand;
-        }`,
-      );
-    };
-
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
-    face.position.z = 0.19;
-    if (repoName) {
-      face.userData.repoName = repoName;
-      clickables.push(face);
-    }
-    frame.add(face);
-
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
-    back.position.z = -0.19;
-    back.rotation.y = Math.PI;
-    frame.add(back);
-    return frame;
-  }
-
-  // District 01: Arcade Alley — Web Foundations
-  addNeonBillboard(-9.2, 4.4, -16, 0.42, 4.8, 5.8, {
-    eyebrow: 'CH.01 · 2024–2025',
-    title: 'Web Foundations',
-    accent: '#f59e0b',
-    bg: '#120d1e',
-    mode: 'code',
-    lines: [
-      { name: 'SMKCoding2024', tag: 'SCSS · Landing Page' },
-      { name: 'cms_smkcoding', tag: 'Laravel · CMS' },
-      { name: 'jadwal_puasa', tag: 'HTML5 · Countdown' },
-      { name: 'profile-react', tag: 'React · First SPA' },
-    ],
-  }, neonAmber, { repoName: 'SMKCoding2024' });
-
-  // District 02: Data Vault Crossing — Academic Systems + 3D Glowing Server Rack Towers
-  addNeonBillboard(9.2, 4.6, -44, -0.42, 4.8, 5.8, {
-    eyebrow: 'CH.02 · MID–LATE 2025',
-    title: 'Civic & School Systems',
-    accent: '#f472b6',
-    bg: '#150c1f',
-    mode: 'web',
-    lines: [
-      { name: 'Sistem_penilaian', tag: 'Laravel · Grading ★1' },
-      { name: 'perpustakaan', tag: 'Laravel · Library' },
-      { name: 'laravel-absensi', tag: 'Laravel · Gen 1' },
-      { name: 'laravel-absen', tag: 'Laravel · Gen 2' },
-    ],
-  }, neonPink, { repoName: 'Sistem_penilaian-sekolah' });
-
-  for (let s = 0; s < 3; s++) {
-    const rack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.4, 1.1), darkSteelMat);
-    rack.position.set(11.8, 1.98, -40.5 - s * 2.1);
-    group.add(rack);
-    for (let led = 0; led < 4; led++) {
-      const strip = new THREE.Mesh(
-        new THREE.BoxGeometry(0.06, 0.1, 0.78),
-        (s + led) % 2 === 0 ? neonPink : neonCyan,
-      );
-      strip.position.set(11.24, 0.9 + led * 0.72, -40.5 - s * 2.1);
-      group.add(strip);
-    }
-  }
-
-  // District 03: Prism Plaza — Next.js & TS Sprint
-  {
-    const prism = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 2.4, 8.2, 3), obsidianGlass);
-    prism.position.set(-10.5, 4.38, -72);
-    group.add(prism);
-
-    const prismWire = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.2, 2.48, 8.25, 3),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8', wireframe: true, transparent: true, opacity: 0.65 }),
+    const art = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.46, 0.62),
+      new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.4 }),
     );
-    prismWire.position.copy(prism.position);
-    group.add(prismWire);
+    art.position.z = 0.017;
+    frame.add(art);
+  }
+  addWallPoster(-1.52, 1.78, 'STARFOLLOWME', '22 REPOS · 2024–2026', '#38bdf8');
 
-    const cubes = [];
-    for (let i = 0; i < 6; i++) {
-      const c = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), i % 2 === 0 ? neonCyan : neonPurple);
-      group.add(c);
-      cubes.push(c);
+  // =========================================================================
+  // 3. MOTORIZED WALNUT STANDING DESK + FELT MAT + KEYBOARD & MOUSE
+  // =========================================================================
+  const tabletop = new THREE.Mesh(new THREE.BoxGeometry(DESK_W, 0.038, DESK_D), walnutMat);
+  tabletop.position.set(0, DESK_Y - 0.019, -0.18);
+  tabletop.castShadow = true;
+  tabletop.receiveShadow = true;
+  group.add(tabletop);
+
+  // Motorized T-Legs
+  for (const side of [-1, 1]) {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.07, DESK_Y - 0.04, 0.07), matteBlack);
+    col.position.set(side * 0.78, (DESK_Y - 0.04) * 0.5, -0.18);
+    col.castShadow = true;
+    group.add(col);
+
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.68), matteBlack);
+    foot.position.set(side * 0.78, 0.015, -0.18);
+    foot.castShadow = true;
+    group.add(foot);
+  }
+
+  // Oversized dark felt desk mat
+  const deskMat = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.005, 0.42), darkFelt);
+  deskMat.position.set(0, DESK_Y + 0.0025, -0.04);
+  deskMat.receiveShadow = true;
+  group.add(deskMat);
+
+  // Custom 75% Mechanical Keyboard (anodized aluminum case + instanced keycaps!)
+  const kbX = -0.04;
+  const kbZ = 0.05;
+  const kbCase = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.02, 0.135), spaceGray);
+  kbCase.position.set(kbX, DESK_Y + 0.014, kbZ);
+  kbCase.rotation.x = 0.06;
+  kbCase.castShadow = true;
+  group.add(kbCase);
+
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 14; col++) {
+      // Spacebar skip middle keys on bottom row
+      if (row === 4 && col >= 4 && col <= 8) {
+        if (col === 6) {
+          const sb = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.012, 0.017), cyanLedMat);
+          sb.position.set(kbX + (col - 6.5) * 0.021, DESK_Y + 0.026, kbZ + (row - 2) * 0.021);
+          group.add(sb);
+        }
+        continue;
+      }
+      const isAccent = (row === 0 && col === 0) || (row === 2 && col === 13);
+      const isAlpha = row >= 1 && row <= 3 && col >= 1 && col <= 11;
+      const part = isAccent ? 'keyAccent' : isAlpha ? 'keyLight' : 'keyBase';
+      kit.add(part, place(kbX + (col - 6.5) * 0.021, DESK_Y + 0.026, kbZ + (row - 2) * 0.021));
     }
-    animated.push((t) => {
-      prism.rotation.y = t * 0.4;
-      prismWire.rotation.y = t * 0.4;
-      cubes.forEach((c, i) => {
-        const a = t * 0.75 + (i / 6) * Math.PI * 2;
-        c.position.set(-10.5 + Math.cos(a) * 3.1, 4.4 + Math.sin(t * 1.4 + i) * 0.85, -72 + Math.sin(a) * 3.1);
-        c.rotation.set(t + i, t * 0.8, 0);
-      });
-    });
+  }
 
-    addNeonBillboard(-8.6, 5.2, -67.5, 0.46, 4.6, 5.5, {
-      eyebrow: 'CH.03 · JUL–AUG 2025',
+  // Ergonomic Wireless Mouse
+  const mouse = new THREE.Mesh(new THREE.SphereGeometry(0.034, 16, 12), matteBlack);
+  mouse.scale.set(0.88, 0.52, 1.45);
+  mouse.position.set(0.24, DESK_Y + 0.016, 0.05);
+  mouse.castShadow = true;
+  group.add(mouse);
+
+  // =========================================================================
+  // 4. HERO DEVICES (EACH LINKED TO A CHAPTER & CLICKABLE FOR DOCS!)
+  // =========================================================================
+
+  // ---- [CH 03] CENTER: 34" Curved Ultrawide Monitor (Next.js & TypeScript Sprint)
+  {
+    const armPost = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.44, 14), matteBlack);
+    armPost.position.set(0, DESK_Y + 0.22, -0.52);
+    armPost.castShadow = true;
+    group.add(armPost);
+
+    const uwTex = makeDeviceScreenTex({
+      kind: 'ultrawide',
       title: 'Next.js & TS Sprint',
+      sub: 'Chapter 03 · 7 Repos',
       accent: '#38bdf8',
-      bg: '#081326',
-      mode: 'code',
-      lines: [
-        { name: 'project-akhir', tag: 'Next.js Capstone ★1' },
-        { name: 'tugas8-nextjs', tag: 'Next.js · Module 8' },
-        { name: 'nextjs-tugas6', tag: 'Next.js · Module 6' },
-        { name: 'tugas1 → tugas5', tag: 'TypeScript Sprint' },
+      accent2: '#818cf8',
+      items: [
+        { name: 'project-akhir', tag: 'Capstone ★1' },
+        { name: 'tugas8-nextjs', tag: 'Dynamic App' },
+        { name: 'nextjs-tugas6', tag: 'Typed UI' },
+        { name: 'tugas1 → tugas5', tag: 'App Router' },
       ],
-    }, neonCyan, { repoName: 'project-akhir' });
+    });
+
+    // Subtle curved monitor arc (radius 1.45m, arc 0.58 rad => ~0.84m wide x 0.37m tall)
+    const R = 1.45;
+    const theta = 0.58;
+    const screenGeo = new THREE.CylinderGeometry(R, R, 0.37, 32, 1, true, Math.PI - theta / 2, theta);
+    screenGeo.scale(-1, 1, 1); // flip normals inward toward the viewer (+Z)
+    const uwScreen = new THREE.Mesh(screenGeo, makeScreenMat(uwTex));
+    uwScreen.position.set(0, DESK_Y + 0.38, -0.34 + R);
+    uwScreen.userData.repoName = 'project-akhir';
+    clickables.push(uwScreen);
+    group.add(uwScreen);
+
+    // Curved back shell behind ultrawide
+    const shellGeo = new THREE.CylinderGeometry(R + 0.016, R + 0.016, 0.39, 32, 1, true, Math.PI - theta / 2 - 0.01, theta + 0.02);
+    const uwShell = new THREE.Mesh(shellGeo, spaceGray);
+    uwShell.position.copy(uwScreen.position);
+    uwShell.castShadow = true;
+    group.add(uwShell);
+
+    // Monitor Lightbar (ScreenBar) on top edge
+    const lightBar = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.44, 12), matteBlack);
+    lightBar.rotation.z = Math.PI / 2;
+    lightBar.position.set(0, DESK_Y + 0.58, -0.32);
+    group.add(lightBar);
+    const lightBarGlow = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.008, 0.014), warmLedMat);
+    lightBarGlow.position.set(0, DESK_Y + 0.572, -0.31);
+    group.add(lightBarGlow);
   }
 
-  // District 04: Mobile Neon District — Flutter & Kotlin
+  // ---- [CH 01] LEFT: 27" Vertical Portrait Monitor + Coffee Mug & Sketchbook (Web Foundations)
   {
-    const phoneSpecs = [
-      { z: -97.5, y: 4.3, title: 'Pokedex-Flutter', sub: 'Dart · PokéAPI ★1', color: '#38bdf8', mat: neonCyan, repo: 'Pokedex-Flutter' },
-      { z: -100.5, y: 5.1, title: 'kotlin-lms', sub: 'Kotlin · Native LMS', color: '#bb9af7', mat: neonPurple, repo: 'kotlin-lms' },
-      { z: -103.5, y: 4.3, title: 'absen-flutter', sub: 'Flutter · Laravel', color: '#10b981', mat: neonEmerald, repo: 'absen-flutter' },
-    ];
-    const phones = [];
-    phoneSpecs.forEach((spec, i) => {
-      const b = addNeonBillboard(9.4 + (i === 1 ? -0.6 : 0.6), spec.y, spec.z, -0.55, 2.3, 4.2, {
-        eyebrow: i === 1 ? 'ANDROID' : 'FLUTTER',
-        title: spec.title,
-        accent: spec.color,
-        bg: '#091224',
-        mode: 'mobile',
-        lines: [
-          { name: spec.title, tag: spec.sub },
-          { name: 'Mobile App', tag: 'Clean Architecture' },
-        ],
-      }, spec.mat, { grounded: false, repoName: spec.repo });
-      phones.push({ mesh: b, baseY: spec.y, phase: i * 1.9 });
+    const pGroup = new THREE.Group();
+    pGroup.position.set(-0.66, DESK_Y + 0.36, -0.22);
+    pGroup.rotation.y = 0.42;
+
+    const pBody = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.58, 0.022), matteBlack);
+    pBody.castShadow = true;
+    pGroup.add(pBody);
+
+    const pTex = makeDeviceScreenTex({
+      kind: 'portrait',
+      title: 'Foundations',
+      sub: '2024–2025',
+      accent: '#f59e0b',
+      accent2: '#38bdf8',
+      items: [
+        { name: 'SMKCoding2024', tag: 'SCSS · Landing Page' },
+        { name: 'cms_smkcoding', tag: 'Laravel · CMS' },
+        { name: 'jadwal_puasa', tag: 'HTML5 · Countdown' },
+        { name: 'profile-react', tag: 'React · First SPA' },
+      ],
     });
+    const pScr = new THREE.Mesh(new THREE.PlaneGeometry(0.315, 0.55), makeScreenMat(pTex));
+    pScr.position.z = 0.013;
+    pScr.userData.repoName = 'SMKCoding2024';
+    clickables.push(pScr);
+    pGroup.add(pScr);
+    group.add(pGroup);
+
+    // Ceramic Coffee Mug + Animated Steam Wisps
+    const mugX = -0.44, mugZ = 0.12;
+    const mugGeo = lathe([[0, 0], [0.042, 0], [0.045, 0.095], [0.039, 0.095], [0.037, 0.012], [0, 0.012]], 20);
+    const mug = new THREE.Mesh(mugGeo, ceramicWhite);
+    mug.position.set(mugX, DESK_Y, mugZ);
+    mug.castShadow = true;
+    group.add(mug);
+
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 8, 16, Math.PI), ceramicWhite);
+    handle.rotation.z = -Math.PI / 2;
+    handle.position.set(mugX - 0.042, DESK_Y + 0.05, mugZ);
+    group.add(handle);
+
+    const coffee = new THREE.Mesh(
+      new THREE.CircleGeometry(0.038, 16),
+      new THREE.MeshStandardMaterial({ color: '#2b180c', roughness: 0.15 }),
+    );
+    coffee.rotation.x = -Math.PI / 2;
+    coffee.position.set(mugX, DESK_Y + 0.082, mugZ);
+    group.add(coffee);
+
+    // 3 subtle rising steam rings
+    const steamWisps = [];
+    const steamMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.18, depthWrite: false });
+    for (let i = 0; i < 3; i++) {
+      const s = new THREE.Mesh(new THREE.RingGeometry(0.008, 0.018, 12), steamMat);
+      s.position.set(mugX, DESK_Y + 0.11 + i * 0.04, mugZ);
+      group.add(s);
+      steamWisps.push({ mesh: s, phase: i * 2.1 });
+    }
     animated.push((t) => {
-      phones.forEach((p) => {
-        p.mesh.position.y = p.baseY + Math.sin(t * 1.6 + p.phase) * 0.2;
+      steamWisps.forEach((w) => {
+        const k = ((t * 0.45 + w.phase) % 1);
+        w.mesh.position.y = DESK_Y + 0.1 + k * 0.14;
+        w.mesh.position.x = mugX + Math.sin(t * 2 + w.phase) * 0.01;
+        w.mesh.scale.setScalar(0.7 + k * 1.1);
       });
     });
+
+    // Warm Articulated Architect Desk Lamp cleanly positioned on far-left edge of desk
+    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.02, 20), matteBlack);
+    lampBase.position.set(-0.86, DESK_Y + 0.01, -0.34);
+    group.add(lampBase);
+    const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.36, 8), matteBlack);
+    arm1.position.set(-0.87, DESK_Y + 0.19, -0.34);
+    arm1.rotation.z = -0.12;
+    group.add(arm1);
+    const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.28, 8), matteBlack);
+    arm2.position.set(-0.82, DESK_Y + 0.41, -0.22);
+    arm2.rotation.x = 0.65;
+    arm2.rotation.z = -0.35;
+    group.add(arm2);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.11, 18, 1, true), matteBlack);
+    shade.position.set(-0.77, DESK_Y + 0.45, -0.1);
+    shade.rotation.z = 0.35;
+    shade.rotation.x = 0.25;
+    group.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), warmLedMat);
+    bulb.position.set(-0.76, DESK_Y + 0.43, -0.1);
+    group.add(bulb);
   }
 
-  // District 05: Citadel Flagship Terminus
+  // ---- [CH 04] RIGHT-FRONT ON DESK: MagSafe Smartphone Dock + Android Tablet (Flutter & Kotlin)
   {
-    for (const side of [-1, 1]) {
-      const mega = new THREE.Mesh(new THREE.BoxGeometry(5.6, 26, 5.6), bldgGlassMat);
-      mega.position.set(side * 6.9, 13, -142);
-      group.add(mega);
+    const dockX = 0.56, dockZ = -0.05;
+    const standBase = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.072, 0.012, 20), aluminum);
+    standBase.position.set(dockX, DESK_Y + 0.006, dockZ);
+    standBase.castShadow = true;
+    group.add(standBase);
 
-      const crown = new THREE.Mesh(new THREE.BoxGeometry(4.0, 2.8, 4.0), darkSteelMat);
-      crown.position.set(side * 6.9, 27.4, -142);
-      group.add(crown);
+    const standStem = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.15, 12), aluminum);
+    standStem.position.set(dockX, DESK_Y + 0.08, dockZ - 0.01);
+    standStem.rotation.x = -0.22;
+    group.add(standStem);
 
-      const neonFin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 26.4, 0.18), side < 0 ? neonCyan : neonPink);
-      neonFin.position.set(side * 4.05, 13.2, -139.15);
-      group.add(neonFin);
+    // Docked Flutter / Kotlin Smartphone
+    const phoneGroup = new THREE.Group();
+    phoneGroup.position.set(dockX, DESK_Y + 0.145, dockZ + 0.012);
+    phoneGroup.rotation.set(-0.28, -0.38, 0);
+
+    const phoneChassis = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.176, 0.01), aluminum);
+    phoneChassis.castShadow = true;
+    phoneGroup.add(phoneChassis);
+
+    const mobTex = makeDeviceScreenTex({
+      kind: 'mobile',
+      title: 'Mobile Craft',
+      sub: 'Flutter & Kotlin',
+      accent: '#10b981',
+      accent2: '#a78bfa',
+      items: [
+        { name: 'Pokedex-Flutter', tag: 'Dart · PokéAPI ★1' },
+        { name: 'kotlin-lms', tag: 'Android Native' },
+        { name: 'absen-flutter', tag: 'Cross-Platform' },
+      ],
+    });
+    const phoneScr = new THREE.Mesh(new THREE.PlaneGeometry(0.078, 0.166), makeScreenMat(mobTex));
+    phoneScr.position.z = 0.006;
+    phoneScr.userData.repoName = 'Pokedex-Flutter';
+    clickables.push(phoneScr);
+    phoneGroup.add(phoneScr);
+    group.add(phoneGroup);
+
+    // Angled Android LMS Tablet beside the phone dock
+    const tabGroup = new THREE.Group();
+    tabGroup.position.set(0.76, DESK_Y + 0.09, -0.18);
+    tabGroup.rotation.set(-0.48, -0.45, 0);
+    const tabBody = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.01), spaceGray);
+    tabBody.castShadow = true;
+    tabGroup.add(tabBody);
+    const tabTex = makeDeviceScreenTex({
+      kind: 'laptop',
+      title: 'kotlin-lms',
+      sub: 'NATIVE ANDROID LMS',
+      accent: '#a78bfa',
+      accent2: '#38bdf8',
+      items: [
+        { name: 'kotlin-lms', tag: 'Kotlin SDK' },
+        { name: 'Pokedex', tag: 'Flutter UI' },
+        { name: 'absen-app', tag: 'REST Sync' },
+      ],
+    });
+    const tabScr = new THREE.Mesh(new THREE.PlaneGeometry(0.224, 0.154), makeScreenMat(tabTex));
+    tabScr.position.z = 0.006;
+    tabScr.userData.repoName = 'kotlin-lms';
+    clickables.push(tabScr);
+    tabGroup.add(tabScr);
+    group.add(tabGroup);
+
+    // Small ceramic succulent plant on right rear corner of desk
+    const pot = new THREE.Mesh(lathe([[0, 0], [0.042, 0], [0.052, 0.075], [0.046, 0.075], [0.042, 0.01]], 16), ceramicWhite);
+    pot.position.set(0.82, DESK_Y, -0.44);
+    pot.castShadow = true;
+    group.add(pot);
+    for (let l = 0; l < 7; l++) {
+      const a = (l / 7) * Math.PI * 2;
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.075, 6), plantLeafMat);
+      leaf.position.set(0.82 + Math.cos(a) * 0.022, DESK_Y + 0.095, -0.44 + Math.sin(a) * 0.022);
+      leaf.rotation.z = -Math.cos(a) * 0.45;
+      leaf.rotation.x = Math.sin(a) * 0.45;
+      group.add(leaf);
+    }
+  }
+
+  // ---- [CH 05] LEFT-FRONT / ECOSYSTEM: Open Aluminum Ultrabook (Flagship Absen + Market)
+  {
+    const lapGroup = new THREE.Group();
+    lapGroup.position.set(-0.56, DESK_Y + 0.008, -0.02);
+    lapGroup.rotation.y = 0.34;
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.012, 0.22), aluminum);
+    base.castShadow = true;
+    lapGroup.add(base);
+
+    const kbdWell = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.11), matteBlack);
+    kbdWell.rotation.x = -Math.PI / 2;
+    kbdWell.position.set(0, 0.007, -0.02);
+    lapGroup.add(kbdWell);
+
+    const lidPivot = new THREE.Group();
+    lidPivot.position.set(0, 0.008, -0.108);
+    lidPivot.rotation.x = -0.32; // open at comfortable 108 deg
+
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.21, 0.008), aluminum);
+    lid.position.set(0, 0.105, 0);
+    lid.castShadow = true;
+    lidPivot.add(lid);
+
+    const lapTex = makeDeviceScreenTex({
+      kind: 'laptop',
+      title: 'Flagship Suite',
+      sub: 'ABSEN + MARKETPLACE · 2026',
+      accent: '#38bdf8',
+      accent2: '#f472b6',
+      items: [
+        { name: 'absen', tag: 'Laravel + Flutter' },
+        { name: 'market01', tag: 'JS Storefront' },
+        { name: 'market', tag: 'PHP Core' },
+      ],
+    });
+    const lapScr = new THREE.Mesh(new THREE.PlaneGeometry(0.302, 0.192), makeScreenMat(lapTex));
+    lapScr.position.set(0, 0.105, 0.005);
+    lapScr.userData.repoName = 'absen';
+    clickables.push(lapScr);
+    lidPivot.add(lapScr);
+
+    lapGroup.add(lidPivot);
+    group.add(lapGroup);
+  }
+
+  // ---- [CH 02] RIGHT STUDIO UNIT: Bookshelf + 4U Glass-Door Home-Lab Server Rack (Laravel Systems)
+  {
+    const rx = 1.44, rz = -0.58;
+    // Steel & walnut studio shelving unit (1.68m tall)
+    for (const dx of [-0.32, 0.32]) {
+      for (const dz of [-0.22, 0.22]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.028, 1.68, 0.028), matteBlack);
+        post.position.set(rx + dx, 0.84, rz + dz);
+        post.castShadow = true;
+        group.add(post);
+      }
+    }
+    for (const sy of [0.12, 0.68, 1.18, 1.66]) {
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.026, 0.48), walnutMat);
+      shelf.position.set(rx, sy, rz);
+      shelf.castShadow = true;
+      shelf.receiveShadow = true;
+      group.add(shelf);
     }
 
-    const skybridge = new THREE.Mesh(new THREE.BoxGeometry(9.4, 2.2, 3.6), obsidianGlass);
-    skybridge.position.set(0, 14.0, -142);
-    group.add(skybridge);
+    // 4U Home-Lab Laravel Database & API Server Chassis on middle shelf (y = 0.69 .. 1.14)
+    const serverBox = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.42, 0.4), matteBlack);
+    serverBox.position.set(rx, 0.91, rz);
+    serverBox.castShadow = true;
+    serverBox.userData.repoName = 'Sistem_penilaian-sekolah';
+    clickables.push(serverBox);
+    group.add(serverBox);
 
-    const bridgeTrim = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.14, 3.8), neonPurple);
-    bridgeTrim.position.set(0, 12.88, -142);
-    group.add(bridgeTrim);
+    const glassDoor = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.38), smokedGlass);
+    glassDoor.position.set(rx, 0.91, rz + 0.205);
+    group.add(glassDoor);
 
-    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), neonPurple);
-    crystal.position.set(0, 18.2, -142);
-    group.add(crystal);
+    // Blinking 1U rack blades inside the server
+    const ledStrips = [];
+    for (let u = 0; u < 4; u++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.065, 0.02), spaceGray);
+      blade.position.set(rx, 0.76 + u * 0.095, rz + 0.19);
+      group.add(blade);
 
-    const crystalRing = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.06, 12, 48), neonCyan);
-    crystalRing.position.copy(crystal.position);
-    group.add(crystalRing);
+      const ledMat = u % 2 === 0 ? cyanLedMat.clone() : emeraldLedMat.clone();
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.014, 0.025), ledMat);
+      led.position.set(rx - 0.13, 0.76 + u * 0.095, rz + 0.198);
+      group.add(led);
+      ledStrips.push({ mat: ledMat, phase: u * 1.7 });
+    }
 
     animated.push((t) => {
-      crystal.rotation.y = t * 0.9;
-      crystal.position.y = 18.2 + Math.sin(t * 1.7) * 0.3;
-      crystalRing.rotation.x = Math.PI / 2 + Math.sin(t * 0.6) * 0.35;
-      crystalRing.rotation.y = t * 0.5;
+      ledStrips.forEach((l) => {
+        l.mat.emissiveIntensity = 1.2 + Math.sin(t * 5.0 + l.phase) * 0.85;
+      });
     });
 
-    addNeonBillboard(0, 6.2, -135, 0, 6.6, 5.4, {
-      eyebrow: 'CH.05 · MAY–NOV 2026',
-      title: 'Flagship Full-Stack',
-      accent: '#bb9af7',
-      bg: '#0c0f24',
-      mode: 'web',
-      lines: [
-        { name: 'absen', tag: 'Laravel + Flutter Suite' },
-        { name: 'market01', tag: 'Laravel · JS Storefront' },
-        { name: 'market', tag: 'PHP · E-Commerce Core' },
-        { name: 'starfollowme', tag: '22 Public Repositories' },
-      ],
-    }, neonPurple, { repoName: 'absen' });
+    // Hardcover engineering books on upper shelf (y = 1.195)
+    const bookColors = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ef4444', '#e2e8f0'];
+    bookColors.forEach((hex, idx) => {
+      const bh = 0.22 + (idx % 3) * 0.025;
+      const book = new THREE.Mesh(
+        new THREE.BoxGeometry(0.038, bh, 0.19),
+        new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55 }),
+      );
+      book.position.set(rx - 0.2 + idx * 0.044, 1.193 + bh * 0.5, rz + 0.04);
+      book.castShadow = true;
+      group.add(book);
+    });
   }
 
   // =========================================================================
-  // 8. ZERO-CPU GPU CYBERPUNK RAIN & FLOATING NEON BOKEH EMBERS
+  // 5. ERGONOMIC STUDIO CHAIR (Gently breathing/swiveling in foreground)
   // =========================================================================
-  const rainCount = 260;
-  const rainPos = new Float32Array(rainCount * 3);
-  for (let i = 0; i < rainCount; i++) {
-    rainPos[i * 3] = (rand() - 0.5) * 40;
-    rainPos[i * 3 + 1] = rand() * 24;
-    rainPos[i * 3 + 2] = 28 - rand() * 185;
+  {
+    const chair = new THREE.Group();
+    chair.position.set(0.04, 0, 0.62);
+    chair.rotation.y = 2.75; // angled naturally toward the desk
+
+    // 5-star caster base
+    const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.38, 12), matteBlack);
+    piston.position.y = 0.24;
+    chair.add(piston);
+
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.024, 0.3), aluminum);
+      leg.position.set(Math.sin(a) * 0.14, 0.06, Math.cos(a) * 0.14);
+      leg.rotation.y = a;
+      chair.add(leg);
+    }
+
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.065, 0.46), darkFelt);
+    seat.position.y = 0.45;
+    seat.castShadow = true;
+    chair.add(seat);
+
+    const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.56, 0.045), darkFelt);
+    backrest.position.set(0, 0.78, -0.21);
+    backrest.rotation.x = -0.1;
+    backrest.castShadow = true;
+    chair.add(backrest);
+
+    const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.13, 0.045), matteBlack);
+    headrest.position.set(0, 1.13, -0.24);
+    chair.add(headrest);
+
+    group.add(chair);
+    animated.push((t) => {
+      chair.rotation.y = 2.75 + Math.sin(t * 0.55) * 0.06;
+    });
   }
-  const rainGeo = new THREE.BufferGeometry();
-  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
-  const rainMat = new THREE.PointsMaterial({
-    color: '#7dd3fc',
-    size: 0.13,
+
+  // =========================================================================
+  // 6. SUBTLE FLOATING SUNBEAM DUST MOTES NEAR WINDOW
+  // =========================================================================
+  const moteCount = 90;
+  const motePos = new Float32Array(moteCount * 3);
+  for (let i = 0; i < moteCount; i++) {
+    motePos[i * 3] = -1.9 + rand() * 2.8;
+    motePos[i * 3 + 1] = 0.5 + rand() * 1.9;
+    motePos[i * 3 + 2] = -0.8 + rand() * 1.8;
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  const moteMat = new THREE.PointsMaterial({
+    color: '#ffe8c2',
+    size: 0.014,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.42,
     depthWrite: false,
   });
-  rainMat.customProgramCacheKey = () => 'gpu-rain';
-  rainMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = U.uTime;
-    shader.vertexShader = `uniform float uTime;\n` + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-       transformed.y = mod(transformed.y - uTime * 12.5, 24.0);`,
-    );
-  };
-  group.add(new THREE.Points(rainGeo, rainMat));
+  const motes = new THREE.Points(moteGeo, moteMat);
+  group.add(motes);
 
-  // Subtle neon shimmer
   animated.push((t) => {
-    const pulse = 1 + Math.sin(t * 2.1) * 0.06;
-    neonCyan.emissiveIntensity = 1.95 * pulse;
-    neonPurple.emissiveIntensity = 1.95 * pulse;
-    neonPink.emissiveIntensity = 1.9 * pulse;
-    neonRed.emissiveIntensity = 1.8 + Math.sin(t * 4.5) * 0.7;
+    motes.position.y = Math.sin(t * 0.4) * 0.04;
+    motes.rotation.y = Math.sin(t * 0.15) * 0.04;
   });
 
-  // Build all instanced geometry in just ~11 draw calls!
+  // Build instanced wall slats & mechanical keyboard keycaps in 4 draw calls!
   kit.build(group);
 
   return {
