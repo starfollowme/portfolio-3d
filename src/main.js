@@ -108,13 +108,13 @@ renderer.setPixelRatio(pixelRatio);
 renderer.setSize(innerWidth, innerHeight, false);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.4, 900);
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 520);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.maxPolarAngle = 1.5;
-controls.minDistance = 4;
-controls.maxDistance = 140;
+controls.minDistance = 0.42;
+controls.maxDistance = 3.6;
 controls.enabled = false;
 
 function fitFov(aspect, base = 40, baseAspect = 16 / 9) {
@@ -793,7 +793,7 @@ addEventListener('pointermove', (e) => {
 
   raycaster.setFromCamera(pointerNDC, camera);
   const hits = raycaster.intersectObjects(world.clickables, false);
-  if (hits.length > 0 && hits[0].distance < 55) {
+  if (hits.length > 0 && hits[0].distance < 6.5) {
     const repo = hits[0].object.userData.repoName;
     hoveredRepo = repo;
     document.body.style.cursor = 'pointer';
@@ -856,12 +856,12 @@ function frame() {
     tgtCurve.getPoint(smoothScrollT, _camTgt);
 
     if (!REDUCED) {
-      // Smooth cursor 3D parallax + subtle organic hover breath
+      // Subtle studio macro cursor parallax + organic breath
       const mDamp = 1 - Math.exp(-4.5 * dt);
       smoothMouseX = THREE.MathUtils.lerp(smoothMouseX, mouseNormX, mDamp);
       smoothMouseY = THREE.MathUtils.lerp(smoothMouseY, mouseNormY, mDamp);
-      _camPos.x += smoothMouseX * 0.65 + Math.cos(now * 0.4) * 0.08;
-      _camPos.y += -smoothMouseY * 0.35 + Math.sin(now * 0.65) * 0.09;
+      _camPos.x += smoothMouseX * 0.055 + Math.cos(now * 0.45) * 0.008;
+      _camPos.y += -smoothMouseY * 0.032 + Math.sin(now * 0.65) * 0.008;
     }
 
     camera.position.copy(_camPos);
@@ -874,7 +874,7 @@ function frame() {
       syncActiveChapterUI();
       if (hudSectorEl) {
         const ch = CHAPTERS[idx];
-        hudSectorEl.textContent = `SECTOR ${ch.index} · ${ch.subtitle.en.toUpperCase()}`;
+        hudSectorEl.textContent = `STUDIO ${ch.index} · ${ch.subtitle.en.toUpperCase()}`;
       }
       if (autoLight) env.set(CHAPTERS[idx].light, 1.8);
     }
@@ -886,8 +886,8 @@ function frame() {
   world.update(now);
 
   const night = U.uNight.value;
-  bloom.strength = 0.22 + 0.3 * night;
-  bloom.threshold = 0.84 - 0.12 * night;
+  bloom.strength = 0.12 + 0.16 * night;
+  bloom.threshold = 0.9 - 0.08 * night;
 
   if (bloom.enabled) {
     composer.render();
