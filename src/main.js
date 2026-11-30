@@ -650,6 +650,7 @@ adminLoginForm.addEventListener('submit', async (e) => {
   loadAdminInbox();
 });
 
+document.getElementById('btn-admin').addEventListener('click', openAdminModal);
 document.getElementById('btn-close-admin').addEventListener('click', closeAdminModal);
 document.getElementById('admin-backdrop').addEventListener('click', closeAdminModal);
 document.getElementById('btn-admin-refresh').addEventListener('click', loadAdminInbox);
@@ -659,8 +660,8 @@ document.getElementById('btn-admin-logout').addEventListener('click', async () =
   adminLoginForm.hidden = false;
 });
 
-if (params.has('admin')) {
-  setTimeout(openAdminModal, 400);
+if (params.has('admin') || location.pathname.replace(/\/+$/, '').endsWith('/admin')) {
+  openAdminModal();
 }
 
 function openArchive(cat = 'all') {
