@@ -1,12 +1,19 @@
 <!doctype html>
 <html lang="id">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%230b1220'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='%2338bdf8' font-family='sans-serif' font-weight='700' font-size='28'>MI</text></svg>" />
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%230b1220'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='%2338bdf8' font-family='sans-serif' font-weight='700' font-size='28'>MI</text></svg>" />
   <title>Muhammad Irham Bachtiar (@starfollowme) · 3D Story Portfolio</title>
-  <meta name="description" content="Interactive 3D architectural story portfolio of Muhammad Irham Bachtiar (@starfollowme) — 22 web & mobile repositories across Next.js, Laravel, Flutter, and Kotlin." />
+  <meta name="description"
+    content="Interactive 3D architectural story portfolio of Muhammad Irham Bachtiar (@starfollowme) — 22 web & mobile repositories across Next.js, Laravel, Flutter, and Kotlin." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
+
 <body>
   <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
   <canvas id="gl" tabindex="0" aria-label="Interactive 3D Story Portfolio of Muhammad Irham Bachtiar"></canvas>
@@ -14,7 +21,8 @@
   <!-- Top Navigation Bar -->
   <header class="topbar">
     <a class="brand" href="#chapter-prologue">
-      <img class="brand-avatar" src="https://avatars.githubusercontent.com/u/145471861?v=4" alt="Muhammad Irham Bachtiar" width="36" height="36" />
+      <img class="brand-avatar" src="https://avatars.githubusercontent.com/u/145471861?v=4"
+        alt="Muhammad Irham Bachtiar" width="36" height="36" />
       <span class="brand-text">
         <strong>Muhammad Irham Bachtiar</strong>
         <small>@starfollowme · Bandung</small>
@@ -24,18 +32,23 @@
     <div class="top-actions">
       <button id="btn-lang" class="pill-btn" type="button" aria-label="Toggle language">ID / EN</button>
       <button id="btn-about" class="pill-btn" type="button">
+        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-3.6 5-5 8-5s6.4 1.4 8 5"/></svg>
         <span data-i18n="aboutBtn">Profil & Stats</span>
       </button>
       <button id="btn-feedback" class="pill-btn" type="button">
+        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <span data-i18n="feedbackBtn">Feedback</span>
       </button>
-      <button id="btn-admin" class="pill-btn" type="button" title="Admin Inbox">
-        <span>🔒 Admin</span>
+      <button id="btn-admin" class="pill-btn" type="button" title="Admin Inbox" aria-label="Admin Inbox">
+        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>Admin</span>
       </button>
       <button id="btn-archive" class="pill-btn pill-accent" type="button">
+        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
         <span data-i18n="archiveBtn">22 Proyek</span>
       </button>
       <button id="btn-explore" class="pill-btn" type="button" aria-pressed="false">
+        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
         <span data-i18n="exploreBtn">Explore 3D</span>
       </button>
     </div>
@@ -50,7 +63,8 @@
   <!-- Explore Mode Hint Banner -->
   <div id="explore-banner" class="explore-banner" hidden>
     <span data-i18n="exploreHint">Mode Bebas Aktif — Drag untuk orbit, scroll untuk zoom</span>
-    <button id="btn-exit-explore" class="pill-btn pill-accent" type="button" data-i18n="backStory">Kembali ke Story</button>
+    <button id="btn-exit-explore" class="pill-btn pill-accent" type="button" data-i18n="backStory">Kembali ke
+      Story</button>
   </div>
 
   <!-- Bottom-Left Live Telemetry HUD -->
@@ -92,7 +106,8 @@
           <button data-cat="mobile" aria-selected="false" type="button">Flutter / Kotlin</button>
           <button data-cat="web" aria-selected="false" type="button">Web / UI</button>
         </div>
-        <input id="archive-search" class="search-input" type="search" placeholder="Cari repo atau stack..." autocomplete="off" />
+        <input id="archive-search" class="search-input" type="search" placeholder="Cari repo atau stack..."
+          autocomplete="off" />
       </div>
 
       <div id="archive-grid" class="archive-grid"></div>
@@ -172,7 +187,8 @@
 
           <label class="field">
             <span data-i18n="fbMessage">Pesan / Masukan</span>
-            <textarea id="fb-message" rows="4" required minlength="3" maxlength="500" placeholder="Tulis masukan atau kesan kamu tentang portofolio ini..."></textarea>
+            <textarea id="fb-message" rows="4" required minlength="3" maxlength="500"
+              placeholder="Tulis masukan atau kesan kamu tentang portofolio ini..."></textarea>
           </label>
 
           <div class="feedback-submit-row">
@@ -198,7 +214,8 @@
       <div class="feedback-modal-body">
         <!-- Login View -->
         <form id="admin-login-form" class="feedback-form">
-          <p style="margin:0;font-size:13px;color:var(--muted)">Login dengan akun admin untuk membuka & mengelola inbox feedback.</p>
+          <p style="margin:0;font-size:13px;color:var(--muted)">Login dengan akun admin untuk membuka & mengelola inbox
+            feedback.</p>
           <div class="feedback-row">
             <label class="field">
               <span>Email</span>
@@ -206,7 +223,8 @@
             </label>
             <label class="field">
               <span>Password</span>
-              <input id="admin-pass" type="password" required placeholder="Password admin..." autocomplete="current-password" />
+              <input id="admin-pass" type="password" required placeholder="Password admin..."
+                autocomplete="current-password" />
             </label>
           </div>
           <div class="feedback-submit-row">
@@ -241,4 +259,5 @@
 
   <script type="module" src="/src/main.js"></script>
 </body>
+
 </html>

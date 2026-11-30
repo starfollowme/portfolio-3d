@@ -424,18 +424,29 @@ export function buildWorld() {
     kasagiGlow.position.set(0, 9.12, gz);
     group.add(kasagiGlow);
 
-    // Central hovering cyber-emblem inside Torii portal
-    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.06, 12, 56), neonCyan);
-    outerRing.position.set(0, 5.2, gz);
-    group.add(outerRing);
-    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.045, 12, 48), neonPurple);
-    innerRing.position.set(0, 5.2, gz);
-    group.add(innerRing);
+    // Central hovering cyber-gyroscope sculpture inside Torii portal
+    const gyroGroup = new THREE.Group();
+    gyroGroup.position.set(0, 5.2, gz);
+    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(2.75, 0.065, 14, 64), neonCyan);
+    const midRing = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.055, 12, 56), brushedAlumMat);
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.045, 12, 48), neonPurple);
+    const coreCrystal = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 0), obsidianGlass);
+    const coreWire = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.68, 0),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', wireframe: true }),
+    );
+    gyroGroup.add(outerRing, midRing, innerRing, coreCrystal, coreWire);
+    group.add(gyroGroup);
 
     animated.push((t) => {
       outerRing.rotation.z = t * 0.35;
-      innerRing.rotation.z = -t * 0.55;
-      innerRing.rotation.x = Math.sin(t * 0.7) * 0.3;
+      midRing.rotation.x = t * 0.45;
+      midRing.rotation.y = t * 0.3;
+      innerRing.rotation.z = -t * 0.6;
+      innerRing.rotation.x = Math.sin(t * 0.8) * 0.45;
+      coreCrystal.rotation.y = t * 0.8;
+      coreWire.rotation.y = -t * 0.6;
+      gyroGroup.position.y = 5.2 + Math.sin(t * 1.4) * 0.18;
     });
   }
 
@@ -492,38 +503,89 @@ export function buildWorld() {
   }
   group.add(train);
 
-  // 6 Sleek Cyber Street Cruisers gliding in opposing lanes with cyan headlights & crimson taillights
+  // 6 Sculpted Aerodynamic Wedge Cyber-Cruisers (shared extruded geometry + glowing thrusters!)
+  const carProfile = new THREE.Shape();
+  carProfile.moveTo(-2.2, 0.28);
+  carProfile.lineTo(-2.15, 0.58);
+  carProfile.lineTo(-1.15, 0.78);
+  carProfile.lineTo(-0.35, 1.18);
+  carProfile.lineTo(0.85, 1.16);
+  carProfile.lineTo(1.75, 0.82);
+  carProfile.lineTo(2.2, 0.76);
+  carProfile.lineTo(2.15, 0.32);
+  carProfile.lineTo(1.45, 0.24);
+  carProfile.lineTo(-1.6, 0.24);
+  carProfile.closePath();
+
+  const carBodyGeo = new THREE.ExtrudeGeometry(carProfile, {
+    depth: 1.72,
+    bevelEnabled: true,
+    bevelThickness: 0.08,
+    bevelSize: 0.06,
+    bevelSegments: 2,
+  });
+  carBodyGeo.translate(0, 0, -0.86);
+  carBodyGeo.rotateY(Math.PI / 2); // align length along Z axis
+
+  const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.24, 14);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const wheelRimGeo = new THREE.TorusGeometry(0.22, 0.03, 8, 16);
+  wheelRimGeo.rotateY(Math.PI / 2);
+
   const cruisers = [];
   for (let i = 0; i < 6; i++) {
     const dir = i % 2 === 0 ? -1 : 1; // -1 moves away (-Z), +1 comes toward (+Z)
     const laneX = dir < 0 ? -3.1 : 3.1;
     const car = new THREE.Group();
 
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.52, 4.1), darkSteelMat);
-    chassis.position.y = 0.56;
-    car.add(chassis);
+    const body = new THREE.Mesh(carBodyGeo, darkSteelMat);
+    if (dir > 0) body.rotation.y = Math.PI;
+    car.add(body);
 
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.42, 2.0), obsidianGlass);
-    canopy.position.set(0, 0.96, -0.15);
-    car.add(canopy);
+    // Tinted glass windshield canopy strip
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.32, 1.75), obsidianGlass);
+    glass.position.set(0, 0.98, dir < 0 ? -0.1 : 0.1);
+    car.add(glass);
 
-    // Front headlights (cyan/white) & Rear full-width cyberpunk taillight bar (neon red)
-    const head = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.1, 0.08), neonCyan);
-    head.position.set(0, 0.58, dir < 0 ? -2.07 : 2.07);
+    // 4 Cyberpunk glowing-rim wheels
+    for (const wx of [-0.88, 0.88]) {
+      for (const wz of [-1.28, 1.28]) {
+        const w = new THREE.Mesh(wheelGeo, darkSteelMat);
+        w.position.set(wx, 0.34, wz);
+        car.add(w);
+        const rim = new THREE.Mesh(wheelRimGeo, dir < 0 ? neonCyan : neonPink);
+        rim.position.set(wx + (wx > 0 ? 0.13 : -0.13), 0.34, wz);
+        car.add(rim);
+      }
+    }
+
+    // Sleek full-width cyber headlight & crimson rear light-blade
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.08, 0.08), neonCyan);
+    head.position.set(0, 0.56, dir < 0 ? -2.24 : 2.24);
     car.add(head);
 
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.12, 0.08), neonRed);
-    tail.position.set(0, 0.62, dir < 0 ? 2.07 : -2.07);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.11, 0.08), neonRed);
+    tail.position.set(0, 0.72, dir < 0 ? 2.24 : -2.24);
     car.add(tail);
 
-    // Subtle underglow strip
-    const under = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 3.2), dir < 0 ? neonPurple : neonCyan);
-    under.position.y = 0.24;
+    const under = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.04, 3.1), dir < 0 ? neonPurple : neonCyan);
+    under.position.y = 0.2;
     car.add(under);
 
     car.position.set(laneX, 0, -150 + i * 32);
     group.add(car);
     cruisers.push({ mesh: car, dir, speed: 15 + (i % 3) * 4.5, offset: i * 36 });
+  }
+
+  // High-altitude Blade Runner flying skyline traffic streams (lightweight, shared meshes)
+  const skyTraffic = [];
+  const flyerGeo = new THREE.BoxGeometry(0.45, 0.18, 2.2);
+  for (let i = 0; i < 12; i++) {
+    const dir = i % 2 === 0 ? -1 : 1;
+    const flyer = new THREE.Mesh(flyerGeo, dir < 0 ? neonCyan : neonPink);
+    flyer.position.set((dir < 0 ? -1 : 1) * (10 + (i % 4) * 5), 22 + (i % 5) * 4.5, -160 + i * 18);
+    group.add(flyer);
+    skyTraffic.push({ mesh: flyer, dir, speed: 24 + (i % 4) * 6, offset: i * 19 });
   }
 
   animated.push((t) => {
@@ -532,6 +594,10 @@ export function buildWorld() {
       const span = 210;
       const dist = (t * c.speed + c.offset) % span;
       c.mesh.position.z = c.dir < 0 ? 35 - dist : -175 + dist;
+    }
+    for (const f of skyTraffic) {
+      const dist = (t * f.speed + f.offset) % 230;
+      f.mesh.position.z = f.dir < 0 ? 45 - dist : -185 + dist;
     }
   });
 
@@ -651,7 +717,7 @@ export function buildWorld() {
     ],
   }, neonAmber, { repoName: 'SMKCoding2024' });
 
-  // District 02: Data Vault Crossing — Academic Systems
+  // District 02: Data Vault Crossing — Academic Systems + 3D Glowing Server Rack Towers
   addNeonBillboard(9.2, 4.6, -44, -0.42, 4.8, 5.8, {
     eyebrow: 'CH.02 · MID–LATE 2025',
     title: 'Civic & School Systems',
@@ -665,6 +731,20 @@ export function buildWorld() {
       { name: 'laravel-absen', tag: 'Laravel · Gen 2' },
     ],
   }, neonPink, { repoName: 'Sistem_penilaian-sekolah' });
+
+  for (let s = 0; s < 3; s++) {
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.4, 1.1), darkSteelMat);
+    rack.position.set(11.8, 1.98, -40.5 - s * 2.1);
+    group.add(rack);
+    for (let led = 0; led < 4; led++) {
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.1, 0.78),
+        (s + led) % 2 === 0 ? neonPink : neonCyan,
+      );
+      strip.position.set(11.24, 0.9 + led * 0.72, -40.5 - s * 2.1);
+      group.add(strip);
+    }
+  }
 
   // District 03: Prism Plaza — Next.js & TS Sprint
   {
