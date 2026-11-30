@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%230b1220'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='%2338bdf8' font-family='sans-serif' font-weight='700' font-size='28'>MI</text></svg>" />
+  <title>Muhammad Irham Bachtiar (@starfollowme) · 3D Story Portfolio</title>
+  <meta name="description" content="Interactive 3D architectural story portfolio of Muhammad Irham Bachtiar (@starfollowme) — 22 web & mobile repositories across Next.js, Laravel, Flutter, and Kotlin." />
+</head>
+<body>
+  <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
+  <canvas id="gl" tabindex="0" aria-label="Interactive 3D Story Portfolio of Muhammad Irham Bachtiar"></canvas>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <a class="brand" href="#chapter-prologue">
+      <img class="brand-avatar" src="https://avatars.githubusercontent.com/u/145471861?v=4" alt="Muhammad Irham Bachtiar" width="36" height="36" />
+      <span class="brand-text">
+        <strong>Muhammad Irham Bachtiar</strong>
+        <small>@starfollowme · Bandung</small>
+      </span>
+    </a>
+
+    <div class="top-actions">
+      <button id="btn-lang" class="pill-btn" type="button" aria-label="Toggle language">ID / EN</button>
+      <button id="btn-about" class="pill-btn" type="button">
+        <span data-i18n="aboutBtn">Profil & Stats</span>
+      </button>
+      <button id="btn-archive" class="pill-btn pill-accent" type="button">
+        <span data-i18n="archiveBtn">22 Proyek</span>
+      </button>
+      <button id="btn-explore" class="pill-btn" type="button" aria-pressed="false">
+        <span data-i18n="exploreBtn">Explore 3D</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Right Chapter Progress Rail -->
+  <nav id="chapter-rail" class="chapter-rail" aria-label="Story chapters"></nav>
+
+  <!-- Scrollable Story Container -->
+  <main id="story-scroll" class="story-scroll" aria-label="Portfolio story"></main>
+
+  <!-- Explore Mode Hint Banner -->
+  <div id="explore-banner" class="explore-banner" hidden>
+    <span data-i18n="exploreHint">Mode Bebas Aktif — Drag untuk orbit, scroll untuk zoom</span>
+    <button id="btn-exit-explore" class="pill-btn pill-accent" type="button" data-i18n="backStory">Kembali ke Story</button>
+  </div>
+
+  <!-- Bottom-Left Live Telemetry HUD -->
+  <div id="hud-telemetry" class="hud-telemetry" aria-hidden="true">
+    <span class="hud-dot"></span>
+    <span id="hud-sector">SECTOR 00 · NEON GATE PLAZA</span>
+    <span class="hud-sep">|</span>
+    <span id="hud-fps">60 FPS</span>
+  </div>
+
+  <!-- Hover Tooltip for Clickable 3D Billboards -->
+  <div id="billboard-tip" class="billboard-tip" hidden></div>
+
+  <!-- Bottom Lighting Mood Bar -->
+  <nav class="light-bar" aria-label="Scene lighting">
+    <button data-light="cyber" type="button">TokyoNight</button>
+    <button data-light="rain" type="button">Midnight</button>
+    <button data-light="dawn" type="button">Neon Dawn</button>
+    <button id="btn-auto-light" type="button" aria-pressed="true" title="Sync lighting with story chapter">Auto</button>
+  </nav>
+
+  <!-- All 22 Repositories Drawer / Modal -->
+  <div id="archive-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="archive-title">
+    <div class="modal-backdrop" id="archive-backdrop"></div>
+    <section class="modal-panel">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">GITHUB.COM/STARFOLLOWME</p>
+          <h2 id="archive-title" data-i18n="archiveTitle">Arsip Lengkap 22 Repositori</h2>
+        </div>
+        <button id="btn-close-archive" class="icon-close" type="button" aria-label="Close">✕</button>
+      </header>
+
+      <div class="modal-controls">
+        <div class="filter-tabs" id="archive-filters" role="tablist">
+          <button data-cat="all" aria-selected="true" type="button">All (22)</button>
+          <button data-cat="laravel" aria-selected="false" type="button">Laravel / PHP</button>
+          <button data-cat="nextjs" aria-selected="false" type="button">Next.js / TS</button>
+          <button data-cat="mobile" aria-selected="false" type="button">Flutter / Kotlin</button>
+          <button data-cat="web" aria-selected="false" type="button">Web / UI</button>
+        </div>
+        <input id="archive-search" class="search-input" type="search" placeholder="Cari repo atau stack..." autocomplete="off" />
+      </div>
+
+      <div id="archive-grid" class="archive-grid"></div>
+    </section>
+  </div>
+
+  <!-- Project Documentation & Visual Preview Modal -->
+  <div id="project-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
+    <div class="modal-backdrop" id="project-backdrop"></div>
+    <section class="modal-panel project-panel">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow" id="project-modal-meta">PROJECT DOCUMENTATION</p>
+          <h2 id="project-modal-title">Project</h2>
+        </div>
+        <button id="btn-close-project" class="icon-close" type="button" aria-label="Close">✕</button>
+      </header>
+      <div id="project-modal-body" class="project-modal-body"></div>
+    </section>
+  </div>
+
+  <!-- About & GitHub Stats Modal -->
+  <div id="about-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+    <div class="modal-backdrop" id="about-backdrop"></div>
+    <section class="modal-panel about-panel">
+      <header class="modal-header">
+        <div>
+          <p class="eyebrow">DEVELOPER PROFILE · BANDUNG</p>
+          <h2 id="about-modal-title">Muhammad Irham Bachtiar</h2>
+        </div>
+        <button id="btn-close-about" class="icon-close" type="button" aria-label="Close">✕</button>
+      </header>
+      <div id="about-modal-body" class="about-modal-body"></div>
+    </section>
+  </div>
+
+  <!-- Loader -->
+  <div id="loader">
+    <div class="loader-inner">
+      <div class="loader-ring"></div>
+      <p>Entering Neo-Bandung · TokyoNight…</p>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
