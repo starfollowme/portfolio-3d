@@ -1,42 +1,44 @@
-// Cinematic TokyoNight Cyberpunk Atmosphere:
-// Physically-based Sky, dual-band neon horizon night dome, fast 3-octave FBM clouds,
-// PMREM sky IBL, and texel-snapped directional shadows.
+// Developer Studio Atmosphere & Window Lighting (theme/dev-studio):
+// Three cozy, realistic lighting moods visible through the panoramic Bandung window
+// and casting natural directional sun/moon light across the 3D desk setup:
+//   - morning : Crisp Bandung highland morning daylight
+//   - golden  : Warm golden-hour sunset streaming across the walnut desk
+//   - night   : Cozy lofi late-night coding session (warm desk lamp + glowing monitors + starry sky)
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 
 export const U = {
   uTime: { value: 0 },
-  uWind: { value: 0.55 },
-  uNight: { value: 1 },
-  uSunDir: { value: new THREE.Vector3(0.4, 0.5, -0.6) },
+  uWind: { value: 0.35 },
+  uNight: { value: 0 },
+  uSunDir: { value: new THREE.Vector3(-0.8, 0.45, -0.35) },
 };
 
+// Note: azimuth ~250-265 places the sun outside the left panoramic studio window (-X, slightly -Z)
+// so sunlight streams naturally through the window frame right onto the desk!
 export const PRESETS = {
-  cyber: {
-    skyEl: -10, el: 34, az: 205, sunI: 0.48, sunC: '#8ab4ff',
-    hemiS: '#31447a', hemiG: '#120d24', hemiI: 0.68, envI: 0.52,
-    turb: 3.2, ray: 1.1, mie: 0.0045, mieG: 0.82,
-    fogC: '#0e132c', fogD: 0.0058, exp: 1.08, night: 0.96,
-    cloudLit: '#604596', cloudShade: '#131936', cloudA: 0.58,
+  morning: {
+    skyEl: 26, el: 28, az: 255, sunI: 2.8, sunC: '#fff6e8',
+    hemiS: '#d8e8ff', hemiG: '#5c4d42', hemiI: 0.72, envI: 0.65,
+    turb: 2.4, ray: 1.15, mie: 0.0035, mieG: 0.8,
+    fogC: '#c9d9eb', fogD: 0.012, exp: 0.82, night: 0.05,
   },
-  rain: {
-    skyEl: -18, el: 44, az: 180, sunI: 0.3, sunC: '#38bdf8',
-    hemiS: '#1d375e', hemiG: '#060a16', hemiI: 0.56, envI: 0.42,
-    turb: 2.4, ray: 0.7, mie: 0.003, mieG: 0.8,
-    fogC: '#071022', fogD: 0.0074, exp: 1.14, night: 1.0,
-    cloudLit: '#2b4f78', cloudShade: '#081022', cloudA: 0.68,
+  golden: {
+    skyEl: 7, el: 14, az: 258, sunI: 3.4, sunC: '#ffad66',
+    hemiS: '#ffd4b2', hemiG: '#473328', hemiI: 0.58, envI: 0.58,
+    turb: 4.8, ray: 2.3, mie: 0.0068, mieG: 0.86,
+    fogC: '#dfa985', fogD: 0.014, exp: 0.88, night: 0.22,
   },
-  dawn: {
-    skyEl: 5.5, el: 10.5, az: 252, sunI: 2.7, sunC: '#ff96b8',
-    hemiS: '#c39cf8', hemiG: '#2c1e42', hemiI: 0.62, envI: 0.72,
-    turb: 5.4, ray: 2.5, mie: 0.008, mieG: 0.86,
-    fogC: '#442854', fogD: 0.0046, exp: 0.88, night: 0.22,
-    cloudLit: '#ffabcc', cloudShade: '#543c75', cloudA: 0.66,
+  night: {
+    skyEl: -16, el: 32, az: 250, sunI: 0.22, sunC: '#8eb0ff',
+    hemiS: '#253356', hemiG: '#141018', hemiI: 0.42, envI: 0.24,
+    turb: 2.0, ray: 0.6, mie: 0.002, mieG: 0.8,
+    fogC: '#0b1020', fogD: 0.018, exp: 1.05, night: 1.0,
   },
 };
 
-const NUM = ['skyEl', 'el', 'az', 'sunI', 'hemiI', 'envI', 'turb', 'ray', 'mie', 'mieG', 'fogD', 'exp', 'night', 'cloudA'];
-const COL = ['sunC', 'hemiS', 'hemiG', 'fogC', 'cloudLit', 'cloudShade'];
+const NUM = ['skyEl', 'el', 'az', 'sunI', 'hemiI', 'envI', 'turb', 'ray', 'mie', 'mieG', 'fogD', 'exp', 'night'];
+const COL = ['sunC', 'hemiS', 'hemiG', 'fogC'];
 
 export function dirFrom(el, az) {
   const e = THREE.MathUtils.degToRad(el);
@@ -44,63 +46,7 @@ export function dirFrom(el, az) {
   return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
 }
 
-function cloudLayer(height, size) {
-  const g = new THREE.PlaneGeometry(size, size);
-  g.rotateX(Math.PI / 2);
-  const m = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    fog: false,
-    uniforms: {
-      uTime: U.uTime,
-      uWind: U.uWind,
-      uLit: { value: new THREE.Color() },
-      uShade: { value: new THREE.Color() },
-      uA: { value: 0.55 },
-      uScale: { value: 8 / size },
-    },
-    vertexShader: `
-      varying vec3 vW;
-      void main() {
-        vec4 w = modelMatrix * vec4(position, 1.0);
-        vW = w.xyz;
-        gl_Position = projectionMatrix * viewMatrix * w;
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime, uWind, uA, uScale;
-      uniform vec3 uLit, uShade;
-      varying vec3 vW;
-      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), u.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), u.x), u.y);
-      }
-      float fbm(vec2 p) {
-        float s = 0.0, a = 0.5;
-        for (int i = 0; i < 3; i++) { s += a * n(p); p = p * 2.04 + 13.1; a *= 0.5; }
-        return s;
-      }
-      void main() {
-        vec2 p = vW.xz * uScale + vec2(uTime * (0.005 + uWind * 0.011), uTime * 0.002);
-        float d = fbm(p + vec2(fbm(p * 0.72) * 0.65));
-        float c = smoothstep(0.42, 0.74, d);
-        float fade = 1.0 - smoothstep(0.12, 0.48, length(vW.xz - cameraPosition.xz) * uScale / 8.0);
-        vec3 col = mix(uShade, uLit, clamp(0.36 + (1.0 - c) * 0.58, 0.0, 1.0));
-        gl_FragColor = vec4(col, c * fade * uA);
-      }
-    `,
-  });
-  const mesh = new THREE.Mesh(g, m);
-  mesh.position.y = height;
-  mesh.renderOrder = -1;
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
-function nightDome(radius) {
+function nightStarDome(radius) {
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -120,74 +66,78 @@ function nightDome(radius) {
       float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       void main() {
         float y = max(vD.y, 0.0);
-        // Deep midnight zenith transitioning into layered TokyoNight indigo & cyber-magenta horizon
-        vec3 col = mix(vec3(0.08, 0.1, 0.24), vec3(0.01, 0.015, 0.045), pow(y, 0.45));
-        // Distant neon city light pollution glow along the horizon
-        float hGlow = pow(1.0 - y, 5.2);
-        col += vec3(0.32, 0.11, 0.42) * hGlow * (0.55 + 0.45 * sin(vD.x * 2.2 + 0.6));
-        col += vec3(0.06, 0.28, 0.46) * pow(1.0 - y, 6.8) * (0.55 - 0.45 * sin(vD.x * 2.2 + 0.6));
-        // Subtle stylized cyberpunk moon halo behind the citadel (-Z horizon)
-        vec3 moonDir = normalize(vec3(0.08, 0.24, -0.96));
-        float mDot = max(dot(vD, moonDir), 0.0);
-        col += vec3(0.68, 0.8, 1.0) * smoothstep(0.9965, 0.9985, mDot) * 1.1;
-        col += vec3(0.28, 0.42, 0.78) * pow(mDot, 28.0) * 0.42;
-        // Crisp twinkling stars above city haze
-        vec3 c = floor(vD * 620.0);
-        float twinkle = 0.65 + 0.35 * sin(uTime * 1.9 + h(c + 3.0) * 6.2831);
-        col += vec3(0.84, 0.9, 1.0) * step(0.9968, h(c)) * smoothstep(0.1, 0.36, y) * (0.4 + 0.6 * h(c + 1.0)) * twinkle;
-        gl_FragColor = vec4(col, uNight);
+        vec3 col = mix(vec3(0.06, 0.09, 0.19), vec3(0.01, 0.015, 0.04), pow(y, 0.5));
+        col += vec3(0.14, 0.1, 0.2) * pow(1.0 - y, 6.0);
+        vec3 c = floor(vD * 520.0);
+        float tw = 0.65 + 0.35 * sin(uTime * 1.6 + h(c + 3.0) * 6.2831);
+        col += vec3(0.88, 0.92, 1.0) * step(0.9965, h(c)) * smoothstep(0.05, 0.3, y) * tw;
+        gl_FragColor = vec4(col, smoothstep(0.35, 1.0, uNight));
       }
     `,
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), m);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 14), m);
   mesh.renderOrder = -2;
   mesh.frustumCulled = false;
   return mesh;
 }
 
-export function createEnvironment(renderer, scene, { preset = 'cyber', scale = 150 } = {}) {
-  const far = scale * 24;
+export function createEnvironment(renderer, scene, { preset = 'golden', scale = 40 } = {}) {
+  const far = 420;
   const sky = new Sky();
   sky.scale.setScalar(far * 0.95);
   sky.renderOrder = -3;
   sky.frustumCulled = false;
   scene.add(sky);
 
-  const dome = nightDome(far * 0.9);
+  const dome = nightStarDome(far * 0.9);
   scene.add(dome);
 
-  const clouds = cloudLayer(scale * 1.85, far * 1.9);
-  scene.add(clouds);
-
-  const sun = new THREE.DirectionalLight(0x8ab4ff, 0.48);
+  // Main directional sun/moon streaming in from the left studio window (-X)
+  const sun = new THREE.DirectionalLight(0xffad66, 3.0);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.bias = -0.0003;
-  sun.shadow.normalBias = 0.05;
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = scale * 8;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.012;
+  sun.shadow.camera.near = 0.5;
+  sun.shadow.camera.far = 28;
+  sun.shadow.camera.left = -3.8;
+  sun.shadow.camera.right = 3.8;
+  sun.shadow.camera.top = 3.2;
+  sun.shadow.camera.bottom = -2.2;
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.target.position.set(0, 0.8, -0.1);
   scene.add(sun, sun.target);
 
-  const hemi = new THREE.HemisphereLight(0x31447a, 0x120d24, 0.68);
+  const hemi = new THREE.HemisphereLight(0xffd4b2, 0x473328, 0.6);
   scene.add(hemi);
-  scene.fog = new THREE.FogExp2(0x0e132c, 0.0058);
+
+  // Cozy interior warm desk-lamp + LED bias light (automatically brightens in evening/night!)
+  const deskLampLight = new THREE.PointLight('#ffb46b', 1.8, 4.2, 1.8);
+  deskLampLight.position.set(-0.72, 1.24, -0.18);
+  scene.add(deskLampLight);
+
+  const wallLedFill = new THREE.PointLight('#60a5fa', 0.9, 4.5, 2.0);
+  wallLedFill.position.set(0.0, 1.55, -0.45);
+  scene.add(wallLedFill);
+
+  scene.fog = new THREE.FogExp2(0xdfa985, 0.008);
 
   const envScene = new THREE.Scene();
   const envSky = new Sky();
-  envSky.scale.setScalar(far * 0.5);
+  envSky.scale.setScalar(180);
   envScene.add(envSky);
-  const envGround = new THREE.Mesh(
-    new THREE.CircleGeometry(far * 0.4, 24),
-    new THREE.MeshBasicMaterial({ color: 0x101833 }),
+  const envFloor = new THREE.Mesh(
+    new THREE.CircleGeometry(80, 24),
+    new THREE.MeshBasicMaterial({ color: 0x3b2c22 }),
   );
-  envGround.rotation.x = -Math.PI / 2;
-  envGround.position.y = -2;
-  envScene.add(envGround);
+  envFloor.rotation.x = -Math.PI / 2;
+  envFloor.position.y = -1;
+  envScene.add(envFloor);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   let envRT = null;
 
-  const cur = structuredClone(PRESETS[preset] || PRESETS.cyber);
+  const cur = structuredClone(PRESETS[preset] || PRESETS.golden);
   for (const k of COL) cur[k] = new THREE.Color(cur[k]);
   let from = null;
   let to = null;
@@ -209,36 +159,41 @@ export function createEnvironment(renderer, scene, { preset = 'cyber', scale = 1
     U.uSunDir.value.copy(dirFrom(cur.el, cur.az));
     sun.color.copy(cur.sunC);
     sun.intensity = cur.sunI;
+    sun.position.copy(sun.target.position).addScaledVector(U.uSunDir.value, 9.5);
+    sun.target.updateMatrixWorld();
+
     hemi.color.copy(cur.hemiS);
     hemi.groundColor.copy(cur.hemiG);
     hemi.intensity = cur.hemiI;
+
+    // Warm desk lamp & subtle cool monitor/wall fill carry the room at night
+    deskLampLight.intensity = 0.45 + cur.night * 2.6;
+    wallLedFill.intensity = 0.25 + cur.night * 1.35;
+
     scene.fog.color.copy(cur.fogC);
-    scene.fog.density = cur.fogD;
+    scene.fog.density = 0.0045; // keep interior crystal-clear while softening far Bandung hills outside window
     renderer.toneMappingExposure = cur.exp;
     U.uNight.value = cur.night;
     scene.environmentIntensity = cur.envI;
-    const cu = clouds.material.uniforms;
-    cu.uLit.value.copy(cur.cloudLit);
-    cu.uShade.value.copy(cur.cloudShade);
-    cu.uA.value = cur.cloudA;
-    envGround.material.color.setRGB(0.09, 0.13, 0.25).multiplyScalar(1.25 - cur.night * 0.35);
-    sky.visible = cur.night < 0.99;
+    sky.visible = cur.night < 0.96;
   }
 
   function regenEnv() {
     envRT?.dispose();
-    envRT = pmrem.fromScene(envScene, 0, 1, far);
+    envRT = pmrem.fromScene(envScene, 0, 0.5, 200);
     scene.environment = envRT.texture;
   }
 
   apply();
   regenEnv();
 
+  void scale;
+
   return {
     sun,
     hemi,
     current: preset,
-    set(name, seconds = 1.8) {
+    set(name, seconds = 1.6) {
       if (!PRESETS[name] || (name === this.current && !to)) return;
       this.current = name;
       from = { ...cur };
@@ -248,7 +203,7 @@ export function createEnvironment(renderer, scene, { preset = 'cyber', scale = 1
       dur = Math.max(seconds, 0.001);
       if (Math.abs(to.az - from.az) > 180) from.az += to.az > from.az ? 360 : -360;
     },
-    update(camera, target) {
+    update(camera) {
       if (to) {
         const k = Math.min((performance.now() / 1000 - t0) / dur, 1);
         const e = k * k * (3 - 2 * k);
@@ -262,19 +217,6 @@ export function createEnvironment(renderer, scene, { preset = 'cyber', scale = 1
         regenEnv();
         envDirty = false;
       }
-      const half = THREE.MathUtils.clamp(camera.position.distanceTo(target) * 1.1, 24, 90);
-      const sc = sun.shadow.camera;
-      if (Math.abs(sc.right - half) > 0.5) {
-        sc.left = -half;
-        sc.right = half;
-        sc.top = half;
-        sc.bottom = -half;
-        sc.updateProjectionMatrix();
-      }
-      const texel = (2 * half) / sun.shadow.mapSize.x;
-      sun.target.position.set(Math.round(target.x / texel) * texel, 0, Math.round(target.z / texel) * texel);
-      sun.position.copy(sun.target.position).addScaledVector(U.uSunDir.value, scale * 3.5);
-      sun.target.updateMatrixWorld();
       dome.position.copy(camera.position);
     },
   };

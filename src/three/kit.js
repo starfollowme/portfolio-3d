@@ -298,10 +298,233 @@ export function makeDisplayTex({ eyebrow, title, lines = [], accent = '#7aa2f7',
       ctx.font = '500 17px ui-sans-serif, sans-serif';
       ctx.fillText(item.tag, tx + 20, ty + 60);
     });
+  });
+}
 
-    // Footer bar
-    ctx.fillStyle = 'rgba(148,163,184,0.7)';
-    ctx.font = '600 18px ui-monospace, monospace';
-    ctx.fillText('STARFOLLOWME // BANDUNG', 54, h - 52);
+/** Realistic device screen texture (ultrawide monitor, portrait IDE, laptop dashboard, or mobile app) */
+export function makeDeviceScreenTex({ kind = 'ultrawide', title = 'Next.js', sub = '@starfollowme', accent = '#38bdf8', accent2 = '#a78bfa', items = [] }) {
+  const dims =
+    kind === 'ultrawide' ? [1280, 560] :
+    kind === 'portrait' ? [560, 980] :
+    kind === 'mobile' ? [480, 960] : [900, 580];
+
+  return canvasTex(dims[0], dims[1], (ctx, w, h) => {
+    // Rich dark OS wallpaper / IDE backdrop
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#0b1120');
+    bg.addColorStop(0.55, '#0f172a');
+    bg.addColorStop(1, '#090d18');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle ambient wallpaper orb
+    const orb = ctx.createRadialGradient(w * 0.72, h * 0.28, 10, w * 0.72, h * 0.28, w * 0.55);
+    orb.addColorStop(0, accent + '38');
+    orb.addColorStop(1, 'transparent');
+    ctx.fillStyle = orb;
+    ctx.fillRect(0, 0, w, h);
+
+    if (kind === 'ultrawide') {
+      // Top macOS/Linux menu bar
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(0, 0, w, 28);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 13px ui-sans-serif, system-ui, sans-serif';
+      ctx.fillText('●  Irham Studio  ·  VS Code  ·  Next.js 15  ·  Vercel', 18, 19);
+      ctx.fillStyle = accent;
+      ctx.fillText('BANDUNG  22 REPOS', w - 160, 19);
+
+      // Left Window: VS Code TypeScript Editor
+      const lx = 24, ly = 44, lw = 560, lh = h - 76;
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(lx, ly, lw, lh);
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(lx, ly, lw, lh);
+      ['#f43f5e', '#f59e0b', '#10b981'].forEach((c, i) => {
+        ctx.fillStyle = c;
+        ctx.beginPath(); ctx.arc(lx + 18 + i * 16, ly + 16, 4.5, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 12px ui-monospace, monospace';
+      ctx.fillText('page.tsx — project-akhir', lx + 76, ly + 20);
+
+      const codeLines = [
+        ['#c084fc', 'import', '#e2e8f0', ' { NextProject } ', '#c084fc', 'from', '#38bdf8', " '@/starfollowme';"],
+        ['#38bdf8', 'export default async function', '#fbbf24', ' PortfolioApp() {'],
+        ['#94a3b8', '  const repos = ', '#c084fc', 'await', '#e2e8f0', ' fetchAllRepos(22);'],
+        ['#94a3b8', '  const stack = [', '#34d399', "'Next.js', 'Laravel', 'Flutter', 'Kotlin'", '#94a3b8', '];'],
+        ['#c084fc', '  return', '#e2e8f0', ' <Showcase data={repos} stack={stack} />;'],
+        ['#fbbf24', '}'],
+      ];
+      codeLines.forEach((seg, r) => {
+        let cx = lx + 22;
+        const cy = ly + 66 + r * 30;
+        ctx.fillStyle = 'rgba(148,163,184,0.35)';
+        ctx.font = '500 13px ui-monospace, monospace';
+        ctx.fillText(String(r + 1).padStart(2, '0'), cx, cy);
+        cx += 34;
+        for (let i = 0; i < seg.length; i += 2) {
+          ctx.fillStyle = seg[i];
+          ctx.fillText(seg[i + 1], cx, cy);
+          cx += ctx.measureText(seg[i + 1]).width;
+        }
+      });
+
+      // Terminal strip inside VS Code
+      ctx.fillStyle = '#050811';
+      ctx.fillRect(lx + 12, ly + lh - 118, lw - 24, 104);
+      ctx.fillStyle = '#10b981';
+      ctx.font = '600 13px ui-monospace, monospace';
+      ctx.fillText('➜  ~/projects/portfolio-3d git:(main) ✓ npm run build', lx + 26, ly + lh - 86);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('✓ 22 repositories indexed · Lighthouse 99 · Vercel Ready', lx + 26, ly + lh - 58);
+      ctx.fillStyle = accent;
+      ctx.fillText('● Local: https://portfolio-3d-swart-beta.vercel.app', lx + 26, ly + lh - 30);
+
+      // Right Window: Live Web Preview Dashboard
+      const rx = 604, ry = 44, rw = w - 628, rh = h - 76;
+      ctx.fillStyle = '#0d1527';
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeStyle = accent + '66';
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.fillStyle = accent + '24';
+      ctx.fillRect(rx + 22, ry + 24, rw - 44, 128);
+      ctx.fillStyle = accent;
+      ctx.font = '700 14px ui-monospace, monospace';
+      ctx.fillText(sub.toUpperCase(), rx + 40, ry + 58);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 32px ui-sans-serif, system-ui, sans-serif';
+      ctx.fillText(title, rx + 40, ry + 102);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '500 15px ui-sans-serif, sans-serif';
+      ctx.fillText('TypeScript · App Router · Edge Deployed', rx + 40, ry + 132);
+
+      // 4 repo cards in 2x2 grid
+      items.slice(0, 4).forEach((it, idx) => {
+        const col = idx % 2, row = Math.floor(idx / 2);
+        const cw = (rw - 60) / 2, ch = 120;
+        const cx = rx + 22 + col * (cw + 16);
+        const cy = ry + 174 + row * (ch + 16);
+        ctx.fillStyle = 'rgba(255,255,255,0.055)';
+        ctx.fillRect(cx, cy, cw, ch);
+        ctx.fillStyle = idx === 0 ? accent : accent2;
+        ctx.fillRect(cx, cy, 4, ch);
+        ctx.fillStyle = '#f1f5f9';
+        ctx.font = '700 18px ui-monospace, monospace';
+        ctx.fillText(it.name, cx + 18, cy + 44);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 14px ui-sans-serif, sans-serif';
+        ctx.fillText(it.tag, cx + 18, cy + 74);
+      });
+    } else if (kind === 'portrait') {
+      // Vertical coding & web foundations monitor
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, 0, w, 6);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 15px ui-monospace, monospace';
+      ctx.fillText('EXPLORER · WEB FOUNDATIONS', 28, 44);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 34px ui-sans-serif, sans-serif';
+      ctx.fillText(title, 28, 92);
+
+      items.forEach((it, idx) => {
+        const y = 132 + idx * 116;
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fillRect(28, y, w - 56, 96);
+        ctx.fillStyle = idx % 2 === 0 ? accent : accent2;
+        ctx.fillRect(28, y, 5, 96);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 21px ui-monospace, monospace';
+        ctx.fillText(it.name, 48, y + 40);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 16px ui-sans-serif, sans-serif';
+        ctx.fillText(it.tag, 48, y + 70);
+      });
+
+      // Code block preview at bottom of portrait monitor
+      ctx.fillStyle = '#060a14';
+      ctx.fillRect(28, 620, w - 56, 320);
+      const bars = [180, 290, 240, 340, 190, 280, 150];
+      bars.forEach((bw, i) => {
+        ctx.fillStyle = i % 2 === 0 ? accent : '#64748b';
+        ctx.fillRect(52 + (i % 3) * 20, 654 + i * 38, bw, 12);
+      });
+    } else if (kind === 'mobile') {
+      // Sleek Flutter / Kotlin Mobile App UI
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 18px ui-sans-serif, sans-serif';
+      ctx.fillText('9:41', 34, 38);
+      ctx.fillStyle = accent;
+      ctx.fillText('5G ●', w - 84, 38);
+
+      ctx.fillStyle = accent + '28';
+      ctx.fillRect(28, 68, w - 56, 176);
+      ctx.fillStyle = accent;
+      ctx.font = '700 16px ui-monospace, monospace';
+      ctx.fillText(sub.toUpperCase(), 48, 108);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 34px ui-sans-serif, sans-serif';
+      ctx.fillText(title, 48, 156);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '500 17px ui-sans-serif, sans-serif';
+      ctx.fillText('60 FPS · Clean Architecture', 48, 196);
+
+      items.forEach((it, idx) => {
+        const y = 272 + idx * 148;
+        ctx.fillStyle = 'rgba(255,255,255,0.07)';
+        ctx.fillRect(28, y, w - 56, 126);
+        ctx.fillStyle = idx === 1 ? accent2 : accent;
+        ctx.beginPath(); ctx.arc(76, y + 63, 26, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 22px ui-monospace, monospace';
+        ctx.fillText(it.name, 122, y + 54);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 17px ui-sans-serif, sans-serif';
+        ctx.fillText(it.tag, 122, y + 86);
+      });
+
+      // Bottom mobile pill bar
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(w * 0.32, h - 26, w * 0.36, 7);
+    } else {
+      // Laptop Full-Stack Flagship Dashboard
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, 0, w, 5);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 32px ui-sans-serif, sans-serif';
+      ctx.fillText(title, 36, 62);
+      ctx.fillStyle = accent;
+      ctx.font = '600 16px ui-monospace, monospace';
+      ctx.fillText(sub, 36, 92);
+
+      // Analytics chart box
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.fillRect(36, 118, w - 72, 180);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      [0.75, 0.52, 0.6, 0.3, 0.42, 0.18, 0.24].forEach((v, i) => {
+        const px = 64 + (i / 6) * (w - 128);
+        const py = 140 + v * 130;
+        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      items.slice(0, 3).forEach((it, i) => {
+        const cw = (w - 104) / 3;
+        const cx = 36 + i * (cw + 16);
+        ctx.fillStyle = 'rgba(255,255,255,0.065)';
+        ctx.fillRect(cx, 320, cw, 210);
+        ctx.fillStyle = i === 0 ? accent : accent2;
+        ctx.fillRect(cx, 320, cw, 5);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 20px ui-monospace, monospace';
+        ctx.fillText(it.name, cx + 18, 376);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 15px ui-sans-serif, sans-serif';
+        ctx.fillText(it.tag, cx + 18, 412);
+      });
+    }
   });
 }
