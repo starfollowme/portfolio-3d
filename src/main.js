@@ -1,10 +1,9 @@
 import './style.css';
-import { createHeroShowcase } from './three/showcase.js';
+import { createAsciiStage } from './three/asciiStage.js';
 import {
   ALL_REPOS,
   FEATURED_PROJECTS,
   PROFILE,
-  SHOWCASE_PRESETS,
   SKILL_GROUPS,
   TIMELINE,
 } from './data/portfolio.js';
@@ -22,128 +21,136 @@ const params = new URLSearchParams(location.search);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const REPO_MAP = new Map(ALL_REPOS.map((r) => [r.name, r]));
 
+const VALID_MODES = ['ascii', 'chrome', 'wireframe'];
+const VALID_SHAPES = ['torus', 'mobius', 'icosa'];
+
 let lang = params.get('lang') === 'en' ? 'en' : 'id';
-let activePresetId = SHOWCASE_PRESETS[0].id;
+let currentMode = VALID_MODES.includes(params.get('mode')) ? params.get('mode') : 'ascii';
+let currentShape = VALID_SHAPES.includes(params.get('shape')) ? params.get('shape') : 'torus';
 let currentCat = 'all';
 
-const UI_TEXT = {
-  id: {
-    navProjects: 'Proyek',
-    navSkills: 'Keahlian',
-    navJourney: 'Perjalanan',
-    navArchive: 'Arsip (22)',
-    navContact: 'Kontak',
-    navHire: 'Hubungi Saya',
-    ctaFeatured: 'Lihat Karya Unggulan',
-    ctaArchive: '22 Repositori →',
-    stageHint: '3D INTERACTIVE · DRAG UNTUK PUTAR',
-    sec01Eyebrow: '01 / STUDI KASUS PILIHAN',
-    sec01Title: 'Proyek Unggulan Web & Mobile',
-    sec01Sub:
-      'Enam karya representatif dari 22 repositori publik — mencakup sistem absensi lintas platform, marketplace, web interaktif, dan aplikasi mobile.',
-    sec02Eyebrow: '02 / KEAHLIAN & TENTANG SAYA',
-    sec02Title: 'Teknologi & Pendekatan Engineering',
-    sec02Sub:
-      'Terbiasa mengerjakan alur aplikasi dari hulu ke hilir: perancangan tabel relasional, REST API, hingga UI responsif di browser maupun perangkat mobile.',
-    sec03Eyebrow: '03 / REKAM JEJAK',
-    sec03Title: 'Pendidikan & Perjalanan Teknis',
-    sec03Sub:
-      'Perkembangan kronologis dari fondasi web di SMK Coding hingga pengembangan sistem full-stack dan mobile lintas platform.',
-    sec04Eyebrow: '04 / KATALOG LENGKAP',
-    sec04Title: 'Arsip 22 Repositori GitHub',
-    sec04Sub:
-      'Klik baris mana saja untuk membuka detail fitur & arsitektur, atau langsung kunjungi source code di GitHub.',
-    thDate: 'Periode',
-    thRepo: 'Repositori',
-    thDesc: 'Deskripsi',
-    thStack: 'Stack',
-    thAction: 'Aksi',
-    sec05Eyebrow: '05 / KONTAK & KOLABORASI',
-    contactHeading: 'Mari Bangun Produk Berikutnya Bersama.',
-    contactLead:
-      'Tertarik merekrut untuk posisi Full-Stack / Frontend / Mobile Developer, magang industri, atau diskusi proyek? Hubungi saya langsung lewat kanal berikut:',
-    copyBtn: 'Salin',
-    copiedBtn: 'Tersalin ✓',
-    locLabel: 'DOMISILI',
-    feedbackTitle: 'Kirim Masukan atau Pesan Privat',
-    fbPrivateNote: 'Pesan kamu bersifat privat dan hanya bisa dibaca oleh Muhammad Irham Bachtiar.',
-    fbName: 'Nama',
-    fbRole: 'Peran / Instansi (Opsional)',
-    fbRating: 'Rating Portofolio',
-    fbMessage: 'Pesan / Masukan',
-    fbSubmit: 'Kirim Pesan Privat',
-    searchPlaceholder: 'Cari nama repo atau stack...',
-    btnDetails: 'Detail Arsitektur',
-    btnPreview3d: 'Layar 3D ↑',
-    btnGithub: 'GitHub ↗',
-    docFeatures: 'Fitur Utama',
-    docArch: 'Arsitektur & Stack',
-    openGithub: 'Buka Repositori GitHub ↗',
-    filterAll: 'Semua (22)',
+const PIPELINE_META = {
+  ascii: {
+    label: 'LIVE_ASCII_GLSL',
+    spec: 'CELL 10×15PX · GLYPHS 10',
   },
-  en: {
-    navProjects: 'Projects',
-    navSkills: 'Skills',
-    navJourney: 'Journey',
-    navArchive: 'Archive (22)',
-    navContact: 'Contact',
-    navHire: 'Contact Me',
-    ctaFeatured: 'Explore Featured Work',
-    ctaArchive: '22 Repositories →',
-    stageHint: '3D INTERACTIVE · DRAG TO ROTATE',
-    sec01Eyebrow: '01 / SELECTED CASE STUDIES',
-    sec01Title: 'Featured Web & Mobile Builds',
-    sec01Sub:
-      'Six flagship works selected from 22 public repositories — spanning cross-platform attendance, e-commerce marketplaces, interactive web utilities, and mobile apps.',
-    sec02Eyebrow: '02 / SKILLS & ABOUT ME',
-    sec02Title: 'Tech Stack & Engineering Approach',
-    sec02Sub:
-      'Experienced across the full application lifecycle: relational schema design, Laravel REST APIs, modern React/Next.js web UIs, and Flutter/Kotlin mobile clients.',
-    sec03Eyebrow: '03 / TRACK RECORD',
-    sec03Title: 'Education & Engineering Milestones',
-    sec03Sub:
-      'Chronological progression from foundational web builds in SMK Coding to cross-platform full-stack and mobile engineering.',
-    sec04Eyebrow: '04 / COMPLETE DIRECTORY',
-    sec04Title: 'All 22 GitHub Repositories',
-    sec04Sub: 'Click any row to inspect features & architecture, or jump directly to the source repository on GitHub.',
-    thDate: 'Date',
-    thRepo: 'Repository',
-    thDesc: 'Description',
-    thStack: 'Stack',
-    thAction: 'Action',
-    sec05Eyebrow: '05 / CONTACT & HIRE',
-    contactHeading: 'Let’s Build Your Next Product Together.',
-    contactLead:
-      'Looking for a Full-Stack, Frontend, or Mobile Developer for an internship, full-time role, or freelance build? Reach out directly below:',
-    copyBtn: 'Copy',
-    copiedBtn: 'Copied ✓',
-    locLabel: 'LOCATION',
-    feedbackTitle: 'Send Private Feedback or Inquiry',
-    fbPrivateNote: 'Your message is strictly private and delivered directly to Muhammad Irham Bachtiar.',
-    fbName: 'Name',
-    fbRole: 'Role / Company (Optional)',
-    fbRating: 'Portfolio Rating',
-    fbMessage: 'Message / Feedback',
-    fbSubmit: 'Send Private Message',
-    searchPlaceholder: 'Search repository or stack...',
-    btnDetails: 'Architecture Docs',
-    btnPreview3d: '3D Screen ↑',
-    btnGithub: 'GitHub ↗',
-    docFeatures: 'Key Features',
-    docArch: 'Architecture & Stack',
-    openGithub: 'Open GitHub Repository ↗',
-    filterAll: 'All (22)',
+  chrome: {
+    label: 'PBR_LIQUID_CHROME',
+    spec: 'METAL 1.0 · IRIDESCENCE 0.92',
+  },
+  wireframe: {
+    label: 'BLUEPRINT_WIREFRAME',
+    spec: 'EDGES + VERTEX POINTS',
   },
 };
 
-const SKILL_ICONS = {
-  layout:
-    '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>',
-  server:
-    '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><circle cx="6" cy="6.5" r="1"/><circle cx="6" cy="17.5" r="1"/></svg>',
-  smartphone:
-    '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>',
-  git: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 9v12M18 9a9 9 0 0 1-9 9"/></svg>',
+const UI_TEXT = {
+  id: {
+    navWorks: 'WORKS',
+    navStack: 'STACK',
+    navArchive: 'ARCHIVE [22]',
+    navContact: 'CONTACT',
+    ctaWorks: '01 / KARYA UNGGULAN',
+    ctaArchive: 'INDEX [22] →',
+    dragHint: 'DRAG TO ORBIT',
+    geometryLabel: 'GEOMETRY',
+    sec01Num: '01 // SELECTED WORKS',
+    sec01Title: 'Proyek Unggulan Web & Mobile',
+    sec01Desc:
+      'Enam studi kasus pilihan dari 22 repositori publik — mencakup ekosistem absensi lintas platform, marketplace, web interaktif, dan aplikasi mobile.',
+    sec02Num: '02 // CAPABILITIES, BIO & TIMELINE',
+    sec02Title: 'Arsitektur, Stack & Rekam Jejak',
+    sec02Desc:
+      'Fokus membangun perangkat lunak end-to-end dengan disiplin struktur data, REST API bersih, serta antarmuka web & mobile siap produksi.',
+    timelineEyebrow: 'CHRONOLOGY // 2024 — 2026',
+    sec03Num: '03 // REPOSITORY INDEX [22]',
+    sec03Title: 'Katalog Lengkap 22 Repositori GitHub',
+    sec03Desc:
+      'Filter berdasarkan domain atau cari nama repo & stack. Klik baris mana saja untuk membuka dokumentasi fitur dan arsitekturnya.',
+    thDate: 'PERIODE',
+    thRepo: 'REPOSITORI',
+    thDesc: 'DESKRIPSI',
+    thStack: 'STACK',
+    thAction: 'AKSI',
+    sec04Num: '04 // CONTACT & PRIVATE INBOX',
+    sec04Title: 'Mari Bangun Produk Berikutnya Bersama.',
+    sec04Desc:
+      'Terbuka untuk peluang Full-Stack, Frontend, maupun Mobile Developer (magang, full-time, atau kolaborasi freelance).',
+    copyBtn: 'COPY',
+    copiedBtn: 'COPIED ✓',
+    locLabel: '03 / DOMISILI',
+    responseNote: 'Biasanya merespons dalam < 24 jam via Email atau Private Inbox.',
+    feedbackTitle: 'Kirim Masukan atau Pesan Privat',
+    fbPrivateNote: 'Pesan bersifat privat dan hanya dapat dibaca oleh Muhammad Irham Bachtiar.',
+    fbName: 'NAMA',
+    fbRole: 'PERAN / INSTANSI (OPSIONAL)',
+    fbRating: 'RATING PORTOFOLIO',
+    fbMessage: 'PESAN / MASUKAN',
+    fbSubmit: 'KIRIM PESAN PRIVAT',
+    adminLoginNote: 'Autentikasi akun owner untuk membaca dan mengelola pesan feedback masuk.',
+    searchPlaceholder: 'CARI NAMA REPO ATAU STACK...',
+    btnDetails: 'ARCHITECTURE DOCS',
+    btnDocsShort: 'DOCS',
+    btnGithub: 'GITHUB ↗',
+    docFeatures: 'Fitur Utama',
+    docArch: 'Arsitektur & Stack',
+    openGithub: 'BUKA REPOSITORI GITHUB ↗',
+    filterAll: 'ALL [22]',
+    roleText: 'FULL-STACK WEB & MOBILE ENGINEER',
+  },
+  en: {
+    navWorks: 'WORKS',
+    navStack: 'STACK',
+    navArchive: 'ARCHIVE [22]',
+    navContact: 'CONTACT',
+    ctaWorks: '01 / SELECTED WORKS',
+    ctaArchive: 'INDEX [22] →',
+    dragHint: 'DRAG TO ORBIT',
+    geometryLabel: 'GEOMETRY',
+    sec01Num: '01 // SELECTED WORKS',
+    sec01Title: 'Featured Web & Mobile Builds',
+    sec01Desc:
+      'Six flagship case studies selected from 22 public repositories — spanning cross-platform attendance, marketplaces, interactive web apps, and mobile clients.',
+    sec02Num: '02 // CAPABILITIES, BIO & TIMELINE',
+    sec02Title: 'Architecture, Stack & Track Record',
+    sec02Desc:
+      'Focused on shipping complete systems end-to-end: relational schemas, clean Laravel REST APIs, modern Next.js/TypeScript UIs, and Flutter/Kotlin mobile apps.',
+    timelineEyebrow: 'CHRONOLOGY // 2024 — 2026',
+    sec03Num: '03 // REPOSITORY INDEX [22]',
+    sec03Title: 'Complete 22-Repository GitHub Index',
+    sec03Desc:
+      'Filter by engineering domain or search by repository name & stack. Click any row to inspect feature notes and architecture.',
+    thDate: 'PERIOD',
+    thRepo: 'REPOSITORY',
+    thDesc: 'DESCRIPTION',
+    thStack: 'STACK',
+    thAction: 'ACTION',
+    sec04Num: '04 // CONTACT & PRIVATE INBOX',
+    sec04Title: 'Let’s Build Your Next Product Together.',
+    sec04Desc:
+      'Open to Full-Stack, Frontend, and Mobile Developer opportunities across internships, full-time roles, and freelance collaborations.',
+    copyBtn: 'COPY',
+    copiedBtn: 'COPIED ✓',
+    locLabel: '03 / LOCATION',
+    responseNote: 'Typically responds within 24 hours via Email or Private Inbox.',
+    feedbackTitle: 'Send Private Feedback or Inquiry',
+    fbPrivateNote: 'Strictly private — readable only by Muhammad Irham Bachtiar.',
+    fbName: 'NAME',
+    fbRole: 'ROLE / COMPANY (OPTIONAL)',
+    fbRating: 'PORTFOLIO RATING',
+    fbMessage: 'MESSAGE / FEEDBACK',
+    fbSubmit: 'SEND PRIVATE MESSAGE',
+    adminLoginNote: 'Authenticate with the owner account to read and manage incoming private feedback.',
+    searchPlaceholder: 'SEARCH REPO OR STACK...',
+    btnDetails: 'ARCHITECTURE DOCS',
+    btnDocsShort: 'DOCS',
+    btnGithub: 'GITHUB ↗',
+    docFeatures: 'Key Features',
+    docArch: 'Architecture & Stack',
+    openGithub: 'OPEN GITHUB REPOSITORY ↗',
+    filterAll: 'ALL [22]',
+    roleText: 'FULL-STACK WEB & MOBILE ENGINEER',
+  },
 };
 
 function escapeHtml(str) {
@@ -155,42 +162,78 @@ function escapeHtml(str) {
 }
 
 // =========================================================================
-// 1. MOUNT 3D MACBOOK + SMARTPHONE HERO SHOWCASE
+// 1. MOUNT LIVE GPU MULTI-MODE SHADER STAGE (ASCII / CHROME / WIREFRAME)
 // =========================================================================
-const heroCanvas = document.getElementById('hero-gl');
-const showcase = createHeroShowcase(heroCanvas, SHOWCASE_PRESETS[0], {
+const stageCanvas = document.getElementById('shader-stage');
+const hudPipelineEl = document.getElementById('hud-pipeline');
+const hudTelemetryEl = document.getElementById('hud-telemetry');
+
+let lastFps = 60;
+
+function updateShaderHud(mode, fps = lastFps) {
+  const meta = PIPELINE_META[mode] || PIPELINE_META.ascii;
+  if (hudPipelineEl) hudPipelineEl.textContent = meta.label;
+  if (hudTelemetryEl) hudTelemetryEl.textContent = `${meta.spec} · ${fps} FPS`;
+
+  document.querySelectorAll('[data-render-mode]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.renderMode === mode));
+  });
+  document.querySelectorAll('[data-shape]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.shape === currentShape));
+  });
+}
+
+const stage = createAsciiStage(stageCanvas, {
+  initialMode: currentMode,
+  initialShape: currentShape,
   reducedMotion: REDUCED,
+  onTelemetry: ({ fps, mode }) => {
+    lastFps = fps;
+    updateShaderHud(mode, fps);
+  },
 });
 
-function selectShowcasePreset(presetId, scrollHero = false) {
-  const preset = SHOWCASE_PRESETS.find((p) => p.id === presetId) || SHOWCASE_PRESETS[0];
-  activePresetId = preset.id;
-  showcase.setPreset(preset);
-  renderShowcaseDock();
-  if (scrollHero) {
-    document.getElementById('top')?.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' });
+stage.attachDragZone(document.getElementById('hero-stage-zone'));
+
+function setRenderMode(nextMode, syncUrl = true) {
+  if (!VALID_MODES.includes(nextMode)) return;
+  currentMode = nextMode;
+  stage.setMode(nextMode);
+  updateShaderHud(nextMode, lastFps);
+  if (syncUrl) {
+    const nextUrl = new URL(location.href);
+    nextUrl.searchParams.set('mode', nextMode);
+    history.replaceState(null, '', nextUrl);
   }
 }
 
-function renderShowcaseDock() {
-  const tabsEl = document.getElementById('showcase-tabs');
-  const capEl = document.getElementById('showcase-caption');
-  const active = SHOWCASE_PRESETS.find((p) => p.id === activePresetId) || SHOWCASE_PRESETS[0];
-
-  tabsEl.innerHTML = SHOWCASE_PRESETS.map(
-    (p) =>
-      `<button type="button" role="tab" data-preset="${p.id}" aria-selected="${p.id === activePresetId}">${p.label[lang]}</button>`,
-  ).join('');
-
-  tabsEl.querySelectorAll('[data-preset]').forEach((btn) => {
-    btn.addEventListener('click', () => selectShowcasePreset(btn.dataset.preset, false));
-  });
-
-  capEl.textContent = active.caption[lang];
+function setSculptureShape(nextShape) {
+  if (!VALID_SHAPES.includes(nextShape)) return;
+  currentShape = nextShape;
+  stage.setShape(nextShape);
+  updateShaderHud(currentMode, lastFps);
 }
 
+document.querySelectorAll('[data-render-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => setRenderMode(btn.dataset.renderMode));
+});
+
+document.querySelectorAll('[data-shape]').forEach((btn) => {
+  btn.addEventListener('click', () => setSculptureShape(btn.dataset.shape));
+});
+
+// Scroll parallax & readability attenuation for fixed WebGL canvas
+function syncScroll() {
+  const heroH = Math.max(window.innerHeight, 600);
+  const progress = Math.min(1, Math.max(0, window.scrollY / (heroH * 1.15)));
+  stage.setScrollProgress(progress);
+}
+window.addEventListener('scroll', syncScroll, { passive: true });
+syncScroll();
+updateShaderHud(currentMode, 60);
+
 // =========================================================================
-// 2. RENDER PORTFOLIO SECTIONS (HERO, CASE STUDIES, BENTO, TIMELINE, TABLE)
+// 2. RENDER EDITORIAL PORTFOLIO SECTIONS
 // =========================================================================
 function renderPage() {
   const t = UI_TEXT[lang];
@@ -201,17 +244,17 @@ function renderPage() {
     if (t[key]) el.textContent = t[key];
   });
 
-  document.getElementById('hero-status').textContent = PROFILE.status[lang];
-  document.getElementById('hero-role').textContent = PROFILE.role[lang];
+  document.getElementById('hero-status').textContent = PROFILE.status[lang].toUpperCase();
+  document.getElementById('hero-role').textContent = t.roleText;
   document.getElementById('hero-lead').innerHTML =
     lang === 'id'
-      ? 'Merancang sistem aplikasi utuh dari skema database &amp; REST API <strong>Laravel</strong> hingga web modern <strong>Next.js / TypeScript</strong> dan aplikasi mobile <strong>Flutter &amp; Kotlin</strong>.'
-      : 'Engineering end-to-end software from relational schemas &amp; <strong>Laravel</strong> REST APIs to modern <strong>Next.js / TypeScript</strong> web UIs and <strong>Flutter &amp; Kotlin</strong> mobile apps.';
+      ? 'Merancang sistem aplikasi utuh dari skema database &amp; REST API <strong>Laravel</strong> hingga antarmuka web modern <strong>Next.js / TypeScript</strong> dan aplikasi mobile <strong>Flutter &amp; Kotlin</strong>.'
+      : 'Engineering production-ready software end-to-end — from relational schemas &amp; <strong>Laravel</strong> REST APIs to modern <strong>Next.js / TypeScript</strong> web interfaces and <strong>Flutter &amp; Kotlin</strong> mobile apps.';
 
   document.getElementById('hero-stats').innerHTML = PROFILE.stats
     .map(
       (s) => `
-      <div class="kpi-box">
+      <div class="metric-cell">
         <strong>${s.value}</strong>
         <span>${s.label[lang]}</span>
       </div>`,
@@ -220,75 +263,80 @@ function renderPage() {
 
   document.getElementById('about-text').textContent = PROFILE.about[lang];
 
-  // Featured Case Studies (6 cards)
+  // Section 01 — Selected Works (6 Featured Projects)
   const featuredEl = document.getElementById('featured-grid');
-  featuredEl.innerHTML = FEATURED_PROJECTS.map(
-    (item) => `
-      <article class="case-card">
-        <div class="case-media">
-          <img class="case-main-img" src="${item.image}" alt="${escapeHtml(item.title[lang])}" loading="lazy" />
+  featuredEl.innerHTML = FEATURED_PROJECTS.map((item, idx) => {
+    const num = String(idx + 1).padStart(2, '0');
+    return `
+      <article class="work-card">
+        <div class="work-card-bar">
+          <div>
+            <span class="work-num">${num} /</span>
+            <span class="work-repo-slug">${escapeHtml(item.repoName)}</span>
+          </div>
+          <span class="work-badge">${escapeHtml(item.badge[lang])}</span>
+        </div>
+
+        <div class="work-media">
+          <img class="work-shot" src="${item.image}" alt="${escapeHtml(item.title[lang])}" loading="lazy" />
           ${
             item.mobileOverlay
-              ? `<img class="case-mobile-pip" src="${item.mobileOverlay}" alt="Mobile UI preview" loading="lazy" />`
+              ? `<img class="work-mobile-pip" src="${item.mobileOverlay}" alt="Mobile UI preview" loading="lazy" />`
               : ''
           }
         </div>
-        <div class="case-body">
-          <div class="case-badge-row">
-            <span class="chip chip-blue">${item.badge[lang]}</span>
-            <span class="muted-mono">${item.repoName}</span>
-          </div>
-          <h3>${item.title[lang]}</h3>
-          <p class="case-summary">${item.summary[lang]}</p>
-          <ul class="case-highlights">
-            ${item.highlights[lang].map((h) => `<li>${h}</li>`).join('')}
+
+        <div class="work-body">
+          <h3>${escapeHtml(item.title[lang])}</h3>
+          <p class="work-summary">${escapeHtml(item.summary[lang])}</p>
+          <ul class="work-highlights">
+            ${item.highlights[lang].map((h) => `<li>${escapeHtml(h)}</li>`).join('')}
           </ul>
-          <div class="case-stack">
-            ${item.stack.map((st) => `<span class="chip">${st}</span>`).join('')}
+          <div class="work-tags">
+            ${item.stack.map((st) => `<span class="tag-chip">${escapeHtml(st)}</span>`).join('')}
           </div>
-          <div class="case-actions">
-            <button class="btn-secondary btn-sm" type="button" data-open-doc="${item.repoName}">${t.btnDetails}</button>
-            <button class="btn-ghost btn-sm" type="button" data-preview-preset="${item.presetId}">${t.btnPreview3d}</button>
-            <a class="btn-ghost btn-sm" href="${item.url}" target="_blank" rel="noopener noreferrer">${t.btnGithub}</a>
+          <div class="work-actions">
+            <button class="btn-outline btn-sm" type="button" data-open-doc="${escapeHtml(item.repoName)}">${t.btnDetails}</button>
+            <a class="inline-mono-link" href="${item.url}" target="_blank" rel="noopener noreferrer">${t.btnGithub}</a>
           </div>
         </div>
-      </article>`,
-  ).join('');
+      </article>`;
+  }).join('');
 
-  featuredEl.querySelectorAll('[data-open-doc]').forEach((b) => {
-    b.addEventListener('click', () => openProjectModal(b.dataset.openDoc));
-  });
-  featuredEl.querySelectorAll('[data-preview-preset]').forEach((b) => {
-    b.addEventListener('click', () => selectShowcasePreset(b.dataset.previewPreset, true));
+  featuredEl.querySelectorAll('[data-open-doc]').forEach((btn) => {
+    btn.addEventListener('click', () => openProjectModal(btn.dataset.openDoc));
   });
 
-  // Bento Skill Groups
-  document.getElementById('skills-bento-items').innerHTML = SKILL_GROUPS.map(
-    (sg) => `
-      <article class="bento-card skill-card">
-        <div class="skill-card-head">
-          <span class="skill-icon" aria-hidden="true">${SKILL_ICONS[sg.icon] || ''}</span>
-          <h3>${sg.title[lang]}</h3>
+  // Section 02 — 4 Tech Stack Columns
+  document.getElementById('skills-grid').innerHTML = SKILL_GROUPS.map((sg, idx) => {
+    const num = String(idx + 1).padStart(2, '0');
+    return `
+      <article class="stack-col">
+        <div class="stack-col-head">
+          <span class="stack-col-idx">STACK // ${num}</span>
         </div>
-        <p>${sg.desc[lang]}</p>
-        <div class="skill-tags">
-          ${sg.items.map((it) => `<span class="chip">${it}</span>`).join('')}
+        <h3>${escapeHtml(sg.title[lang])}</h3>
+        <p>${escapeHtml(sg.desc[lang])}</p>
+        <div class="stack-list">
+          ${sg.items.map((it) => `<span class="tag-chip">${escapeHtml(it)}</span>`).join('')}
         </div>
-      </article>`,
-  ).join('');
+      </article>`;
+  }).join('');
 
-  // Timeline
+  // Section 02 — 4 Timeline Rows
   document.getElementById('timeline-list').innerHTML = TIMELINE.map(
     (tm) => `
-      <article class="timeline-card">
-        <div class="timeline-meta">
-          <span class="timeline-period">${tm.period}</span>
-          <span class="timeline-org">${tm.org}</span>
+      <article class="timeline-row">
+        <div>
+          <span class="tl-period">${escapeHtml(tm.period)}</span>
+          <span class="tl-org">${escapeHtml(tm.org)}</span>
         </div>
-        <h3>${tm.role[lang]}</h3>
-        <p>${tm.desc[lang]}</p>
-        <div class="skill-tags">
-          ${tm.tags.map((tg) => `<span class="chip">${tg}</span>`).join('')}
+        <div class="tl-main">
+          <h3>${escapeHtml(tm.role[lang])}</h3>
+          <p>${escapeHtml(tm.desc[lang])}</p>
+        </div>
+        <div class="tl-tags">
+          ${tm.tags.map((tg) => `<span class="tag-chip">${escapeHtml(tg)}</span>`).join('')}
         </div>
       </article>`,
   ).join('');
@@ -297,7 +345,6 @@ function renderPage() {
   if (allFilterBtn) allFilterBtn.textContent = t.filterAll;
   document.getElementById('archive-search').placeholder = t.searchPlaceholder;
 
-  renderShowcaseDock();
   renderArchiveTable();
 }
 
@@ -313,28 +360,33 @@ function renderArchiveTable() {
     return hay.includes(q);
   });
 
+  const countEl = document.getElementById('archive-count');
+  if (countEl) countEl.textContent = `${rows.length}/${ALL_REPOS.length}`;
+
   const tbody = document.getElementById('archive-tbody');
   tbody.innerHTML = rows
-    .map(
-      (r) => `
-      <tr data-row-repo="${r.name}">
-        <td class="td-date">${r.date}</td>
+    .map((r, idx) => {
+      const num = String(idx + 1).padStart(2, '0');
+      return `
+      <tr data-row-repo="${escapeHtml(r.name)}">
+        <td class="col-idx">${num}</td>
+        <td class="td-date">${escapeHtml(r.date)}</td>
         <td class="td-repo">
-          <strong>${r.name}</strong>
-          ${r.stars > 0 ? `<span class="chip" style="margin-left:6px">★ ${r.stars}</span>` : ''}
+          <span>${escapeHtml(r.name)}</span>
+          ${r.stars > 0 ? `<span class="star-pill">★ ${r.stars}</span>` : ''}
         </td>
-        <td class="td-desc">${r.desc[lang]}</td>
+        <td class="td-desc">${escapeHtml(r.desc[lang])}</td>
         <td>
           <div class="td-stack">
-            ${r.stack.map((s) => `<span class="chip">${s}</span>`).join('')}
+            ${r.stack.map((s) => `<span class="tag-chip">${escapeHtml(s)}</span>`).join('')}
           </div>
         </td>
         <td class="td-actions">
-          <button class="btn-ghost btn-sm" type="button" data-doc-btn="${r.name}">${t.btnDetails}</button>
-          <a class="btn-secondary btn-sm" href="${r.url}" target="_blank" rel="noopener noreferrer" data-ext-link="1">GitHub ↗</a>
+          <button class="btn-outline btn-sm" type="button" data-doc-btn="${escapeHtml(r.name)}">${t.btnDocsShort}</button>
+          <a class="inline-mono-link" href="${r.url}" target="_blank" rel="noopener noreferrer" data-ext-link="1">${t.btnGithub}</a>
         </td>
-      </tr>`,
-    )
+      </tr>`;
+    })
     .join('');
 
   tbody.querySelectorAll('tr[data-row-repo]').forEach((tr) => {
@@ -377,7 +429,7 @@ document.getElementById('btn-copy-email').addEventListener('click', async (e) =>
 });
 
 // =========================================================================
-// 3. PROJECT DOCUMENTATION MODAL
+// 3. PROJECT ARCHITECTURE MODAL
 // =========================================================================
 const projectModal = document.getElementById('project-modal');
 
@@ -385,27 +437,27 @@ function openProjectModal(repoName) {
   const r = REPO_MAP.get(repoName);
   if (!r) return;
   const t = UI_TEXT[lang];
-  document.getElementById('project-modal-meta').textContent = `${r.language.toUpperCase()} · ${r.date.toUpperCase()}`;
+  document.getElementById('project-modal-meta').textContent = `${r.language.toUpperCase()} // ${r.date.toUpperCase()}`;
   document.getElementById('project-modal-title').textContent = r.name;
 
   document.getElementById('project-modal-body').innerHTML = `
     <img class="doc-hero-img" src="${r.image}" alt="${escapeHtml(r.name)}" />
-    <p style="margin:0;color:var(--ink-soft);font-size:15px">${r.desc[lang]}</p>
+    <p style="margin:0;color:var(--ink-soft);font-size:14.5px">${escapeHtml(r.desc[lang])}</p>
     <div class="doc-grid">
       <div class="doc-box">
         <h4>${t.docFeatures}</h4>
-        <ul>${r.features[lang].map((f) => `<li>${f}</li>`).join('')}</ul>
+        <ul>${r.features[lang].map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
       </div>
       <div class="doc-box">
         <h4>${t.docArch}</h4>
-        <p>${r.architecture[lang]}</p>
-        <div class="skill-tags" style="margin-top:12px">
-          ${r.stack.map((s) => `<span class="chip">${s}</span>`).join('')}
+        <p>${escapeHtml(r.architecture[lang])}</p>
+        <div class="work-tags" style="margin-top:14px;margin-bottom:0">
+          ${r.stack.map((s) => `<span class="tag-chip">${escapeHtml(s)}</span>`).join('')}
         </div>
       </div>
     </div>
-    <div style="display:flex;justify-content:flex-end;gap:10px">
-      <a class="btn-primary" href="${r.url}" target="_blank" rel="noopener noreferrer">${t.openGithub}</a>
+    <div style="display:flex;justify-content:flex-end">
+      <a class="btn-solid btn-sm" href="${r.url}" target="_blank" rel="noopener noreferrer">${t.openGithub}</a>
     </div>
   `;
   projectModal.hidden = false;
@@ -471,11 +523,11 @@ feedbackForm.addEventListener('submit', async (e) => {
   feedbackForm.reset();
   updateStarsUI(5);
   feedbackStatus.textContent =
-    lang === 'id' ? '✓ Pesan privat berhasil dikirim ke Irham!' : '✓ Private message sent!';
+    lang === 'id' ? '✓ Pesan privat berhasil dikirim ke Irham!' : '✓ Private message delivered!';
 });
 
 // =========================================================================
-// 5. PRIVATE OWNER ADMIN INBOX (NO EMAIL EXPOSED)
+// 5. OWNER ADMIN INBOX MODAL (NEVER PREFILL OR EXPOSE ADMIN EMAIL)
 // =========================================================================
 const adminModal = document.getElementById('admin-modal');
 const adminLoginForm = document.getElementById('admin-login-form');
@@ -486,11 +538,11 @@ const adminTotal = document.getElementById('admin-total');
 const adminAvg = document.getElementById('admin-avg');
 
 async function loadAdminInbox() {
-  adminList.innerHTML = '<p class="muted-note">Memuat pesan masuk...</p>';
+  adminList.innerHTML = '<p class="mono-muted">Memuat pesan masuk...</p>';
   const { data, error } = await fetchAdminFeedback(100);
   if (error) {
     adminList.innerHTML =
-      '<p class="muted-note" style="color:#fda4af">Gagal membaca feedback. Pastikan policy Owner Read aktif di Supabase.</p>';
+      '<p class="mono-muted" style="color:var(--danger)">Gagal membaca feedback. Pastikan policy Owner Read aktif di Supabase.</p>';
     return;
   }
   adminTotal.textContent = String(data.length);
@@ -498,7 +550,7 @@ async function loadAdminInbox() {
   adminAvg.textContent = `${avg} ★`;
 
   if (!data.length) {
-    adminList.innerHTML = '<p class="muted-note">Belum ada pesan masuk.</p>';
+    adminList.innerHTML = '<p class="mono-muted">Belum ada pesan masuk.</p>';
     return;
   }
 
@@ -523,7 +575,7 @@ async function loadAdminInbox() {
             </div>
             <div style="display:flex;align-items:center;gap:10px">
               <span class="fb-stars-view">${stars}</span>
-              <button class="btn-ghost btn-sm" type="button" data-del-fb="${item.id}" style="color:#fda4af">Hapus</button>
+              <button class="btn-outline btn-sm" type="button" data-del-fb="${escapeHtml(item.id)}" style="color:var(--danger);border-color:rgba(251,113,133,0.4)">HAPUS</button>
             </div>
           </div>
           <p class="fb-msg">${escapeHtml(item.message)}</p>
@@ -605,4 +657,4 @@ addEventListener('keydown', (e) => {
 });
 
 renderPage();
-window.__app = { showcase, selectShowcasePreset, openProjectModal, ALL_REPOS };
+window.__app = { stage, setRenderMode, setSculptureShape, openProjectModal, ALL_REPOS };
