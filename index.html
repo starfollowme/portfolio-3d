@@ -5,19 +5,19 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon"
-    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%2309090b' stroke='%233b82f6' stroke-width='4'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23f8fafc' font-family='sans-serif' font-weight='700' font-size='26'>MI</text></svg>" />
-  <title>Muhammad Irham Bachtiar (@starfollowme) — Full-Stack Web & Mobile Developer</title>
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%2307080d' stroke='%2322d3ee' stroke-width='4'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23f8fafc' font-family='sans-serif' font-weight='700' font-size='26'>MI</text></svg>" />
+  <title>Muhammad Irham Bachtiar (@starfollowme) — Full-Stack Web &amp; Mobile Developer</title>
   <meta name="description"
-    content="Portofolio Muhammad Irham Bachtiar (@starfollowme) — Full-Stack Web & Mobile Developer asal Bandung. 22 repositori di Laravel, Next.js, TypeScript, Flutter, dan Kotlin." />
+    content="Portofolio 3D interaktif Muhammad Irham Bachtiar (@starfollowme) — Full-Stack Web & Mobile Developer asal Bandung. 22 repositori di Laravel, Next.js, TypeScript, Flutter, dan Kotlin." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
     rel="stylesheet" />
 </head>
 
 <body>
-  <!-- Ambient Background Grid & Top Spotlight -->
+  <!-- Ambient Vercel-Black Architectural Grid & Holographic Spotlight -->
   <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-spotlight" aria-hidden="true"></div>
 
@@ -34,7 +34,7 @@
       </a>
 
       <nav class="main-nav" aria-label="Primary navigation">
-        <a href="#projects" data-i18n="navProjects">Proyek</a>
+        <a href="#projects" data-i18n="navProjects">Galeri 3D</a>
         <a href="#skills" data-i18n="navSkills">Keahlian</a>
         <a href="#journey" data-i18n="navJourney">Perjalanan</a>
         <a href="#archive" data-i18n="navArchive">Arsip (22)</a>
@@ -57,14 +57,14 @@
 
   <main id="top">
     <!-- =========================================================
-         1. HERO SECTION + INTERACTIVE 3D DEVICE SHOWCASE
+         HERO SECTION: VERCEL STUDIO COPY + 3D PHYSICS LANYARD BADGE
          ========================================================= -->
     <section class="hero-section">
       <div class="container hero-grid">
         <div class="hero-copy">
           <div class="status-pill">
             <span class="status-dot" aria-hidden="true"></span>
-            <span id="hero-status">Tersedia untuk Magang, Kerja & Proyek Freelance</span>
+            <span id="hero-status">Tersedia untuk Magang, Kerja &amp; Proyek Freelance</span>
           </div>
 
           <h1 class="hero-title">
@@ -79,7 +79,7 @@
 
           <div class="hero-ctas">
             <a href="#projects" class="btn-primary">
-              <span data-i18n="ctaFeatured">Lihat Karya Unggulan</span>
+              <span data-i18n="ctaFeatured">Jelajahi Galeri 3D</span>
               <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M12 5v14M19 12l-7 7-7-7" />
               </svg>
@@ -97,49 +97,97 @@
           <div id="hero-stats" class="hero-kpis"></div>
         </div>
 
-        <!-- Right: Interactive 3D MacBook + Smartphone Studio Stage -->
-        <div class="showcase-card">
-          <div class="showcase-topbar">
-            <div class="window-dots" aria-hidden="true">
-              <span></span><span></span><span></span>
-            </div>
-            <span class="showcase-tag" data-i18n="stageHint">3D INTERACTIVE · DRAG UNTUK PUTAR</span>
+        <!-- Right: Interactive 3D Verlet Physics Lanyard Studio Stage (460px) -->
+        <div class="lanyard-stage">
+          <div class="lanyard-hud-top">
+            <span class="hud-pill">
+              <span class="cyan-dot" aria-hidden="true"></span>
+              <span data-i18n="lanyardBadge">3D PHYSICS LANYARD · HOLOGRAPHIC PASS</span>
+            </span>
+            <button id="btn-lanyard-flip" class="hud-btn" type="button" title="Flip ID Card">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+                <path d="M21 3v5h-5" />
+              </svg>
+              <span data-i18n="lanyardFlip">Balik</span>
+            </button>
           </div>
 
-          <div class="showcase-canvas-wrap">
-            <canvas id="hero-gl" aria-label="Interactive 3D Laptop and Smartphone Project Showcase"></canvas>
+          <div class="lanyard-canvas-wrap">
+            <canvas id="lanyard-gl" aria-label="Interactive 3D Physics Lanyard Developer ID Card"></canvas>
           </div>
 
-          <div class="showcase-dock">
-            <div id="showcase-tabs" class="showcase-tabs" role="tablist" aria-label="3D Screen Presets"></div>
-            <p id="showcase-caption" class="showcase-caption"></p>
+          <div class="lanyard-hud-bottom">
+            <span class="hud-hint">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" />
+                <path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2" />
+                <path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8" />
+                <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+              </svg>
+              <span data-i18n="lanyardHint">Tarik &amp; Ayunkan ID Card 3D</span>
+            </span>
+            <button id="btn-lanyard-reset" class="hud-btn" type="button" data-i18n="lanyardReset">Reset</button>
           </div>
         </div>
       </div>
     </section>
 
     <!-- =========================================================
-         2. FEATURED CASE STUDIES (6 CURATED REAL PROJECTS)
+         01. INFINITE CURVED WEBGL 3D PROJECT GALLERY + SPOTLIGHT
          ========================================================= -->
-    <section id="projects" class="section">
+    <section id="projects" class="section gallery-section">
       <div class="container">
         <div class="section-head">
           <div>
-            <p class="eyebrow" data-i18n="sec01Eyebrow">01 / STUDI KASUS PILIHAN</p>
+            <p class="eyebrow" data-i18n="sec01Eyebrow">01 / GALERI 3D WEBGL KURVA INFINITE</p>
             <h2 class="section-title" data-i18n="sec01Title">Proyek Unggulan Web &amp; Mobile</h2>
           </div>
           <p class="section-sub" data-i18n="sec01Sub">
-            Enam karya representatif dari 22 repositori publik — mencakup sistem absensi lintas platform, marketplace,
-            web interaktif, dan aplikasi mobile.
+            Geser kanvas 3D melengkung di bawah atau klik langsung kartu proyek mana saja untuk membedah fitur &amp;
+            arsitektur dari 6 karya unggulan.
           </p>
         </div>
+      </div>
 
-        <div id="featured-grid" class="featured-grid"></div>
+      <!-- Full-Bleed Interactive Curved WebGL 3D Canvas (height: 500px) -->
+      <div class="gallery-stage-bleed">
+        <div class="gallery-hud-bar container">
+          <div class="gallery-counter-group">
+            <span class="hud-pill hud-pill-strong">
+              <span class="cyan-dot" aria-hidden="true"></span>
+              <strong id="gallery-counter">01 / 06</strong>
+            </span>
+            <span id="gallery-active-badge" class="chip chip-holo">Flagship · Full-Stack &amp; Mobile</span>
+          </div>
+
+          <div class="gallery-controls-group">
+            <span class="gallery-hint-text" data-i18n="galleryHint">Drag Horizontal · Klik Kartu 3D</span>
+            <div class="gallery-nav-btns">
+              <button id="btn-gal-prev" class="gallery-arrow-btn" type="button" aria-label="Previous project">←</button>
+              <button id="btn-gal-next" class="gallery-arrow-btn" type="button" aria-label="Next project">→</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="gallery-canvas-wrap">
+          <canvas id="gallery-gl" aria-label="Infinite Curved WebGL 3D Project Gallery"></canvas>
+          <div class="gallery-edge-fade gallery-edge-left" aria-hidden="true"></div>
+          <div class="gallery-edge-fade gallery-edge-right" aria-hidden="true"></div>
+        </div>
+
+        <div id="gallery-dots" class="gallery-dots" role="tablist" aria-label="Featured projects"></div>
+      </div>
+
+      <!-- Synchronized Active Project Spotlight Bar + Compact 6-Card Grid -->
+      <div class="container">
+        <div id="gallery-spotlight" class="spotlight-bar" aria-live="polite"></div>
+        <div id="featured-grid" class="featured-compact-grid"></div>
       </div>
     </section>
 
     <!-- =========================================================
-         3. BENTO GRID: ABOUT + TECH STACK DOMAINS
+         02. BENTO GRID: ABOUT + TECH STACK DOMAINS
          ========================================================= -->
     <section id="skills" class="section">
       <div class="container">
@@ -155,13 +203,12 @@
         </div>
 
         <div class="bento-grid">
-          <!-- Wide Bio Card -->
           <article class="bento-card bento-span-2 bento-bio">
             <div class="bio-header">
               <img class="bio-avatar" src="https://avatars.githubusercontent.com/u/145471861?v=4"
                 alt="Muhammad Irham Bachtiar" width="56" height="56" loading="lazy" />
               <div>
-                <span class="chip chip-blue">SMKN 11 Bandung · Rekayasa Perangkat Lunak</span>
+                <span class="chip chip-holo">SMKN 11 Bandung · Rekayasa Perangkat Lunak</span>
                 <h3>Muhammad Irham Bachtiar</h3>
                 <p class="muted-mono">@starfollowme · Bandung, Jawa Barat, Indonesia</p>
               </div>
@@ -185,7 +232,6 @@
             </div>
           </article>
 
-          <!-- GitHub Profile Card -->
           <article class="bento-card bento-gh">
             <div class="bento-gh-top">
               <span class="eyebrow">GITHUB PROFILE</span>
@@ -196,14 +242,13 @@
               loading="lazy" />
           </article>
 
-          <!-- 4 Dynamic Skill Domain Cards injected here -->
           <div id="skills-bento-items" class="skills-subgrid"></div>
         </div>
       </div>
     </section>
 
     <!-- =========================================================
-         4. EDUCATION & ENGINEERING TIMELINE
+         03. EDUCATION & ENGINEERING TIMELINE
          ========================================================= -->
     <section id="journey" class="section">
       <div class="container">
@@ -223,7 +268,7 @@
     </section>
 
     <!-- =========================================================
-         5. COMPLETE 22-REPOSITORY ARCHIVE TABLE
+         04. COMPLETE 22-REPOSITORY ARCHIVE TABLE
          ========================================================= -->
     <section id="archive" class="section">
       <div class="container">
@@ -276,11 +321,10 @@
     </section>
 
     <!-- =========================================================
-         6. CONTACT & PRIVATE SUPABASE FEEDBACK SECTION
+         05. CONTACT & PRIVATE SUPABASE FEEDBACK SECTION
          ========================================================= -->
     <section id="contact" class="section contact-section">
       <div class="container contact-grid">
-        <!-- Left: Direct Contact Card -->
         <div class="contact-card">
           <p class="eyebrow" data-i18n="sec05Eyebrow">05 / KONTAK &amp; KOLABORASI</p>
           <h2 class="section-title" data-i18n="contactHeading">Mari Bangun Produk Berikutnya Bersama.</h2>
@@ -320,7 +364,6 @@
           </div>
         </div>
 
-        <!-- Right: Embedded Private Feedback Form -->
         <div class="feedback-box">
           <div class="feedback-box-head">
             <p class="eyebrow">PRIVATE FEEDBACK · DIRECT INBOX</p>
@@ -406,7 +449,7 @@
   </div>
 
   <!-- =========================================================
-       PRIVATE OWNER ADMIN INBOX MODAL (?admin, /admin, or Navbar)
+       PRIVATE OWNER ADMIN INBOX MODAL (?admin, /admin, Ctrl+Shift+A, Navbar)
        ========================================================= -->
   <div id="admin-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
     <div class="modal-backdrop" id="admin-backdrop"></div>

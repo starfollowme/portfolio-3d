@@ -1,10 +1,10 @@
 import './style.css';
-import { createHeroShowcase } from './three/showcase.js';
+import { createLanyardStage } from './three/lanyard.js';
+import { createCurvedGallery } from './three/curvedGallery.js';
 import {
   ALL_REPOS,
   FEATURED_PROJECTS,
   PROFILE,
-  SHOWCASE_PRESETS,
   SKILL_GROUPS,
   TIMELINE,
 } from './data/portfolio.js';
@@ -23,24 +23,28 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const REPO_MAP = new Map(ALL_REPOS.map((r) => [r.name, r]));
 
 let lang = params.get('lang') === 'en' ? 'en' : 'id';
-let activePresetId = SHOWCASE_PRESETS[0].id;
+let activeProjectIdx = 0;
 let currentCat = 'all';
 
 const UI_TEXT = {
   id: {
-    navProjects: 'Proyek',
+    navProjects: 'Galeri 3D',
     navSkills: 'Keahlian',
     navJourney: 'Perjalanan',
     navArchive: 'Arsip (22)',
     navContact: 'Kontak',
     navHire: 'Hubungi Saya',
-    ctaFeatured: 'Lihat Karya Unggulan',
+    ctaFeatured: 'Jelajahi Galeri 3D',
     ctaArchive: '22 Repositori →',
-    stageHint: '3D INTERACTIVE · DRAG UNTUK PUTAR',
-    sec01Eyebrow: '01 / STUDI KASUS PILIHAN',
+    lanyardBadge: '3D PHYSICS LANYARD · HOLOGRAPHIC PASS',
+    lanyardFlip: 'Balik',
+    lanyardHint: 'Tarik & Ayunkan ID Card 3D',
+    lanyardReset: 'Reset',
+    sec01Eyebrow: '01 / GALERI 3D WEBGL KURVA INFINITE',
     sec01Title: 'Proyek Unggulan Web & Mobile',
     sec01Sub:
-      'Enam karya representatif dari 22 repositori publik — mencakup sistem absensi lintas platform, marketplace, web interaktif, dan aplikasi mobile.',
+      'Geser kanvas 3D melengkung di bawah atau klik langsung kartu proyek mana saja untuk membedah fitur & arsitektur dari 6 karya unggulan.',
+    galleryHint: 'Drag Horizontal · Klik Kartu 3D',
     sec02Eyebrow: '02 / KEAHLIAN & TENTANG SAYA',
     sec02Title: 'Teknologi & Pendekatan Engineering',
     sec02Sub:
@@ -74,7 +78,7 @@ const UI_TEXT = {
     fbSubmit: 'Kirim Pesan Privat',
     searchPlaceholder: 'Cari nama repo atau stack...',
     btnDetails: 'Detail Arsitektur',
-    btnPreview3d: 'Layar 3D ↑',
+    btnFocus3d: 'Fokus 3D ↑',
     btnGithub: 'GitHub ↗',
     docFeatures: 'Fitur Utama',
     docArch: 'Arsitektur & Stack',
@@ -82,19 +86,23 @@ const UI_TEXT = {
     filterAll: 'Semua (22)',
   },
   en: {
-    navProjects: 'Projects',
+    navProjects: '3D Gallery',
     navSkills: 'Skills',
     navJourney: 'Journey',
     navArchive: 'Archive (22)',
     navContact: 'Contact',
     navHire: 'Contact Me',
-    ctaFeatured: 'Explore Featured Work',
+    ctaFeatured: 'Explore 3D Gallery',
     ctaArchive: '22 Repositories →',
-    stageHint: '3D INTERACTIVE · DRAG TO ROTATE',
-    sec01Eyebrow: '01 / SELECTED CASE STUDIES',
+    lanyardBadge: '3D PHYSICS LANYARD · HOLOGRAPHIC PASS',
+    lanyardFlip: 'Flip',
+    lanyardHint: 'Drag & Swing 3D ID Card',
+    lanyardReset: 'Reset',
+    sec01Eyebrow: '01 / INFINITE CURVED WEBGL 3D GALLERY',
     sec01Title: 'Featured Web & Mobile Builds',
     sec01Sub:
-      'Six flagship works selected from 22 public repositories — spanning cross-platform attendance, e-commerce marketplaces, interactive web utilities, and mobile apps.',
+      'Drag the curved WebGL 3D canvas below or click any floating card directly to inspect features and architecture across 6 flagship builds.',
+    galleryHint: 'Drag Horizontal · Click 3D Card',
     sec02Eyebrow: '02 / SKILLS & ABOUT ME',
     sec02Title: 'Tech Stack & Engineering Approach',
     sec02Sub:
@@ -127,7 +135,7 @@ const UI_TEXT = {
     fbSubmit: 'Send Private Message',
     searchPlaceholder: 'Search repository or stack...',
     btnDetails: 'Architecture Docs',
-    btnPreview3d: '3D Screen ↑',
+    btnFocus3d: 'Focus 3D ↑',
     btnGithub: 'GitHub ↗',
     docFeatures: 'Key Features',
     docArch: 'Architecture & Stack',
@@ -155,42 +163,89 @@ function escapeHtml(str) {
 }
 
 // =========================================================================
-// 1. MOUNT 3D MACBOOK + SMARTPHONE HERO SHOWCASE
+// 1. MOUNT 3D VERLET PHYSICS LANYARD HERO STAGE
 // =========================================================================
-const heroCanvas = document.getElementById('hero-gl');
-const showcase = createHeroShowcase(heroCanvas, SHOWCASE_PRESETS[0], {
+const lanyardCanvas = document.getElementById('lanyard-gl');
+const lanyard = createLanyardStage(lanyardCanvas, PROFILE, {
   reducedMotion: REDUCED,
 });
 
-function selectShowcasePreset(presetId, scrollHero = false) {
-  const preset = SHOWCASE_PRESETS.find((p) => p.id === presetId) || SHOWCASE_PRESETS[0];
-  activePresetId = preset.id;
-  showcase.setPreset(preset);
-  renderShowcaseDock();
-  if (scrollHero) {
-    document.getElementById('top')?.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' });
-  }
+document.getElementById('btn-lanyard-reset').addEventListener('click', () => lanyard.reset());
+document.getElementById('btn-lanyard-flip').addEventListener('click', () => lanyard.flip());
+
+// =========================================================================
+// 2. MOUNT INFINITE CURVED WEBGL 3D PROJECT GALLERY + ACTIVE SPOTLIGHT
+// =========================================================================
+const galleryCanvas = document.getElementById('gallery-gl');
+const gallery = createCurvedGallery(galleryCanvas, FEATURED_PROJECTS, {
+  reducedMotion: REDUCED,
+  onActiveChange: (idx) => {
+    activeProjectIdx = idx;
+    renderGallerySpotlight();
+    syncCompactGridHighlight();
+  },
+  onSelectProject: (proj) => {
+    openProjectModal(proj.repoName);
+  },
+});
+
+document.getElementById('btn-gal-prev').addEventListener('click', () => gallery.prev());
+document.getElementById('btn-gal-next').addEventListener('click', () => gallery.next());
+
+function renderGalleryDots() {
+  const dotsEl = document.getElementById('gallery-dots');
+  dotsEl.innerHTML = FEATURED_PROJECTS.map(
+    (p, idx) =>
+      `<button type="button" role="tab" data-gal-idx="${idx}" aria-selected="${idx === activeProjectIdx}" aria-label="${escapeHtml(p.title[lang])}"></button>`,
+  ).join('');
+  dotsEl.querySelectorAll('[data-gal-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => gallery.goTo(Number(btn.dataset.galIdx)));
+  });
 }
 
-function renderShowcaseDock() {
-  const tabsEl = document.getElementById('showcase-tabs');
-  const capEl = document.getElementById('showcase-caption');
-  const active = SHOWCASE_PRESETS.find((p) => p.id === activePresetId) || SHOWCASE_PRESETS[0];
+function renderGallerySpotlight() {
+  const t = UI_TEXT[lang];
+  const item = FEATURED_PROJECTS[activeProjectIdx] || FEATURED_PROJECTS[0];
 
-  tabsEl.innerHTML = SHOWCASE_PRESETS.map(
-    (p) =>
-      `<button type="button" role="tab" data-preset="${p.id}" aria-selected="${p.id === activePresetId}">${p.label[lang]}</button>`,
-  ).join('');
+  document.getElementById('gallery-counter').textContent = `0${activeProjectIdx + 1} / 0${FEATURED_PROJECTS.length}`;
+  document.getElementById('gallery-active-badge').textContent = item.badge[lang];
 
-  tabsEl.querySelectorAll('[data-preset]').forEach((btn) => {
-    btn.addEventListener('click', () => selectShowcasePreset(btn.dataset.preset, false));
+  document.querySelectorAll('#gallery-dots button').forEach((b) => {
+    b.setAttribute('aria-selected', String(Number(b.dataset.galIdx) === activeProjectIdx));
   });
 
-  capEl.textContent = active.caption[lang];
+  const spotlightEl = document.getElementById('gallery-spotlight');
+  spotlightEl.innerHTML = `
+    <div>
+      <div class="spotlight-meta">
+        <span class="chip chip-holo">${item.badge[lang]}</span>
+        <span class="muted-mono">${item.repoName}</span>
+      </div>
+      <h3 class="spotlight-title">${item.title[lang]}</h3>
+      <p class="spotlight-desc">${item.summary[lang]}</p>
+      <div class="spotlight-stack">
+        ${item.stack.map((st) => `<span class="chip">${st}</span>`).join('')}
+      </div>
+    </div>
+    <div class="spotlight-actions">
+      <button class="btn-primary" type="button" data-spot-doc="${item.repoName}">${t.btnDetails}</button>
+      <a class="btn-secondary" href="${item.url}" target="_blank" rel="noopener noreferrer">${t.btnGithub}</a>
+    </div>
+  `;
+
+  spotlightEl.querySelector('[data-spot-doc]')?.addEventListener('click', () => {
+    openProjectModal(item.repoName);
+  });
+}
+
+function syncCompactGridHighlight() {
+  document.querySelectorAll('#featured-grid .mini-case-card').forEach((el) => {
+    el.classList.toggle('is-active', Number(el.dataset.cardIdx) === activeProjectIdx);
+  });
 }
 
 // =========================================================================
-// 2. RENDER PORTFOLIO SECTIONS (HERO, CASE STUDIES, BENTO, TIMELINE, TABLE)
+// 3. RENDER PORTFOLIO SECTIONS (HERO, COMPACT GRID, BENTO, TIMELINE, TABLE)
 // =========================================================================
 function renderPage() {
   const t = UI_TEXT[lang];
@@ -220,46 +275,43 @@ function renderPage() {
 
   document.getElementById('about-text').textContent = PROFILE.about[lang];
 
-  // Featured Case Studies (6 cards)
+  // Compact Synced 6-Card Grid beneath Spotlight Bar
   const featuredEl = document.getElementById('featured-grid');
   featuredEl.innerHTML = FEATURED_PROJECTS.map(
-    (item) => `
-      <article class="case-card">
-        <div class="case-media">
-          <img class="case-main-img" src="${item.image}" alt="${escapeHtml(item.title[lang])}" loading="lazy" />
-          ${
-            item.mobileOverlay
-              ? `<img class="case-mobile-pip" src="${item.mobileOverlay}" alt="Mobile UI preview" loading="lazy" />`
-              : ''
-          }
+    (item, idx) => `
+      <article class="mini-case-card${idx === activeProjectIdx ? ' is-active' : ''}" data-card-idx="${idx}">
+        <div class="mini-case-thumb">
+          <img src="${item.image}" alt="${escapeHtml(item.title[lang])}" loading="lazy" />
+          <span class="mini-case-idx">0${idx + 1}</span>
         </div>
-        <div class="case-body">
-          <div class="case-badge-row">
-            <span class="chip chip-blue">${item.badge[lang]}</span>
-            <span class="muted-mono">${item.repoName}</span>
-          </div>
+        <div class="mini-case-body">
           <h3>${item.title[lang]}</h3>
-          <p class="case-summary">${item.summary[lang]}</p>
-          <ul class="case-highlights">
-            ${item.highlights[lang].map((h) => `<li>${h}</li>`).join('')}
-          </ul>
-          <div class="case-stack">
-            ${item.stack.map((st) => `<span class="chip">${st}</span>`).join('')}
-          </div>
-          <div class="case-actions">
-            <button class="btn-secondary btn-sm" type="button" data-open-doc="${item.repoName}">${t.btnDetails}</button>
-            <button class="btn-ghost btn-sm" type="button" data-preview-preset="${item.presetId}">${t.btnPreview3d}</button>
-            <a class="btn-ghost btn-sm" href="${item.url}" target="_blank" rel="noopener noreferrer">${t.btnGithub}</a>
+          <p>${item.summary[lang]}</p>
+          <div class="mini-case-foot">
+            <span class="muted-mono">${item.repoName}</span>
+            <div style="display:flex;gap:6px">
+              <button class="btn-ghost btn-sm" type="button" data-focus-idx="${idx}">${t.btnFocus3d}</button>
+              <button class="btn-secondary btn-sm" type="button" data-open-doc="${item.repoName}">${t.btnDetails}</button>
+            </div>
           </div>
         </div>
       </article>`,
   ).join('');
 
+  featuredEl.querySelectorAll('.mini-case-card').forEach((cardEl) => {
+    cardEl.addEventListener('click', (e) => {
+      if (e.target.closest('button, a')) return;
+      gallery.goTo(Number(cardEl.dataset.cardIdx));
+    });
+  });
+  featuredEl.querySelectorAll('[data-focus-idx]').forEach((b) => {
+    b.addEventListener('click', () => {
+      gallery.goTo(Number(b.dataset.focusIdx));
+      document.getElementById('projects')?.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' });
+    });
+  });
   featuredEl.querySelectorAll('[data-open-doc]').forEach((b) => {
     b.addEventListener('click', () => openProjectModal(b.dataset.openDoc));
-  });
-  featuredEl.querySelectorAll('[data-preview-preset]').forEach((b) => {
-    b.addEventListener('click', () => selectShowcasePreset(b.dataset.previewPreset, true));
   });
 
   // Bento Skill Groups
@@ -297,7 +349,8 @@ function renderPage() {
   if (allFilterBtn) allFilterBtn.textContent = t.filterAll;
   document.getElementById('archive-search').placeholder = t.searchPlaceholder;
 
-  renderShowcaseDock();
+  renderGalleryDots();
+  renderGallerySpotlight();
   renderArchiveTable();
 }
 
@@ -377,7 +430,7 @@ document.getElementById('btn-copy-email').addEventListener('click', async (e) =>
 });
 
 // =========================================================================
-// 3. PROJECT DOCUMENTATION MODAL
+// 4. PROJECT DOCUMENTATION MODAL
 // =========================================================================
 const projectModal = document.getElementById('project-modal');
 
@@ -419,7 +472,7 @@ document.getElementById('btn-close-project').addEventListener('click', closeProj
 document.getElementById('project-backdrop').addEventListener('click', closeProjectModal);
 
 // =========================================================================
-// 4. PRIVATE SUPABASE FEEDBACK FORM (WRITE-ONLY)
+// 5. PRIVATE SUPABASE FEEDBACK FORM (WRITE-ONLY)
 // =========================================================================
 const feedbackForm = document.getElementById('feedback-form');
 const feedbackStatus = document.getElementById('fb-status');
@@ -475,7 +528,7 @@ feedbackForm.addEventListener('submit', async (e) => {
 });
 
 // =========================================================================
-// 5. PRIVATE OWNER ADMIN INBOX (NO EMAIL EXPOSED)
+// 6. PRIVATE OWNER ADMIN INBOX (NO EMAIL EXPOSED)
 // =========================================================================
 const adminModal = document.getElementById('admin-modal');
 const adminLoginForm = document.getElementById('admin-login-form');
@@ -605,4 +658,4 @@ addEventListener('keydown', (e) => {
 });
 
 renderPage();
-window.__app = { showcase, selectShowcasePreset, openProjectModal, ALL_REPOS };
+window.__app = { lanyard, gallery, openProjectModal, ALL_REPOS };
