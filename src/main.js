@@ -1,10 +1,9 @@
 import './style.css';
-import { createHeroShowcase } from './three/showcase.js';
+import { createCrystalVault } from './three/crystalVault.js';
 import {
   ALL_REPOS,
   FEATURED_PROJECTS,
   PROFILE,
-  SHOWCASE_PRESETS,
   SKILL_GROUPS,
   TIMELINE,
 } from './data/portfolio.js';
@@ -21,129 +20,125 @@ import {
 const params = new URLSearchParams(location.search);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const REPO_MAP = new Map(ALL_REPOS.map((r) => [r.name, r]));
+const FEATURED_BY_REPO = new Map(FEATURED_PROJECTS.map((p, i) => [p.repoName, { item: p, index: i }]));
+
+// Parse initial URL query params (?artifact=1..6 or repoName, ?explode=1, ?lang=en)
+function resolveInitialArtifactIndex() {
+  const raw = params.get('artifact');
+  if (!raw) return 0;
+  const asNum = Number(raw);
+  if (Number.isFinite(asNum) && asNum >= 1 && asNum <= FEATURED_PROJECTS.length) {
+    return Math.floor(asNum) - 1;
+  }
+  const byName = FEATURED_PROJECTS.findIndex(
+    (p) => p.repoName.toLowerCase() === raw.trim().toLowerCase(),
+  );
+  return byName >= 0 ? byName : 0;
+}
 
 let lang = params.get('lang') === 'en' ? 'en' : 'id';
-let activePresetId = SHOWCASE_PRESETS[0].id;
+let activeIndex = resolveInitialArtifactIndex();
+const initialExploded = params.get('explode') === '1' || params.get('explode') === 'true';
 let currentCat = 'all';
+let activeDrawer = 'vault'; // 'vault' | 'bio' | 'index' | 'contact' | 'case'
 
 const UI_TEXT = {
   id: {
-    navProjects: 'Proyek',
-    navSkills: 'Keahlian',
-    navJourney: 'Perjalanan',
-    navArchive: 'Arsip (22)',
-    navContact: 'Kontak',
-    navHire: 'Hubungi Saya',
-    ctaFeatured: 'Lihat Karya Unggulan',
-    ctaArchive: '22 Repositori →',
-    stageHint: '3D INTERACTIVE · DRAG UNTUK PUTAR',
-    sec01Eyebrow: '01 / STUDI KASUS PILIHAN',
-    sec01Title: 'Proyek Unggulan Web & Mobile',
-    sec01Sub:
-      'Enam karya representatif dari 22 repositori publik — mencakup sistem absensi lintas platform, marketplace, web interaktif, dan aplikasi mobile.',
-    sec02Eyebrow: '02 / KEAHLIAN & TENTANG SAYA',
-    sec02Title: 'Teknologi & Pendekatan Engineering',
-    sec02Sub:
-      'Terbiasa mengerjakan alur aplikasi dari hulu ke hilir: perancangan tabel relasional, REST API, hingga UI responsif di browser maupun perangkat mobile.',
-    sec03Eyebrow: '03 / REKAM JEJAK',
-    sec03Title: 'Pendidikan & Perjalanan Teknis',
-    sec03Sub:
-      'Perkembangan kronologis dari fondasi web di SMK Coding hingga pengembangan sistem full-stack dan mobile lintas platform.',
-    sec04Eyebrow: '04 / KATALOG LENGKAP',
-    sec04Title: 'Arsip 22 Repositori GitHub',
-    sec04Sub:
-      'Klik baris mana saja untuk membuka detail fitur & arsitektur, atau langsung kunjungi source code di GitHub.',
-    thDate: 'Periode',
-    thRepo: 'Repositori',
-    thDesc: 'Deskripsi',
-    thStack: 'Stack',
-    thAction: 'Aksi',
-    sec05Eyebrow: '05 / KONTAK & KOLABORASI',
-    contactHeading: 'Mari Bangun Produk Berikutnya Bersama.',
+    navArtifacts: 'ARTIFACTS',
+    navBio: 'STACK & BIO',
+    navIndex: 'INDEX (22)',
+    navContact: 'CONTACT / FEEDBACK',
+    enlargePreview: 'LIHAT STUDI KASUS ↗',
+    inspectCase: '[ INSPECT CASE STUDY ↗ ]',
+    telInput: 'DRAG ORBIT · ← →',
+    resetView: '[ RESET ORBIT ]',
+    explodeOn: '[ COLLAPSE SHELL ]',
+    explodeOff: '[ EXPLODE SHELL ]',
+    modeIdle: 'EXPLODE ON HOVER',
+    modeHover: 'HOVER EXPANDING',
+    modeExploded: 'SHELL EXPLODED',
+    bioEyebrow: '02 // PROFIL ENGINEER & ARSITEKTUR',
+    bioTitle: 'Muhammad Irham Bachtiar',
+    skillsHeading: 'DOMAIN KEAHLIAN // 04 MODUL',
+    timelineHeading: 'JEJAK ENGINEERING // 2024—2026',
+    indexEyebrow: '03 // ARSIP LENGKAP GITHUB',
+    indexTitle: 'Indeks 22 Repositori',
+    thDate: 'PERIODE',
+    thRepo: 'REPOSITORI',
+    thDesc: 'DESKRIPSI',
+    thStack: 'STACK',
+    thAction: 'AKSI',
+    filterAll: 'SEMUA (22)',
+    searchPlaceholder: 'Cari repo atau stack...',
+    btnInspect: 'INSPECT',
+    contactEyebrow: '04 // KANAL LANGSUNG & MASUKAN PRIVAT',
+    contactTitle: 'Hubungi & Kirim Pesan',
     contactLead:
-      'Tertarik merekrut untuk posisi Full-Stack / Frontend / Mobile Developer, magang industri, atau diskusi proyek? Hubungi saya langsung lewat kanal berikut:',
-    copyBtn: 'Salin',
-    copiedBtn: 'Tersalin ✓',
+      'Terbuka untuk kesempatan magang, posisi Full-Stack / Frontend / Mobile Developer, atau kolaborasi proyek end-to-end. Hubungi langsung lewat kanal berikut:',
+    copyBtn: '[ SALIN ]',
+    copiedBtn: '[ TERSALIN ✓ ]',
     locLabel: 'DOMISILI',
     feedbackTitle: 'Kirim Masukan atau Pesan Privat',
     fbPrivateNote: 'Pesan kamu bersifat privat dan hanya bisa dibaca oleh Muhammad Irham Bachtiar.',
-    fbName: 'Nama',
-    fbRole: 'Peran / Instansi (Opsional)',
-    fbRating: 'Rating Portofolio',
-    fbMessage: 'Pesan / Masukan',
-    fbSubmit: 'Kirim Pesan Privat',
-    searchPlaceholder: 'Cari nama repo atau stack...',
-    btnDetails: 'Detail Arsitektur',
-    btnPreview3d: 'Layar 3D ↑',
-    btnGithub: 'GitHub ↗',
-    docFeatures: 'Fitur Utama',
-    docArch: 'Arsitektur & Stack',
-    openGithub: 'Buka Repositori GitHub ↗',
-    filterAll: 'Semua (22)',
+    fbName: 'NAMA',
+    fbRole: 'PERAN / INSTANSI (OPSIONAL)',
+    fbRating: 'RATING PORTOFOLIO',
+    fbMessage: 'PESAN / MASUKAN',
+    fbSubmit: '[ KIRIM PESAN PRIVAT ]',
+    docFeatures: 'HIGHLIGHTS & FITUR UTAMA',
+    docArch: 'ARSITEKTUR & STACK',
+    openGithub: '[ BUKA REPOSITORI GITHUB ↗ ]',
+    focusArtifact: '[ TAMPILKAN DI VAULT 3D ]',
+    adminLoginNote: 'Autentikasi akun admin diperlukan untuk membaca & mengelola pesan masuk.',
   },
   en: {
-    navProjects: 'Projects',
-    navSkills: 'Skills',
-    navJourney: 'Journey',
-    navArchive: 'Archive (22)',
-    navContact: 'Contact',
-    navHire: 'Contact Me',
-    ctaFeatured: 'Explore Featured Work',
-    ctaArchive: '22 Repositories →',
-    stageHint: '3D INTERACTIVE · DRAG TO ROTATE',
-    sec01Eyebrow: '01 / SELECTED CASE STUDIES',
-    sec01Title: 'Featured Web & Mobile Builds',
-    sec01Sub:
-      'Six flagship works selected from 22 public repositories — spanning cross-platform attendance, e-commerce marketplaces, interactive web utilities, and mobile apps.',
-    sec02Eyebrow: '02 / SKILLS & ABOUT ME',
-    sec02Title: 'Tech Stack & Engineering Approach',
-    sec02Sub:
-      'Experienced across the full application lifecycle: relational schema design, Laravel REST APIs, modern React/Next.js web UIs, and Flutter/Kotlin mobile clients.',
-    sec03Eyebrow: '03 / TRACK RECORD',
-    sec03Title: 'Education & Engineering Milestones',
-    sec03Sub:
-      'Chronological progression from foundational web builds in SMK Coding to cross-platform full-stack and mobile engineering.',
-    sec04Eyebrow: '04 / COMPLETE DIRECTORY',
-    sec04Title: 'All 22 GitHub Repositories',
-    sec04Sub: 'Click any row to inspect features & architecture, or jump directly to the source repository on GitHub.',
-    thDate: 'Date',
-    thRepo: 'Repository',
-    thDesc: 'Description',
-    thStack: 'Stack',
-    thAction: 'Action',
-    sec05Eyebrow: '05 / CONTACT & HIRE',
-    contactHeading: 'Let’s Build Your Next Product Together.',
+    navArtifacts: 'ARTIFACTS',
+    navBio: 'STACK & BIO',
+    navIndex: 'INDEX (22)',
+    navContact: 'CONTACT / FEEDBACK',
+    enlargePreview: 'INSPECT CASE STUDY ↗',
+    inspectCase: '[ INSPECT CASE STUDY ↗ ]',
+    telInput: 'DRAG TO ORBIT · ← →',
+    resetView: '[ RESET ORBIT ]',
+    explodeOn: '[ COLLAPSE SHELL ]',
+    explodeOff: '[ EXPLODE SHELL ]',
+    modeIdle: 'EXPLODE ON HOVER',
+    modeHover: 'HOVER EXPANDING',
+    modeExploded: 'SHELL EXPLODED',
+    bioEyebrow: '02 // ENGINEER DOSSIER & ARCHITECTURE',
+    bioTitle: 'Muhammad Irham Bachtiar',
+    skillsHeading: 'SKILL DOMAINS // 04 MODULES',
+    timelineHeading: 'ENGINEERING MILESTONES // 2024—2026',
+    indexEyebrow: '03 // COMPLETE GITHUB ARCHIVE',
+    indexTitle: 'Repository Index (22)',
+    thDate: 'PERIOD',
+    thRepo: 'REPOSITORY',
+    thDesc: 'DESCRIPTION',
+    thStack: 'STACK',
+    thAction: 'ACTION',
+    filterAll: 'ALL (22)',
+    searchPlaceholder: 'Filter repo or stack...',
+    btnInspect: 'INSPECT',
+    contactEyebrow: '04 // DIRECT CHANNEL & PRIVATE FEEDBACK',
+    contactTitle: 'Initiate Transmission',
     contactLead:
-      'Looking for a Full-Stack, Frontend, or Mobile Developer for an internship, full-time role, or freelance build? Reach out directly below:',
-    copyBtn: 'Copy',
-    copiedBtn: 'Copied ✓',
-    locLabel: 'LOCATION',
-    feedbackTitle: 'Send Private Feedback or Inquiry',
-    fbPrivateNote: 'Your message is strictly private and delivered directly to Muhammad Irham Bachtiar.',
-    fbName: 'Name',
-    fbRole: 'Role / Company (Optional)',
-    fbRating: 'Portfolio Rating',
-    fbMessage: 'Message / Feedback',
-    fbSubmit: 'Send Private Message',
-    searchPlaceholder: 'Search repository or stack...',
-    btnDetails: 'Architecture Docs',
-    btnPreview3d: '3D Screen ↑',
-    btnGithub: 'GitHub ↗',
-    docFeatures: 'Key Features',
-    docArch: 'Architecture & Stack',
-    openGithub: 'Open GitHub Repository ↗',
-    filterAll: 'All (22)',
+      'Available for internships, Full-Stack / Frontend / Mobile engineering roles, and production software builds. Reach out directly below:',
+    copyBtn: '[ COPY ]',
+    copiedBtn: '[ COPIED ✓ ]',
+    locLabel: 'BASE LOCATION',
+    feedbackTitle: 'Send Private Feedback',
+    fbPrivateNote: 'Your message is strictly private and readable only by Muhammad Irham Bachtiar.',
+    fbName: 'NAME',
+    fbRole: 'ROLE / ORG (OPTIONAL)',
+    fbRating: 'PORTFOLIO RATING',
+    fbMessage: 'MESSAGE / FEEDBACK',
+    fbSubmit: '[ TRANSMIT MESSAGE ]',
+    docFeatures: 'KEY HIGHLIGHTS & FEATURES',
+    docArch: 'ARCHITECTURE & STACK',
+    openGithub: '[ OPEN GITHUB REPOSITORY ↗ ]',
+    focusArtifact: '[ LOAD IN 3D VAULT ]',
+    adminLoginNote: 'Owner authentication is required to read and manage private inbox messages.',
   },
-};
-
-const SKILL_ICONS = {
-  layout:
-    '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>',
-  server:
-    '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><circle cx="6" cy="6.5" r="1"/><circle cx="6" cy="17.5" r="1"/></svg>',
-  smartphone:
-    '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>',
-  git: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 9v12M18 9a9 9 0 0 1-9 9"/></svg>',
 };
 
 function escapeHtml(str) {
@@ -154,156 +149,313 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
 // =========================================================================
-// 1. MOUNT 3D MACBOOK + SMARTPHONE HERO SHOWCASE
+// 1. MOUNT PERSISTENT 3D CRYSTAL ARTIFACT VAULT STAGE
 // =========================================================================
-const heroCanvas = document.getElementById('hero-gl');
-const showcase = createHeroShowcase(heroCanvas, SHOWCASE_PRESETS[0], {
+const vaultCanvas = document.getElementById('vault-gl');
+const vault = createCrystalVault(vaultCanvas, FEATURED_PROJECTS, {
+  initialIndex: activeIndex,
+  initialExploded,
   reducedMotion: REDUCED,
 });
 
-function selectShowcasePreset(presetId, scrollHero = false) {
-  const preset = SHOWCASE_PRESETS.find((p) => p.id === presetId) || SHOWCASE_PRESETS[0];
-  activePresetId = preset.id;
-  showcase.setPreset(preset);
-  renderShowcaseDock();
-  if (scrollHero) {
-    document.getElementById('top')?.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' });
-  }
-}
+// =========================================================================
+// 2. HUD SPEC, TELEMETRY & ARTIFACT NAVIGATOR RENDERING
+// =========================================================================
+const specIdEl = document.getElementById('spec-id');
+const specRepoEl = document.getElementById('spec-repo');
+const specThumbImg = document.getElementById('spec-thumb-img');
+const specBadgeEl = document.getElementById('spec-badge');
+const specTitleEl = document.getElementById('spec-title');
+const specSummaryEl = document.getElementById('spec-summary');
+const specStackEl = document.getElementById('spec-stack');
+const specGithubEl = document.getElementById('btn-spec-github');
+const navCounterEl = document.getElementById('nav-counter-val');
+const navStepBarsEl = document.getElementById('nav-step-bars');
 
-function renderShowcaseDock() {
-  const tabsEl = document.getElementById('showcase-tabs');
-  const capEl = document.getElementById('showcase-caption');
-  const active = SHOWCASE_PRESETS.find((p) => p.id === activePresetId) || SHOWCASE_PRESETS[0];
+const telCodenameEl = document.getElementById('tel-codename');
+const telVerticesEl = document.getElementById('tel-vertices');
+const telEdgesEl = document.getElementById('tel-edges');
+const telShaderEl = document.getElementById('tel-shader');
+const telModeEl = document.getElementById('tel-mode');
+const btnExplodeEl = document.getElementById('btn-explode');
+const stageCamEl = document.getElementById('stage-cam-readout');
+const stageStatusEl = document.getElementById('stage-status-label');
 
-  tabsEl.innerHTML = SHOWCASE_PRESETS.map(
-    (p) =>
-      `<button type="button" role="tab" data-preset="${p.id}" aria-selected="${p.id === activePresetId}">${p.label[lang]}</button>`,
+function renderActiveArtifactHUD() {
+  const proj = FEATURED_PROJECTS[activeIndex];
+  const idxNum = pad2(activeIndex + 1);
+  const totalNum = pad2(FEATURED_PROJECTS.length);
+
+  specIdEl.textContent = `ARTIFACT // ${idxNum}`;
+  specRepoEl.textContent = proj.repoName;
+  specThumbImg.src = proj.image;
+  specThumbImg.alt = proj.title[lang];
+  specBadgeEl.textContent = proj.badge[lang];
+  specTitleEl.textContent = proj.title[lang];
+  specSummaryEl.textContent = proj.summary[lang];
+  specStackEl.innerHTML = proj.stack
+    .slice(0, 5)
+    .map((s) => `<span class="mono-chip">${escapeHtml(s)}</span>`)
+    .join('');
+  specGithubEl.href = proj.url;
+
+  navCounterEl.textContent = `${idxNum} / ${totalNum}`;
+  navStepBarsEl.innerHTML = FEATURED_PROJECTS.map(
+    (p, i) => `
+      <button
+        type="button"
+        role="tab"
+        class="step-bar-btn"
+        data-step-idx="${i}"
+        aria-selected="${i === activeIndex}"
+        title="${pad2(i + 1)} · ${escapeHtml(p.repoName)}"
+      >
+        <span class="step-bar-num">${pad2(i + 1)}</span>
+        <span class="step-bar-track"></span>
+      </button>`,
   ).join('');
 
-  tabsEl.querySelectorAll('[data-preset]').forEach((btn) => {
-    btn.addEventListener('click', () => selectShowcasePreset(btn.dataset.preset, false));
+  navStepBarsEl.querySelectorAll('[data-step-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => selectArtifact(Number(btn.dataset.stepIdx)));
   });
 
-  capEl.textContent = active.caption[lang];
+  renderTelemetryHUD(vault.getTelemetry());
+}
+
+function renderTelemetryHUD(t) {
+  const ui = UI_TEXT[lang];
+  telCodenameEl.textContent = t.codename;
+  telVerticesEl.textContent = `${t.vertices.toLocaleString('en-US')} VTX`;
+  telEdgesEl.textContent = `${t.edges.toLocaleString('en-US')} EDG`;
+  telShaderEl.textContent = t.shader;
+
+  if (t.exploded) {
+    telModeEl.textContent = ui.modeExploded;
+    telModeEl.classList.add('is-hot');
+    stageStatusEl.textContent = 'VAULT_STAGE // SHELL_EXPLODED';
+  } else if (t.hovered) {
+    telModeEl.textContent = ui.modeHover;
+    telModeEl.classList.add('is-hot');
+    stageStatusEl.textContent = 'VAULT_STAGE // INSPECT_HOVER';
+  } else {
+    telModeEl.textContent = ui.modeIdle;
+    telModeEl.classList.remove('is-hot');
+    stageStatusEl.textContent = 'VAULT_STAGE // ACTIVE';
+  }
+
+  btnExplodeEl.setAttribute('aria-pressed', String(t.exploded));
+  btnExplodeEl.textContent = t.exploded ? ui.explodeOn : ui.explodeOff;
+  stageCamEl.textContent = `AZ ${t.azimuthDeg}° · EL ${t.elevationDeg}°`;
+}
+
+vault.onStateChange((telemetry) => {
+  renderTelemetryHUD(telemetry);
+});
+
+// Lightweight camera angle telemetry ticker
+setInterval(() => {
+  if (document.hidden) return;
+  const t = vault.getTelemetry();
+  stageCamEl.textContent = `AZ ${t.azimuthDeg}° · EL ${t.elevationDeg}°`;
+}, 200);
+
+function selectArtifact(nextIdx) {
+  const total = FEATURED_PROJECTS.length;
+  activeIndex = ((nextIdx % total) + total) % total;
+  vault.setArtifact(activeIndex);
+  renderActiveArtifactHUD();
+}
+
+document.getElementById('btn-prev').addEventListener('click', () => selectArtifact(activeIndex - 1));
+document.getElementById('btn-next').addEventListener('click', () => selectArtifact(activeIndex + 1));
+
+btnExplodeEl.addEventListener('click', () => {
+  vault.setExploded(!vault.getExploded());
+});
+
+document.getElementById('btn-reset-view').addEventListener('click', () => {
+  vault.resetView();
+});
+
+document.getElementById('btn-inspect-case').addEventListener('click', () => {
+  openCaseStudySheet(FEATURED_PROJECTS[activeIndex].repoName);
+});
+
+document.getElementById('spec-thumb-btn').addEventListener('click', () => {
+  openCaseStudySheet(FEATURED_PROJECTS[activeIndex].repoName);
+});
+
+// =========================================================================
+// 3. ARCHITECTURAL SLIDE-OVER DRAWERS (ZERO PAGE RELOAD)
+// =========================================================================
+const drawerScrim = document.getElementById('drawer-scrim');
+const drawerEls = {
+  case: document.getElementById('drawer-case'),
+  bio: document.getElementById('drawer-bio'),
+  index: document.getElementById('drawer-index'),
+  contact: document.getElementById('drawer-contact'),
+};
+const navTriggers = [...document.querySelectorAll('.nav-trigger[data-drawer]')];
+
+function setActiveDrawer(name) {
+  activeDrawer = name;
+  Object.entries(drawerEls).forEach(([key, el]) => {
+    el.hidden = key !== name;
+  });
+  drawerScrim.hidden = name === 'vault';
+
+  navTriggers.forEach((btn) => {
+    const isMatch = btn.dataset.drawer === (name === 'case' ? 'vault' : name);
+    btn.classList.toggle('is-active', isMatch);
+    btn.setAttribute('aria-pressed', String(isMatch));
+  });
+}
+
+navTriggers.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.drawer;
+    if (target === activeDrawer && target !== 'vault') {
+      setActiveDrawer('vault');
+    } else {
+      setActiveDrawer(target);
+    }
+  });
+});
+
+document.getElementById('btn-home').addEventListener('click', () => {
+  setActiveDrawer('vault');
+  vault.resetView();
+});
+
+drawerScrim.addEventListener('click', () => setActiveDrawer('vault'));
+document.querySelectorAll('[data-close-drawer]').forEach((btn) => {
+  btn.addEventListener('click', () => setActiveDrawer('vault'));
+});
+
+// ---- Case Study Inspection Sheet (works for both 6 Featured & all 22 Repos)
+let currentInspectedRepo = null;
+
+function openCaseStudySheet(repoName) {
+  const repo = REPO_MAP.get(repoName);
+  const featured = FEATURED_BY_REPO.get(repoName);
+  if (!repo && !featured) return;
+
+  currentInspectedRepo = repoName;
+  const ui = UI_TEXT[lang];
+  const featItem = featured?.item;
+
+  const title = featItem ? featItem.title[lang] : repo.name;
+  const meta = repo
+    ? `SPECIFICATION // ${repo.language.toUpperCase()} · ${repo.date.toUpperCase()} · ${repo.name}`
+    : `SPECIFICATION // ${featItem.repoName}`;
+  const imgSrc = featItem?.image || repo.image;
+  const mobileOverlay = featItem?.mobileOverlay || '';
+  const summary = featItem ? featItem.summary[lang] : repo.desc[lang];
+  const highlights = featItem ? featItem.highlights[lang] : repo.features[lang];
+  const architecture = repo ? repo.architecture[lang] : summary;
+  const stack = featItem ? featItem.stack : repo.stack;
+  const url = featItem ? featItem.url : repo.url;
+
+  document.getElementById('case-sheet-meta').textContent = meta;
+  document.getElementById('case-sheet-title').textContent = title;
+
+  document.getElementById('case-sheet-body').innerHTML = `
+    <div class="case-media-stage">
+      <img class="case-hero-img" src="${imgSrc}" alt="${escapeHtml(title)}" />
+      ${
+        mobileOverlay
+          ? `<img class="case-pip-img" src="${mobileOverlay}" alt="Mobile client UI" />`
+          : ''
+      }
+    </div>
+    <p class="case-lead-copy">${escapeHtml(summary)}</p>
+    <div class="case-spec-grid">
+      <div class="spec-box">
+        <h4>${ui.docFeatures}</h4>
+        <ul>${highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>
+      </div>
+      <div class="spec-box">
+        <h4>${ui.docArch}</h4>
+        <p>${escapeHtml(architecture)}</p>
+        <div class="chip-wrap">
+          ${stack.map((s) => `<span class="mono-chip mono-chip-ice">${escapeHtml(s)}</span>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="case-footer-actions">
+      ${
+        featured
+          ? `<button id="btn-case-load3d" class="hud-btn hud-btn-ghost" type="button">${ui.focusArtifact}</button>`
+          : ''
+      }
+      <a class="hud-btn hud-btn-primary" href="${url}" target="_blank" rel="noopener noreferrer">${ui.openGithub}</a>
+    </div>
+  `;
+
+  const load3dBtn = document.getElementById('btn-case-load3d');
+  if (load3dBtn && featured) {
+    load3dBtn.addEventListener('click', () => {
+      selectArtifact(featured.index);
+      setActiveDrawer('vault');
+    });
+  }
+
+  setActiveDrawer('case');
 }
 
 // =========================================================================
-// 2. RENDER PORTFOLIO SECTIONS (HERO, CASE STUDIES, BENTO, TIMELINE, TABLE)
+// 4. RENDER STATIC DRAWER CONTENT & BILINGUAL SYNC (ID / EN)
 // =========================================================================
-function renderPage() {
-  const t = UI_TEXT[lang];
-  document.documentElement.lang = lang;
+function renderBioDrawer() {
+  document.getElementById('bio-role-line').textContent = `${PROFILE.role[lang]} · ${PROFILE.location}`;
+  document.getElementById('bio-status-tag').textContent = PROFILE.status[lang];
+  document.getElementById('bio-about-copy').textContent = PROFILE.about[lang];
 
-  document.querySelectorAll('[data-i18n]').forEach((el) => {
-    const key = el.dataset.i18n;
-    if (t[key]) el.textContent = t[key];
-  });
-
-  document.getElementById('hero-status').textContent = PROFILE.status[lang];
-  document.getElementById('hero-role').textContent = PROFILE.role[lang];
-  document.getElementById('hero-lead').innerHTML =
-    lang === 'id'
-      ? 'Merancang sistem aplikasi utuh dari skema database &amp; REST API <strong>Laravel</strong> hingga web modern <strong>Next.js / TypeScript</strong> dan aplikasi mobile <strong>Flutter &amp; Kotlin</strong>.'
-      : 'Engineering end-to-end software from relational schemas &amp; <strong>Laravel</strong> REST APIs to modern <strong>Next.js / TypeScript</strong> web UIs and <strong>Flutter &amp; Kotlin</strong> mobile apps.';
-
-  document.getElementById('hero-stats').innerHTML = PROFILE.stats
+  document.getElementById('bio-kpi-strip').innerHTML = PROFILE.stats
     .map(
       (s) => `
-      <div class="kpi-box">
-        <strong>${s.value}</strong>
-        <span>${s.label[lang]}</span>
+      <div class="kpi-cell">
+        <strong>${escapeHtml(s.value)}</strong>
+        <span>${escapeHtml(s.label[lang])}</span>
       </div>`,
     )
     .join('');
 
-  document.getElementById('about-text').textContent = PROFILE.about[lang];
-
-  // Featured Case Studies (6 cards)
-  const featuredEl = document.getElementById('featured-grid');
-  featuredEl.innerHTML = FEATURED_PROJECTS.map(
-    (item) => `
-      <article class="case-card">
-        <div class="case-media">
-          <img class="case-main-img" src="${item.image}" alt="${escapeHtml(item.title[lang])}" loading="lazy" />
-          ${
-            item.mobileOverlay
-              ? `<img class="case-mobile-pip" src="${item.mobileOverlay}" alt="Mobile UI preview" loading="lazy" />`
-              : ''
-          }
-        </div>
-        <div class="case-body">
-          <div class="case-badge-row">
-            <span class="chip chip-blue">${item.badge[lang]}</span>
-            <span class="muted-mono">${item.repoName}</span>
-          </div>
-          <h3>${item.title[lang]}</h3>
-          <p class="case-summary">${item.summary[lang]}</p>
-          <ul class="case-highlights">
-            ${item.highlights[lang].map((h) => `<li>${h}</li>`).join('')}
-          </ul>
-          <div class="case-stack">
-            ${item.stack.map((st) => `<span class="chip">${st}</span>`).join('')}
-          </div>
-          <div class="case-actions">
-            <button class="btn-secondary btn-sm" type="button" data-open-doc="${item.repoName}">${t.btnDetails}</button>
-            <button class="btn-ghost btn-sm" type="button" data-preview-preset="${item.presetId}">${t.btnPreview3d}</button>
-            <a class="btn-ghost btn-sm" href="${item.url}" target="_blank" rel="noopener noreferrer">${t.btnGithub}</a>
-          </div>
-        </div>
-      </article>`,
-  ).join('');
-
-  featuredEl.querySelectorAll('[data-open-doc]').forEach((b) => {
-    b.addEventListener('click', () => openProjectModal(b.dataset.openDoc));
-  });
-  featuredEl.querySelectorAll('[data-preview-preset]').forEach((b) => {
-    b.addEventListener('click', () => selectShowcasePreset(b.dataset.previewPreset, true));
-  });
-
-  // Bento Skill Groups
-  document.getElementById('skills-bento-items').innerHTML = SKILL_GROUPS.map(
+  document.getElementById('bio-skills-grid').innerHTML = SKILL_GROUPS.map(
     (sg) => `
-      <article class="bento-card skill-card">
-        <div class="skill-card-head">
-          <span class="skill-icon" aria-hidden="true">${SKILL_ICONS[sg.icon] || ''}</span>
-          <h3>${sg.title[lang]}</h3>
-        </div>
-        <p>${sg.desc[lang]}</p>
-        <div class="skill-tags">
-          ${sg.items.map((it) => `<span class="chip">${it}</span>`).join('')}
+      <article class="skill-module">
+        <h3>${escapeHtml(sg.title[lang])}</h3>
+        <p>${escapeHtml(sg.desc[lang])}</p>
+        <div class="chip-wrap">
+          ${sg.items.map((it) => `<span class="mono-chip">${escapeHtml(it)}</span>`).join('')}
         </div>
       </article>`,
   ).join('');
 
-  // Timeline
-  document.getElementById('timeline-list').innerHTML = TIMELINE.map(
+  document.getElementById('bio-timeline-list').innerHTML = TIMELINE.map(
     (tm) => `
-      <article class="timeline-card">
-        <div class="timeline-meta">
-          <span class="timeline-period">${tm.period}</span>
-          <span class="timeline-org">${tm.org}</span>
+      <article class="timeline-entry">
+        <div class="timeline-top">
+          <span class="timeline-period">${escapeHtml(tm.period)}</span>
+          <span class="timeline-org">${escapeHtml(tm.org)}</span>
         </div>
-        <h3>${tm.role[lang]}</h3>
-        <p>${tm.desc[lang]}</p>
-        <div class="skill-tags">
-          ${tm.tags.map((tg) => `<span class="chip">${tg}</span>`).join('')}
+        <h3>${escapeHtml(tm.role[lang])}</h3>
+        <p>${escapeHtml(tm.desc[lang])}</p>
+        <div class="chip-wrap">
+          ${tm.tags.map((tg) => `<span class="mono-chip mono-chip-ice">${escapeHtml(tg)}</span>`).join('')}
         </div>
       </article>`,
   ).join('');
-
-  const allFilterBtn = document.querySelector('#archive-filters [data-cat="all"]');
-  if (allFilterBtn) allFilterBtn.textContent = t.filterAll;
-  document.getElementById('archive-search').placeholder = t.searchPlaceholder;
-
-  renderShowcaseDock();
-  renderArchiveTable();
 }
 
-function renderArchiveTable() {
-  const t = UI_TEXT[lang];
-  const q = document.getElementById('archive-search').value.trim().toLowerCase();
+function renderIndexTable() {
+  const ui = UI_TEXT[lang];
+  const q = document.getElementById('index-search').value.trim().toLowerCase();
 
   const rows = ALL_REPOS.filter((r) => {
     const catOk = currentCat === 'all' || r.category === currentCat;
@@ -313,25 +465,25 @@ function renderArchiveTable() {
     return hay.includes(q);
   });
 
-  const tbody = document.getElementById('archive-tbody');
+  const tbody = document.getElementById('index-tbody');
   tbody.innerHTML = rows
     .map(
       (r) => `
-      <tr data-row-repo="${r.name}">
-        <td class="td-date">${r.date}</td>
+      <tr data-row-repo="${escapeHtml(r.name)}">
+        <td class="td-date">${escapeHtml(r.date)}</td>
         <td class="td-repo">
-          <strong>${r.name}</strong>
-          ${r.stars > 0 ? `<span class="chip" style="margin-left:6px">★ ${r.stars}</span>` : ''}
+          <strong>${escapeHtml(r.name)}</strong>
+          ${r.stars > 0 ? `<span class="mono-chip mono-chip-ice" style="margin-left:6px">★ ${r.stars}</span>` : ''}
         </td>
-        <td class="td-desc">${r.desc[lang]}</td>
+        <td class="td-desc">${escapeHtml(r.desc[lang])}</td>
         <td>
           <div class="td-stack">
-            ${r.stack.map((s) => `<span class="chip">${s}</span>`).join('')}
+            ${r.stack.map((s) => `<span class="mono-chip">${escapeHtml(s)}</span>`).join('')}
           </div>
         </td>
         <td class="td-actions">
-          <button class="btn-ghost btn-sm" type="button" data-doc-btn="${r.name}">${t.btnDetails}</button>
-          <a class="btn-secondary btn-sm" href="${r.url}" target="_blank" rel="noopener noreferrer" data-ext-link="1">GitHub ↗</a>
+          <button class="hud-btn hud-btn-ghost hud-btn-xs" type="button" data-open-repo="${escapeHtml(r.name)}">${ui.btnInspect}</button>
+          <a class="hud-btn hud-btn-primary hud-btn-xs" href="${r.url}" target="_blank" rel="noopener noreferrer" data-ext-link="1">GH ↗</a>
         </td>
       </tr>`,
     )
@@ -340,29 +492,54 @@ function renderArchiveTable() {
   tbody.querySelectorAll('tr[data-row-repo]').forEach((tr) => {
     tr.addEventListener('click', (e) => {
       if (e.target.closest('[data-ext-link]')) return;
-      openProjectModal(tr.dataset.rowRepo);
+      openCaseStudySheet(tr.dataset.rowRepo);
     });
   });
 }
 
-// Filter & Search Listeners
-document.querySelectorAll('#archive-filters button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    currentCat = btn.dataset.cat;
-    document.querySelectorAll('#archive-filters button').forEach((b) => {
-      b.setAttribute('aria-selected', String(b === btn));
-    });
-    renderArchiveTable();
-  });
-});
-document.getElementById('archive-search').addEventListener('input', renderArchiveTable);
+function renderAllLanguage() {
+  const ui = UI_TEXT[lang];
+  document.documentElement.lang = lang;
+  document.getElementById('lang-label').textContent = lang.toUpperCase();
+  document.getElementById('lang-alt').textContent = lang === 'id' ? 'EN' : 'ID';
 
-// Language Toggle & Copy Email
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.dataset.i18n;
+    if (ui[key]) el.textContent = ui[key];
+  });
+
+  document.getElementById('contact-lead').textContent = ui.contactLead;
+  document.getElementById('index-search').placeholder = ui.searchPlaceholder;
+  const allBtn = document.querySelector('#index-filters [data-cat="all"]');
+  if (allBtn) allBtn.textContent = ui.filterAll;
+
+  renderActiveArtifactHUD();
+  renderBioDrawer();
+  renderIndexTable();
+
+  if (activeDrawer === 'case' && currentInspectedRepo) {
+    openCaseStudySheet(currentInspectedRepo);
+  }
+}
+
 document.getElementById('btn-lang').addEventListener('click', () => {
   lang = lang === 'id' ? 'en' : 'id';
-  renderPage();
+  renderAllLanguage();
 });
 
+// Index Drawer Filter & Search
+document.querySelectorAll('#index-filters button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    currentCat = btn.dataset.cat;
+    document.querySelectorAll('#index-filters button').forEach((b) => {
+      b.setAttribute('aria-selected', String(b === btn));
+    });
+    renderIndexTable();
+  });
+});
+document.getElementById('index-search').addEventListener('input', renderIndexTable);
+
+// Copy Direct Email
 document.getElementById('btn-copy-email').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
   try {
@@ -377,49 +554,7 @@ document.getElementById('btn-copy-email').addEventListener('click', async (e) =>
 });
 
 // =========================================================================
-// 3. PROJECT DOCUMENTATION MODAL
-// =========================================================================
-const projectModal = document.getElementById('project-modal');
-
-function openProjectModal(repoName) {
-  const r = REPO_MAP.get(repoName);
-  if (!r) return;
-  const t = UI_TEXT[lang];
-  document.getElementById('project-modal-meta').textContent = `${r.language.toUpperCase()} · ${r.date.toUpperCase()}`;
-  document.getElementById('project-modal-title').textContent = r.name;
-
-  document.getElementById('project-modal-body').innerHTML = `
-    <img class="doc-hero-img" src="${r.image}" alt="${escapeHtml(r.name)}" />
-    <p style="margin:0;color:var(--ink-soft);font-size:15px">${r.desc[lang]}</p>
-    <div class="doc-grid">
-      <div class="doc-box">
-        <h4>${t.docFeatures}</h4>
-        <ul>${r.features[lang].map((f) => `<li>${f}</li>`).join('')}</ul>
-      </div>
-      <div class="doc-box">
-        <h4>${t.docArch}</h4>
-        <p>${r.architecture[lang]}</p>
-        <div class="skill-tags" style="margin-top:12px">
-          ${r.stack.map((s) => `<span class="chip">${s}</span>`).join('')}
-        </div>
-      </div>
-    </div>
-    <div style="display:flex;justify-content:flex-end;gap:10px">
-      <a class="btn-primary" href="${r.url}" target="_blank" rel="noopener noreferrer">${t.openGithub}</a>
-    </div>
-  `;
-  projectModal.hidden = false;
-}
-
-function closeProjectModal() {
-  projectModal.hidden = true;
-}
-
-document.getElementById('btn-close-project').addEventListener('click', closeProjectModal);
-document.getElementById('project-backdrop').addEventListener('click', closeProjectModal);
-
-// =========================================================================
-// 4. PRIVATE SUPABASE FEEDBACK FORM (WRITE-ONLY)
+// 5. PRIVATE SUPABASE FEEDBACK FORM (WRITE-ONLY)
 // =========================================================================
 const feedbackForm = document.getElementById('feedback-form');
 const feedbackStatus = document.getElementById('fb-status');
@@ -459,26 +594,28 @@ feedbackForm.addEventListener('submit', async (e) => {
   if (name.length < 2 || message.length < 3) return;
 
   feedbackSubmitBtn.disabled = true;
-  feedbackStatus.textContent = lang === 'id' ? 'Mengirim...' : 'Sending...';
+  feedbackStatus.textContent = lang === 'id' ? 'MENGIRIM...' : 'TRANSMITTING...';
   const { error } = await submitFeedback({ name, role, rating: selectedRating, message });
   feedbackSubmitBtn.disabled = false;
 
   if (error) {
     feedbackStatus.classList.add('is-error');
-    feedbackStatus.textContent = lang === 'id' ? 'Gagal mengirim pesan. Coba lagi.' : 'Failed to send message.';
+    feedbackStatus.textContent = lang === 'id' ? 'Gagal mengirim pesan. Coba lagi.' : 'Transmission failed. Retry.';
     return;
   }
   feedbackForm.reset();
   updateStarsUI(5);
   feedbackStatus.textContent =
-    lang === 'id' ? '✓ Pesan privat berhasil dikirim ke Irham!' : '✓ Private message sent!';
+    lang === 'id' ? '✓ Pesan privat terkirim ke Irham.' : '✓ Private transmission delivered.';
 });
 
 // =========================================================================
-// 5. PRIVATE OWNER ADMIN INBOX (NO EMAIL EXPOSED)
+// 6. PRIVATE OWNER ADMIN INBOX MODAL (NEVER PREFILL OR EXPOSE ADMIN EMAIL)
 // =========================================================================
 const adminModal = document.getElementById('admin-modal');
 const adminLoginForm = document.getElementById('admin-login-form');
+const adminEmailInput = document.getElementById('admin-email');
+const adminPassInput = document.getElementById('admin-pass');
 const adminLoginStatus = document.getElementById('admin-login-status');
 const adminInboxView = document.getElementById('admin-inbox-view');
 const adminList = document.getElementById('admin-feedback-list');
@@ -486,11 +623,11 @@ const adminTotal = document.getElementById('admin-total');
 const adminAvg = document.getElementById('admin-avg');
 
 async function loadAdminInbox() {
-  adminList.innerHTML = '<p class="muted-note">Memuat pesan masuk...</p>';
+  adminList.innerHTML = '<p class="admin-note">LOADING INBOX...</p>';
   const { data, error } = await fetchAdminFeedback(100);
   if (error) {
     adminList.innerHTML =
-      '<p class="muted-note" style="color:#fda4af">Gagal membaca feedback. Pastikan policy Owner Read aktif di Supabase.</p>';
+      '<p class="admin-note" style="color:#fb7185">Gagal membaca feedback. Pastikan policy Owner Read aktif di Supabase.</p>';
     return;
   }
   adminTotal.textContent = String(data.length);
@@ -498,7 +635,7 @@ async function loadAdminInbox() {
   adminAvg.textContent = `${avg} ★`;
 
   if (!data.length) {
-    adminList.innerHTML = '<p class="muted-note">Belum ada pesan masuk.</p>';
+    adminList.innerHTML = '<p class="admin-note">Belum ada pesan masuk.</p>';
     return;
   }
 
@@ -515,19 +652,19 @@ async function loadAdminInbox() {
           })
         : '';
       return `
-        <article class="fb-item">
-          <div class="fb-item-head">
+        <article class="admin-fb-card">
+          <div class="admin-fb-head">
             <div>
-              <span class="fb-author">${escapeHtml(item.name)}</span>
-              ${item.role ? `<span class="fb-role">· ${escapeHtml(item.role)}</span>` : ''}
+              <span class="admin-fb-author">${escapeHtml(item.name)}</span>
+              ${item.role ? `<span class="admin-fb-role">· ${escapeHtml(item.role)}</span>` : ''}
             </div>
             <div style="display:flex;align-items:center;gap:10px">
-              <span class="fb-stars-view">${stars}</span>
-              <button class="btn-ghost btn-sm" type="button" data-del-fb="${item.id}" style="color:#fda4af">Hapus</button>
+              <span class="admin-fb-stars">${stars}</span>
+              <button class="hud-btn hud-btn-ghost hud-btn-xs" type="button" data-del-fb="${escapeHtml(item.id)}" style="color:#fb7185">DEL</button>
             </div>
           </div>
-          <p class="fb-msg">${escapeHtml(item.message)}</p>
-          <div class="fb-date">${dt}</div>
+          <p class="admin-fb-msg">${escapeHtml(item.message)}</p>
+          <div class="admin-fb-date">${dt}</div>
         </article>`;
     })
     .join('');
@@ -544,7 +681,11 @@ async function loadAdminInbox() {
 async function openAdminModal() {
   adminLoginStatus.textContent = '';
   adminLoginStatus.classList.remove('is-error');
+  // Never prefill email or password
+  adminEmailInput.value = '';
+  adminPassInput.value = '';
   adminModal.hidden = false;
+
   const session = await getAdminSession();
   if (session) {
     adminLoginForm.hidden = true;
@@ -563,16 +704,16 @@ function closeAdminModal() {
 adminLoginForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   adminLoginStatus.classList.remove('is-error');
-  adminLoginStatus.textContent = 'Memverifikasi...';
-  const email = document.getElementById('admin-email').value.trim();
-  const pass = document.getElementById('admin-pass').value;
+  adminLoginStatus.textContent = 'AUTHENTICATING...';
+  const email = adminEmailInput.value.trim();
+  const pass = adminPassInput.value;
   const { error } = await adminSignIn(email, pass);
   if (error) {
     adminLoginStatus.classList.add('is-error');
-    adminLoginStatus.textContent = 'Email atau password admin tidak valid.';
+    adminLoginStatus.textContent = 'Invalid admin credentials.';
     return;
   }
-  document.getElementById('admin-pass').value = '';
+  adminPassInput.value = '';
   adminLoginForm.hidden = true;
   adminInboxView.hidden = false;
   loadAdminInbox();
@@ -584,6 +725,8 @@ document.getElementById('admin-backdrop').addEventListener('click', closeAdminMo
 document.getElementById('btn-admin-refresh').addEventListener('click', loadAdminInbox);
 document.getElementById('btn-admin-logout').addEventListener('click', async () => {
   await adminSignOut();
+  adminEmailInput.value = '';
+  adminPassInput.value = '';
   adminInboxView.hidden = true;
   adminLoginForm.hidden = false;
 });
@@ -592,17 +735,44 @@ if (params.has('admin') || location.pathname.replace(/\/+$/, '').endsWith('/admi
   openAdminModal();
 }
 
+// =========================================================================
+// 7. KEYBOARD SHORTCUTS (LEFT/RIGHT ARROWS, CTRL+SHIFT+A, ESCAPE)
+// =========================================================================
 addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
     e.preventDefault();
     adminModal.hidden ? openAdminModal() : closeAdminModal();
     return;
   }
+
   if (e.key === 'Escape') {
     if (!adminModal.hidden) closeAdminModal();
-    else if (!projectModal.hidden) closeProjectModal();
+    else if (activeDrawer !== 'vault') setActiveDrawer('vault');
+    return;
+  }
+
+  // Ignore artifact navigation when typing in inputs or when a drawer/modal is open
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || !adminModal.hidden || activeDrawer !== 'vault') {
+    return;
+  }
+
+  if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    selectArtifact(activeIndex - 1);
+  } else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    selectArtifact(activeIndex + 1);
   }
 });
 
-renderPage();
-window.__app = { showcase, selectShowcasePreset, openProjectModal, ALL_REPOS };
+// Initial Render
+renderAllLanguage();
+window.__app = {
+  vault,
+  selectArtifact,
+  openCaseStudySheet,
+  setActiveDrawer,
+  ALL_REPOS,
+  FEATURED_PROJECTS,
+};
