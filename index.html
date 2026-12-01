@@ -6,9 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%232563eb' stroke='%23fffaf4' stroke-width='4'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23fffaf4' font-family='sans-serif' font-weight='800' font-size='26'>MI</text></svg>" />
-  <title>Muhammad Irham Bachtiar (@starfollowme) — 3D Mini-World Playground Portfolio</title>
+  <title>Muhammad Irham Bachtiar (@starfollowme) — 3D Island Playground Portfolio</title>
   <meta name="description"
-    content="Portofolio 3D interaktif Muhammad Irham Bachtiar (@starfollowme) — Kendarai mini cyber-rover melintasi 4 zona proyek, 22 repositori GitHub, Laravel, Next.js, TypeScript, Flutter, dan Kotlin." />
+    content="Portofolio 3D interaktif Muhammad Irham Bachtiar (@starfollowme) — Kendarai mini cyber-rover melintasi pulau 3D, 22 repositori GitHub, Laravel, Next.js, TypeScript, Flutter, dan Kotlin." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -17,8 +17,17 @@
 </head>
 
 <body>
-  <!-- Full-Viewport Interactive 3D Clay Mini-World Canvas -->
+  <!-- Full-Viewport Interactive 3D Island Playground Canvas -->
   <canvas id="world-gl" class="world-canvas" aria-label="Drivable 3D Mini-World Portfolio Playground"></canvas>
+
+  <!-- Floating 3D Hover Tooltip -->
+  <div id="world-tooltip" class="world-tooltip" hidden></div>
+
+  <!-- Goal Celebration Banner -->
+  <div id="goal-toast" class="goal-toast" hidden role="status">
+    <strong>GOOOAL!!</strong>
+    <span id="goal-score-text">Nice shot! Skor: 1</span>
+  </div>
 
   <!-- =========================================================
        GAME HUD LAYER (FLOATING OVER 3D WORLD)
@@ -26,16 +35,16 @@
   <div class="hud-layer" id="hud-layer">
     <!-- Top Floating Bar -->
     <header class="hud-topbar">
-      <button id="btn-brand-home" class="hud-brand" type="button" title="Warp to Spawn Plaza">
+      <button id="btn-brand-home" class="hud-brand" type="button" title="Warp ke Spawn Plaza">
         <img class="brand-avatar" src="https://avatars.githubusercontent.com/u/145471861?v=4"
           alt="Muhammad Irham Bachtiar" width="34" height="34" />
         <span class="brand-meta">
           <strong>Muhammad Irham Bachtiar</strong>
-          <small>@starfollowme · 3D Playground</small>
+          <small>@starfollowme · 3D Island</small>
         </span>
       </button>
 
-      <!-- Zone Quick-Warp Pills -->
+      <!-- Zone Quick-Warp Pills (Click once to warp, click again to open!) -->
       <nav class="hud-warps" id="hud-warps" aria-label="Zone quick warp">
         <button type="button" class="warp-pill" data-warp="projects">
           <span class="zone-dot" style="--dot:#38bdf8"></span>
@@ -59,13 +68,35 @@
         </button>
       </nav>
 
-      <!-- Right Controls: Quick View HRD Mode, Lang, Admin -->
+      <!-- Right Controls: Quick Mode, Feedback, SFX, Lang, Admin -->
       <div class="hud-actions">
         <button id="btn-quick-mode" class="btn-quick" type="button">
           <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />
           </svg>
-          <span data-i18n="quickModeBtn">Mode Cepat / Daftar Lengkap</span>
+          <span data-i18n="quickModeBtn">Mode Cepat</span>
+        </button>
+
+        <button id="btn-top-feedback" class="hud-btn" type="button">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          <span data-i18n="feedbackNavBtn">Feedback</span>
+        </button>
+
+        <button id="btn-sfx" class="hud-btn" type="button" aria-pressed="true" title="Toggle Sound Effects">
+          <svg id="ico-sfx-on" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          </svg>
+          <svg id="ico-sfx-off" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            aria-hidden="true" hidden>
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+          <span>SFX</span>
         </button>
 
         <button id="btn-lang" class="hud-btn" type="button" aria-label="Toggle language">ID / EN</button>
@@ -90,48 +121,64 @@
       <span class="prompt-arrow" aria-hidden="true">↗</span>
     </button>
 
-    <!-- Bottom-Left Driving HUD: Speedometer, Zone Badge & Live Keycaps -->
+    <!-- Bottom-Left Driving HUD: Mini-Map Radar, Speedometer & Clickable Keycaps -->
     <aside class="hud-bottom-left" aria-label="Driving telemetry and controls">
       <div class="speed-cluster">
-        <div class="speed-readout">
-          <strong id="hud-speed">0</strong>
-          <span>KM/H</span>
+        <!-- Live Island Mini-Map Radar -->
+        <div class="minimap" id="minimap" title="Klik zona di atas untuk warp cepat">
+          <span class="mm-dot mm-n" title="Projects"></span>
+          <span class="mm-dot mm-e" title="Skills"></span>
+          <span class="mm-dot mm-w" title="About"></span>
+          <span class="mm-dot mm-sw" title="22 Repos"></span>
+          <span class="mm-dot mm-se" title="Contact"></span>
+          <span id="mm-car" class="mm-car"></span>
         </div>
-        <div class="zone-meta">
-          <span class="zone-tag-label" data-i18n="currentZoneLabel">ZONA AKTIF</span>
-          <strong id="hud-zone" class="zone-name">Spawn Plaza</strong>
-          <div class="turbo-track" aria-hidden="true">
-            <div id="hud-turbo-fill" class="turbo-fill"></div>
+
+        <div class="speed-zone-col">
+          <div class="speed-readout">
+            <strong id="hud-speed">0</strong>
+            <span>KM/H</span>
+          </div>
+          <div class="zone-meta">
+            <span class="zone-tag-label" data-i18n="currentZoneLabel">ZONA AKTIF</span>
+            <strong id="hud-zone" class="zone-name">Spawn Plaza</strong>
+            <div class="turbo-track" aria-hidden="true">
+              <div id="hud-turbo-fill" class="turbo-fill"></div>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="keycap-panel" aria-label="Keyboard driving shortcuts">
+      <div class="keycap-panel" aria-label="Interactive driving keys">
         <div class="wasd-grid">
           <span class="key-spacer"></span>
-          <kbd class="keycap" data-key="forward">W</kbd>
+          <button type="button" class="keycap" data-key="forward">W</button>
           <span class="key-spacer"></span>
-          <kbd class="keycap" data-key="left">A</kbd>
-          <kbd class="keycap" data-key="backward">S</kbd>
-          <kbd class="keycap" data-key="right">D</kbd>
+          <button type="button" class="keycap" data-key="left">A</button>
+          <button type="button" class="keycap" data-key="backward">S</button>
+          <button type="button" class="keycap" data-key="right">D</button>
         </div>
         <div class="aux-keys">
           <div class="aux-row">
-            <kbd class="keycap keycap-wide" data-key="boost">SHIFT</kbd>
+            <button type="button" class="keycap keycap-wide" data-key="boost">SHIFT</button>
             <span data-i18n="keyTurbo">Turbo</span>
+            <button type="button" class="keycap" data-action="horn" title="Klakson (H)">H</button>
+            <span data-i18n="keyHorn">Klakson</span>
           </div>
           <div class="aux-row">
-            <kbd class="keycap keycap-wide" data-key="brake">SPACE</kbd>
+            <button type="button" class="keycap keycap-wide" data-key="brake">SPACE</button>
             <span data-i18n="keyDrift">Drift</span>
+            <button type="button" class="keycap" data-action="cam" title="Reset Kamera (C)">C</button>
+            <span>Cam</span>
           </div>
           <div class="aux-row">
-            <kbd class="keycap" data-key="reset">R</kbd>
-            <span data-i18n="keyReset">Reset</span>
+            <button type="button" class="keycap" data-action="reset" title="Reset Mobil & Blok (R)">R</button>
+            <span data-i18n="keyReset">Reset Dunia &amp; Blok</span>
           </div>
         </div>
       </div>
 
-      <p class="hud-tip" data-i18n="hudTip">Klik billboard 3D langsung atau tabrak blok skill!</p>
+      <p class="hud-tip" data-i18n="hudTip">Klik tanah untuk jalan otomatis · Drag untuk putar kamera · Scroll zoom!</p>
     </aside>
 
     <!-- Bottom-Right Compact Touch / Mouse Driving Pad -->
@@ -146,10 +193,13 @@
       </div>
       <div class="pad-extras">
         <button type="button" class="pad-btn pad-turbo" data-ctrl="boost" aria-label="Turbo Boost">
-          ⚡ <span>TURBO</span>
+          <span>TURBO</span>
+        </button>
+        <button type="button" class="pad-btn" id="btn-hud-horn" aria-label="Horn">
+          <span data-i18n="btnHornShort">BEEP!</span>
         </button>
         <button type="button" class="pad-btn pad-reset" id="btn-hud-reset" aria-label="Reset Car and Blocks">
-          ↺ <span data-i18n="btnResetShort">RESET</span>
+          <span data-i18n="btnResetShort">RESET</span>
         </button>
       </div>
     </aside>
@@ -172,7 +222,7 @@
           <button type="button" data-jump="qv-skills" aria-selected="false" data-i18n="navSkills">Keahlian</button>
           <button type="button" data-jump="qv-journey" aria-selected="false" data-i18n="navJourney">Perjalanan</button>
           <button type="button" data-jump="qv-archive" aria-selected="false" data-i18n="navArchive">22 Repo</button>
-          <button type="button" data-jump="qv-contact" aria-selected="false" data-i18n="navContact">Kontak</button>
+          <button type="button" data-jump="qv-contact" aria-selected="false" data-i18n="navContact">Kontak &amp; Feedback</button>
         </nav>
 
         <div class="drawer-head-right">
@@ -210,7 +260,7 @@
                 <span>GitHub @starfollowme</span>
               </a>
               <a href="mailto:irhammuhamad124@gmail.com" class="btn-outline">Email: irhammuhamad124@gmail.com ↗</a>
-              <button type="button" class="btn-outline" id="btn-qv-drive" data-i18n="ctaDriveWorld">Jelajahi Dunia 3D →</button>
+              <button type="button" class="btn-outline" id="btn-qv-drive" data-i18n="ctaDriveWorld">Jelajahi Pulau 3D →</button>
             </div>
           </div>
           <div id="hero-stats" class="qv-kpis"></div>

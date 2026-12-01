@@ -1,5 +1,5 @@
 import './style.css';
-import { createMiniWorld, ZONE_WARPS } from './three/miniWorld.js';
+import { createMiniWorld, ISLAND_HALF, ZONE_WARPS } from './three/miniWorld.js';
 import {
   ALL_REPOS,
   FEATURED_PROJECTS,
@@ -24,6 +24,70 @@ const REPO_MAP = new Map(ALL_REPOS.map((r) => [r.name, r]));
 let lang = params.get('lang') === 'en' ? 'en' : 'id';
 let currentCat = 'all';
 let currentPad = null;
+let activeZoneKey = 'spawn';
+let sfxEnabled = true;
+let goalsCount = 0;
+let goalTimer = 0;
+
+// =========================================================================
+// 0. LIGHTWEIGHT PROCEDURAL WEB AUDIO SYNTHESIZER (ZERO EXTERNAL MP3s)
+// =========================================================================
+let audioCtx = null;
+function ensureAudio() {
+  if (!sfxEnabled) return null;
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playTone(freq, endFreq, dur, type = 'sine', gainPeak = 0.08, delay = 0) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const t0 = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (endFreq !== freq) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(endFreq, 20), t0 + dur);
+  }
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.linearRampToValueAtTime(gainPeak, t0 + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
+}
+
+function playSfx(kind) {
+  if (!sfxEnabled) return;
+  if (kind === 'horn') {
+    playTone(440, 445, 0.11, 'triangle', 0.11, 0);
+    playTone(554, 560, 0.14, 'triangle', 0.11, 0.12);
+  } else if (kind === 'brick') {
+    playTone(210 + Math.random() * 90, 85, 0.09, 'triangle', 0.08, 0);
+  } else if (kind === 'kick') {
+    playTone(150, 55, 0.14, 'sine', 0.12, 0);
+  } else if (kind === 'goal') {
+    playTone(523.25, 523.25, 0.14, 'triangle', 0.1, 0);
+    playTone(659.25, 659.25, 0.14, 'triangle', 0.1, 0.11);
+    playTone(783.99, 783.99, 0.28, 'triangle', 0.12, 0.22);
+  } else if (kind === 'jump' || kind === 'boost') {
+    playTone(180, 480, 0.2, 'sine', 0.06, 0);
+  } else if (kind === 'warp') {
+    playTone(300, 660, 0.22, 'sine', 0.065, 0);
+  } else if (kind === 'padEnter' || kind === 'clickDrive') {
+    playTone(620, 740, 0.08, 'sine', 0.045, 0);
+  } else if (kind === 'reset') {
+    playTone(480, 260, 0.16, 'sine', 0.06, 0);
+  }
+}
 
 const UI_TEXT = {
   id: {
@@ -32,21 +96,24 @@ const UI_TEXT = {
     warpAbout: 'Tentang',
     warpArchive: '22 Repo',
     warpContact: 'Kontak',
-    quickModeBtn: 'Mode Cepat / Daftar Lengkap',
+    quickModeBtn: 'Mode Cepat',
+    feedbackNavBtn: 'Feedback',
     currentZoneLabel: 'ZONA AKTIF',
     keyTurbo: 'Turbo',
+    keyHorn: 'Klakson',
     keyDrift: 'Drift',
-    keyReset: 'Reset',
-    hudTip: 'Klik billboard 3D langsung atau tabrak blok skill!',
+    keyReset: 'Reset Dunia & Blok',
+    hudTip: 'Klik tanah untuk jalan otomatis · Drag putar kamera · Scroll zoom!',
+    btnHornShort: 'BEEP!',
     btnResetShort: 'RESET',
     drawerBadge: 'MODE CEPAT HRD · RINGKASAN LENGKAP',
     backToDrive: 'Kembali Mengemudi',
-    ctaDriveWorld: 'Jelajahi Dunia 3D →',
+    ctaDriveWorld: 'Jelajahi Pulau 3D →',
     navProjects: 'Proyek (6)',
     navSkills: 'Keahlian',
     navJourney: 'Perjalanan',
     navArchive: '22 Repo',
-    navContact: 'Kontak',
+    navContact: 'Kontak & Feedback',
     sec01Eyebrow: '01 / STUDI KASUS PILIHAN',
     sec01Title: 'Proyek Unggulan Web & Mobile',
     sec01Sub:
@@ -84,7 +151,7 @@ const UI_TEXT = {
     fbSubmit: 'Kirim Pesan Privat',
     searchPlaceholder: 'Cari nama repo atau stack...',
     btnDetails: 'Detail Arsitektur',
-    btnWarp3d: 'Lihat di 3D',
+    btnWarp3d: 'Ke Billboard 3D →',
     btnGithub: 'GitHub ↗',
     docFeatures: 'Fitur Utama',
     docArch: 'Arsitektur & Stack',
@@ -98,21 +165,24 @@ const UI_TEXT = {
     warpAbout: 'About',
     warpArchive: '22 Repos',
     warpContact: 'Contact',
-    quickModeBtn: 'Quick View / Full Portfolio',
+    quickModeBtn: 'Quick View',
+    feedbackNavBtn: 'Feedback',
     currentZoneLabel: 'ACTIVE ZONE',
     keyTurbo: 'Turbo',
+    keyHorn: 'Horn',
     keyDrift: 'Drift',
-    keyReset: 'Reset',
-    hudTip: 'Click any 3D billboard directly or smash the skill bricks!',
+    keyReset: 'Reset World & Bricks',
+    hudTip: 'Click ground to auto-drive · Drag to orbit camera · Scroll to zoom!',
+    btnHornShort: 'BEEP!',
     btnResetShort: 'RESET',
     drawerBadge: 'RECRUITER QUICK VIEW · FULL DIRECTORY',
     backToDrive: 'Back to Driving',
-    ctaDriveWorld: 'Explore 3D World →',
+    ctaDriveWorld: 'Explore 3D Island →',
     navProjects: 'Projects (6)',
     navSkills: 'Skills',
     navJourney: 'Journey',
     navArchive: '22 Repos',
-    navContact: 'Contact',
+    navContact: 'Contact & Feedback',
     sec01Eyebrow: '01 / SELECTED CASE STUDIES',
     sec01Title: 'Featured Web & Mobile Builds',
     sec01Sub:
@@ -149,7 +219,7 @@ const UI_TEXT = {
     fbSubmit: 'Send Private Message',
     searchPlaceholder: 'Search repository or stack...',
     btnDetails: 'Architecture Docs',
-    btnWarp3d: 'Visit in 3D',
+    btnWarp3d: 'Warp to 3D →',
     btnGithub: 'GitHub ↗',
     docFeatures: 'Key Features',
     docArch: 'Architecture & Stack',
@@ -190,7 +260,19 @@ const promptSub = document.getElementById('prompt-sub');
 const hudSpeed = document.getElementById('hud-speed');
 const hudZone = document.getElementById('hud-zone');
 const hudTurboFill = document.getElementById('hud-turbo-fill');
+const mmCar = document.getElementById('mm-car');
+const tooltipEl = document.getElementById('world-tooltip');
+const goalToast = document.getElementById('goal-toast');
+const goalScoreText = document.getElementById('goal-score-text');
 const warpButtons = [...document.querySelectorAll('#hud-warps [data-warp]')];
+
+const ZONE_TO_DRAWER = {
+  projects: 'qv-projects',
+  skills: 'qv-skills',
+  about: 'qv-skills',
+  archive: 'qv-archive',
+  contact: 'qv-contact',
+};
 
 let world = null;
 
@@ -200,6 +282,7 @@ function isAnyOverlayOpen() {
 
 function syncWorldPause() {
   if (world) world.setPaused(isAnyOverlayOpen());
+  if (isAnyOverlayOpen()) tooltipEl.hidden = true;
 }
 
 function renderPrompt() {
@@ -218,13 +301,7 @@ function handleTriggerPad(pad) {
   if (pad.type === 'project') {
     openProjectModal(pad.payload);
   } else if (pad.type === 'drawer') {
-    const sectionMap = {
-      skills: 'qv-skills',
-      about: 'qv-skills',
-      archive: 'qv-archive',
-      contact: 'qv-contact',
-    };
-    openQuickDrawer(sectionMap[pad.payload] || 'qv-projects');
+    openQuickDrawer(ZONE_TO_DRAWER[pad.payload] || 'qv-projects');
   }
 }
 
@@ -235,28 +312,58 @@ const worldCanvas = document.getElementById('world-gl');
 world = createMiniWorld(worldCanvas, {
   featuredProjects: FEATURED_PROJECTS,
   reducedMotion: REDUCED,
-  onTelemetry({ kmh, boosting, zone }) {
+  onTelemetry({ kmh, boosting, zone, x, z }) {
     hudSpeed.textContent = String(kmh);
     const pct = Math.min(100, Math.round((kmh / (boosting ? 118 : 82)) * 100));
     hudTurboFill.style.width = `${pct}%`;
+    activeZoneKey = zone;
     const zInfo = ZONE_WARPS[zone] || ZONE_WARPS.spawn;
     hudZone.textContent = zInfo.label[lang];
 
     warpButtons.forEach((b) => {
       b.classList.toggle('is-active', b.dataset.warp === zone);
     });
+
+    // Update live car dot on Mini-Map Radar
+    if (mmCar) {
+      const mx = 50 + (x / ISLAND_HALF) * 42;
+      const mz = 50 + (z / ISLAND_HALF) * 42;
+      mmCar.style.left = `${ Math.max(8, Math.min(92, mx)) }%`;
+      mmCar.style.top = `${ Math.max(8, Math.min(92, mz)) }%`;
+    }
   },
   onPadChange(pad) {
     currentPad = pad;
     renderPrompt();
   },
   onTriggerPad: handleTriggerPad,
+  onHoverChange(title, clientX, clientY) {
+    if (!title || isAnyOverlayOpen()) {
+      tooltipEl.hidden = true;
+      return;
+    }
+    tooltipEl.textContent = title;
+    tooltipEl.style.left = `${clientX}px`;
+    tooltipEl.style.top = `${clientY}px`;
+    tooltipEl.hidden = false;
+  },
+  onSoundEvent: playSfx,
+  onGoalScored() {
+    goalsCount++;
+    goalScoreText.textContent =
+      lang === 'id' ? `Tendangan mantap! Skor: ${goalsCount}` : `Great shot! Score: ${goalsCount}`;
+    goalToast.hidden = false;
+    clearTimeout(goalTimer);
+    goalTimer = setTimeout(() => {
+      goalToast.hidden = true;
+    }, 3200);
+  },
 });
 
 promptBtn.addEventListener('click', () => handleTriggerPad(currentPad));
 
 // =========================================================================
-// 3. KEYBOARD & ON-SCREEN TOUCH DRIVING CONTROLS
+// 3. KEYBOARD, CLICKABLE KEYCAPS & ON-SCREEN TOUCH PAD CONTROLS
 // =========================================================================
 const KEY_BINDINGS = {
   KeyW: 'forward',
@@ -279,6 +386,13 @@ function setKeyVisual(ctrl, isDown) {
   document.querySelectorAll(`.pad-btn[data-ctrl="${ctrl}"]`).forEach((el) => {
     el.classList.toggle('is-down', isDown);
   });
+}
+
+function flashActionKey(actionName) {
+  const el = document.querySelector(`.keycap[data-action="${actionName}"]`);
+  if (!el) return;
+  el.classList.add('is-down');
+  setTimeout(() => el.classList.remove('is-down'), 180);
 }
 
 function isTypingTarget(el) {
@@ -311,15 +425,29 @@ addEventListener('keydown', (e) => {
 
   if (e.code === 'KeyR') {
     e.preventDefault();
-    setKeyVisual('reset', true);
+    flashActionKey('reset');
     world.resetWorld(true);
-    setTimeout(() => setKeyVisual('reset', false), 180);
+    return;
+  }
+
+  if (e.code === 'KeyH') {
+    e.preventDefault();
+    flashActionKey('horn');
+    world.honkHorn();
+    return;
+  }
+
+  if (e.code === 'KeyC') {
+    e.preventDefault();
+    flashActionKey('cam');
+    world.resetCamera();
     return;
   }
 
   const ctrl = KEY_BINDINGS[e.code];
   if (ctrl) {
     e.preventDefault();
+    ensureAudio();
     world.setControl(ctrl, true);
     setKeyVisual(ctrl, true);
   }
@@ -338,12 +466,12 @@ addEventListener('blur', () => {
   ['forward', 'backward', 'left', 'right', 'boost', 'brake'].forEach((k) => setKeyVisual(k, false));
 });
 
-// Touch / Pointer D-Pad & Turbo
-document.querySelectorAll('.pad-btn[data-ctrl]').forEach((btn) => {
-  const ctrl = btn.dataset.ctrl;
+// Wire BOTH Right D-Pad (.pad-btn[data-ctrl]) AND Left Clickable Keycaps (.keycap[data-key])!
+function bindHoldControl(el, ctrl) {
   const press = (e) => {
     e.preventDefault();
     if (isAnyOverlayOpen()) return;
+    ensureAudio();
     world.setControl(ctrl, true);
     setKeyVisual(ctrl, true);
   };
@@ -351,34 +479,72 @@ document.querySelectorAll('.pad-btn[data-ctrl]').forEach((btn) => {
     world.setControl(ctrl, false);
     setKeyVisual(ctrl, false);
   };
-  btn.addEventListener('pointerdown', press);
-  btn.addEventListener('pointerup', release);
-  btn.addEventListener('pointercancel', release);
-  btn.addEventListener('pointerleave', release);
+  el.addEventListener('pointerdown', press);
+  el.addEventListener('pointerup', release);
+  el.addEventListener('pointercancel', release);
+  el.addEventListener('pointerleave', release);
+}
+
+document.querySelectorAll('.pad-btn[data-ctrl]').forEach((btn) => bindHoldControl(btn, btn.dataset.ctrl));
+document.querySelectorAll('.keycap[data-key]').forEach((btn) => bindHoldControl(btn, btn.dataset.key));
+
+// Wire instant action keycaps (H = Horn, C = Cam Reset, R = World Reset)
+document.querySelectorAll('.keycap[data-action]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    const act = btn.dataset.action;
+    flashActionKey(act);
+    if (act === 'horn') world.honkHorn();
+    else if (act === 'cam') world.resetCamera();
+    else if (act === 'reset') world.resetWorld(true);
+  });
+});
+
+document.getElementById('btn-hud-horn').addEventListener('click', () => {
+  ensureAudio();
+  world.honkHorn();
 });
 
 document.getElementById('btn-hud-reset').addEventListener('click', () => {
+  ensureAudio();
   world.resetWorld(true);
 });
 
-// Top Bar Warp Pills & Brand Home
+// SFX Toggle Button
+const btnSfx = document.getElementById('btn-sfx');
+const icoSfxOn = document.getElementById('ico-sfx-on');
+const icoSfxOff = document.getElementById('ico-sfx-off');
+btnSfx.addEventListener('click', () => {
+  sfxEnabled = !sfxEnabled;
+  btnSfx.setAttribute('aria-pressed', String(sfxEnabled));
+  icoSfxOn.hidden = !sfxEnabled;
+  icoSfxOff.hidden = sfxEnabled;
+  if (sfxEnabled) playSfx('padEnter');
+});
+
+// Top Bar Brand Home, Feedback Direct Button & Smart Zone Warp Pills
 document.getElementById('btn-brand-home').addEventListener('click', () => {
   closeQuickDrawer();
   world.warpToZone('spawn');
 });
 
+document.getElementById('btn-top-feedback').addEventListener('click', () => {
+  openQuickDrawer('qv-contact');
+  setTimeout(() => {
+    document.getElementById('fb-name')?.focus();
+  }, 320);
+});
+
 warpButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
+    ensureAudio();
     const z = btn.dataset.warp;
+    const targetSec = ZONE_TO_DRAWER[z] || 'qv-projects';
     if (!quickDrawer.hidden) {
-      const map = {
-        projects: 'qv-projects',
-        skills: 'qv-skills',
-        about: 'qv-skills',
-        archive: 'qv-archive',
-        contact: 'qv-contact',
-      };
-      jumpDrawerSection(map[z] || 'qv-projects');
+      jumpDrawerSection(targetSec);
+    } else if (activeZoneKey === z) {
+      // Already parked in this zone — second click immediately opens its full view!
+      openQuickDrawer(targetSec);
     } else {
       world.warpToZone(z);
     }
@@ -455,7 +621,7 @@ function renderPage() {
 
   document.getElementById('about-text').textContent = PROFILE.about[lang];
 
-  // Featured Case Studies (6 real projects)
+  // Featured Case Studies (6 real projects — each warps to its OWN 3D billboard!)
   const featuredEl = document.getElementById('featured-grid');
   featuredEl.innerHTML = FEATURED_PROJECTS.map(
     (item) => `
@@ -483,7 +649,7 @@ function renderPage() {
           </div>
           <div class="case-actions">
             <button class="btn-primary btn-sm" type="button" data-open-doc="${item.repoName}">${t.btnDetails}</button>
-            <button class="btn-outline btn-sm" type="button" data-visit-3d="projects">${t.btnWarp3d}</button>
+            <button class="btn-outline btn-sm" type="button" data-visit-repo="${item.repoName}">${t.btnWarp3d}</button>
             <a class="btn-outline btn-sm" href="${item.url}" target="_blank" rel="noopener noreferrer">${t.btnGithub}</a>
           </div>
         </div>
@@ -493,10 +659,10 @@ function renderPage() {
   featuredEl.querySelectorAll('[data-open-doc]').forEach((b) => {
     b.addEventListener('click', () => openProjectModal(b.dataset.openDoc));
   });
-  featuredEl.querySelectorAll('[data-visit-3d]').forEach((b) => {
+  featuredEl.querySelectorAll('[data-visit-repo]').forEach((b) => {
     b.addEventListener('click', () => {
       closeQuickDrawer();
-      world.warpToZone(b.dataset.visit3d);
+      world.warpToProject(b.dataset.visitRepo);
     });
   });
 
@@ -710,6 +876,7 @@ feedbackForm.addEventListener('submit', async (e) => {
   }
   feedbackForm.reset();
   updateStarsUI(5);
+  playSfx('goal');
   feedbackStatus.textContent =
     lang === 'id' ? '✓ Pesan privat berhasil dikirim ke Irham!' : '✓ Private message sent!';
 });
@@ -832,9 +999,13 @@ document.getElementById('btn-admin-logout').addEventListener('click', async () =
 });
 
 // =========================================================================
-// 9. URL QUERY DEEP LINKS (?quick=1, ?admin, /admin) & INIT
+// 9. URL QUERY DEEP LINKS (?quick=1, ?zone=..., ?admin, /admin) & INIT
 // =========================================================================
 renderPage();
+
+if (params.has('zone')) {
+  world.warpToZone(params.get('zone'), true);
+}
 
 if (params.get('quick') === '1' || params.has('quick')) {
   openQuickDrawer();
