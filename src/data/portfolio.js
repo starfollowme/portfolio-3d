@@ -1,56 +1,279 @@
-// Complete structured story, documentation & visual preview dataset for Muhammad Irham Bachtiar (@starfollowme)
-// All 22 public GitHub repositories mapped chronologically into 7 interactive 3D chapters.
+// Structured non-story Developer Portfolio dataset for Muhammad Irham Bachtiar (@starfollowme)
+// Authentic screenshots & repository metadata across all 22 public GitHub repositories.
 
 export const PROFILE = {
   name: 'Muhammad Irham Bachtiar',
   shortName: 'Irham',
   handle: '@starfollowme',
   location: 'Bandung, Indonesia',
+  school: 'RPL · SMKN 11 Bandung',
   email: 'irhammuhamad124@gmail.com',
   githubUrl: 'https://github.com/starfollowme',
   avatarUrl: 'https://avatars.githubusercontent.com/u/145471861?v=4',
+  status: {
+    id: 'Tersedia untuk Magang, Kerja & Proyek Freelance',
+    en: 'Available for Internships, Full-Time & Freelance',
+  },
   role: {
     id: 'Full-Stack Web & Mobile Developer',
     en: 'Full-Stack Web & Mobile Developer',
   },
-  tagline: {
-    id: 'Mengubah alur kerja nyata menjadi software web & mobile yang bersih dan terukur.',
-    en: 'Turning real-world workflows into clean, reliable web & mobile software.',
+  headline: {
+    id: 'Membangun aplikasi web & mobile end-to-end yang rapi, cepat, dan siap dipakai.',
+    en: 'Building clean, fast, production-ready web & mobile software end-to-end.',
   },
   about: {
-    id: 'Saya Muhammad Irham Bachtiar (@starfollowme), Full-Stack Web & Mobile Developer dari Bandung. Saya fokus membangun aplikasi nyata—mulai dari sistem akademik, absensi lintas platform, e-commerce, hingga web modern Next.js & aplikasi mobile Flutter/Kotlin.',
-    en: 'I am Muhammad Irham Bachtiar (@starfollowme), a Full-Stack Web & Mobile Developer based in Bandung, Indonesia. I focus on turning real-world workflows into reliable web & mobile software across Next.js, Laravel, Flutter, and Kotlin.',
+    id: 'Saya Muhammad Irham Bachtiar (@starfollowme), developer dari Bandung dengan latar Rekayasa Perangkat Lunak (SMKN 11 Bandung). Fokus utama saya adalah merancang sistem utuh dari skema database & REST API Laravel hingga antarmuka web modern Next.js/TypeScript dan aplikasi mobile Flutter/Kotlin.',
+    en: 'I am Muhammad Irham Bachtiar (@starfollowme), a software developer based in Bandung trained in Software Engineering (SMKN 11 Bandung). I build complete systems from relational databases and Laravel REST APIs to modern Next.js/TypeScript web apps and Flutter/Kotlin mobile clients.',
   },
-  focusAreas: [
-    {
-      title: { id: 'Web Applications', en: 'Web Applications' },
-      desc: {
-        id: 'UI modern & full-stack app dengan Next.js, React, TypeScript, dan Laravel.',
-        en: 'Modern UIs & full-stack apps with Next.js, React, TypeScript, and Laravel.',
-      },
-    },
-    {
-      title: { id: 'Mobile Development', en: 'Mobile Development' },
-      desc: {
-        id: 'Aplikasi cross-platform Flutter & native Android Kotlin terhubung ke REST API.',
-        en: 'Cross-platform Flutter & native Android Kotlin apps backed by REST APIs.',
-      },
-    },
-    {
-      title: { id: 'Academic & Business Systems', en: 'Academic & Business Systems' },
-      desc: {
-        id: 'Sistem absensi, perpustakaan, LMS, penilaian sekolah, dan platform marketplace.',
-        en: 'Attendance, digital library, LMS, school grading, and marketplace tools.',
-      },
-    },
+  stats: [
+    { value: '22', label: { id: 'Repositori Publik', en: 'Public Repos' } },
+    { value: '5+', label: { id: 'Stack Utama', en: 'Core Stacks' } },
+    { value: 'Web + App', label: { id: 'Lintas Platform', en: 'Cross-Platform' } },
+    { value: '2024–2026', label: { id: 'Aktif Berkarya', en: 'Active Builds' } },
   ],
-  stats: {
-    repos: 22,
-    stacks: 5,
-    years: '2024–2026',
-  },
-  coreStack: ['TypeScript', 'Next.js', 'Laravel', 'Flutter', 'Kotlin', 'React', 'PHP', 'Dart'],
 };
+
+// Presets for the interactive 3D MacBook + Smartphone Hero Stage (100% real screenshots)
+export const SHOWCASE_PRESETS = [
+  {
+    id: 'absen-suite',
+    label: { id: '01 · Ekosistem Absensi', en: '01 · Attendance Suite' },
+    caption: {
+      id: 'Laptop: GitHub @starfollowme · HP: UI e-Absen Sebelas (Laravel + Flutter)',
+      en: 'Laptop: @starfollowme Stack · Phone: e-Absen Mobile UI (Laravel + Flutter)',
+    },
+    laptopImg: './images/projects/ss-starfollowme.png',
+    phoneImg: './images/projects/project-akhir.png',
+    accent: '#3b82f6',
+  },
+  {
+    id: 'ramadan-web',
+    label: { id: '02 · Ramadan Countdown', en: '02 · Ramadan Web App' },
+    caption: {
+      id: 'Laptop: Aplikasi Jadwal & Countdown Ramadan · HP: Mobile Attendance',
+      en: 'Laptop: Live Ramadan Countdown Web App · Phone: Mobile Attendance',
+    },
+    laptopImg: './images/projects/ui-jadwal-puasa.png',
+    phoneImg: './images/projects/project-akhir.png',
+    accent: '#38bdf8',
+  },
+  {
+    id: 'smkcoding-store',
+    label: { id: '03 · Hairnic Storefront', en: '03 · Hairnic Storefront' },
+    caption: {
+      id: 'Laptop: Landing Page Produk SMK Coding · HP: Mobile App View',
+      en: 'Laptop: SMK Coding Product Storefront · Phone: Mobile App View',
+    },
+    laptopImg: './images/projects/ss-smkcoding.png',
+    phoneImg: './images/projects/project-akhir.png',
+    accent: '#10b981',
+  },
+  {
+    id: 'react-blog',
+    label: { id: '04 · React Web UI', en: '04 · React Web UI' },
+    caption: {
+      id: 'Laptop: Komponen Artikel React · HP: e-Absen Mobile Client',
+      en: 'Laptop: React Blog Interface · Phone: e-Absen Mobile Client',
+    },
+    laptopImg: './images/projects/profile-react.png',
+    phoneImg: './images/projects/project-akhir.png',
+    accent: '#8b5cf6',
+  },
+];
+
+// 6 Curated Flagship Case Studies shown prominently in Section 2
+export const FEATURED_PROJECTS = [
+  {
+    repoName: 'absen',
+    presetId: 'absen-suite',
+    badge: { id: 'Flagship · Full-Stack & Mobile', en: 'Flagship · Full-Stack & Mobile' },
+    title: { id: 'Ekosistem Absensi Sekolah (Web + Flutter)', en: 'Cross-Platform Attendance Ecosystem' },
+    summary: {
+      id: 'Sistem kehadiran terintegrasi untuk kebutuhan sekolah (e-Absen Sebelas): server backend Laravel REST API dipadukan dengan aplikasi mobile Flutter untuk check-in/out QR, pengajuan izin/sakit, dan rekap kehadiran otomatis.',
+      en: 'Integrated attendance platform pairing a Laravel REST API backend with a Flutter mobile app for QR check-in/out, leave requests, and automated attendance recaps.',
+    },
+    image: './images/projects/absen-login.png',
+    mobileOverlay: './images/projects/project-akhir.png',
+    highlights: {
+      id: ['Monorepo terpisah rapi antara backend Laravel & mobile Flutter', 'Autentikasi token REST API, status hadir/izin/sakit, & QR presensi', 'Iterasi matang dari laravel-absensi, laravel-absen, dan absen-flutter'],
+      en: ['Clean monorepo separating Laravel REST backend and Flutter client', 'Token auth, attendance counters, leave submission, & QR check-in', 'Mature evolution of earlier Laravel & Flutter attendance builds'],
+    },
+    stack: ['Laravel', 'Flutter', 'Dart', 'PHP', 'REST API', 'MySQL'],
+    url: 'https://github.com/starfollowme/absen',
+  },
+  {
+    repoName: 'jadwal_puasa-hitung-mundur',
+    presetId: 'ramadan-web',
+    badge: { id: 'Web App · Interactive UI', en: 'Web App · Interactive UI' },
+    title: { id: 'Ramadan Fasting Schedule & Live Countdown', en: 'Ramadan Schedule & Live Countdown' },
+    summary: {
+      id: 'Aplikasi web interaktif penunjuk hitung mundur waktu Ramadan secara real-time dengan pemutar audio latar ambient, kontrol volume, dan antarmuka glassmorphism malam yang ringan tanpa framework berat.',
+      en: 'Interactive web utility featuring a real-time Ramadan countdown timer, built-in ambient audio controls, and a lightweight zero-dependency glassmorphism UI.',
+    },
+    image: './images/projects/ui-jadwal-puasa.png',
+    highlights: {
+      id: ['Kalkulasi hari, jam, menit, dan detik secara real-time', 'Pemutar musik latar terintegrasi dengan slider volume responsif', 'Zero-dependency HTML5, CSS3, dan Vanilla JavaScript (instan dimuat)'],
+      en: ['Real-time days, hours, minutes, and seconds countdown engine', 'Integrated ambient music toggle and volume control', 'Zero-dependency HTML5, CSS3, and Vanilla JS with instant load'],
+    },
+    stack: ['HTML5', 'CSS3', 'JavaScript', 'Web Audio'],
+    url: 'https://github.com/starfollowme/jadwal_puasa-hitung-mundur',
+  },
+  {
+    repoName: 'SMKCoding2024',
+    presetId: 'smkcoding-store',
+    badge: { id: 'Frontend & CMS · SMK Coding', en: 'Frontend & CMS · SMK Coding' },
+    title: { id: 'Hairnic Organic Storefront & Laravel CMS', en: 'Hairnic Storefront & Laravel CMS' },
+    summary: {
+      id: 'Landing page produk organik responsif dengan arsitektur SCSS modular serta pengembangan sistem manajemen konten (cms_smkcoding) berbasis Laravel dari program intensif SMK Coding.',
+      en: 'Responsive product storefront crafted with modular SCSS alongside a companion Laravel Content Management System built during SMK Coding.',
+    },
+    image: './images/projects/ss-smkcoding.png',
+    highlights: {
+      id: ['Tipografi produk yang bersih dan layout responsif multi-layar', 'Styling terstruktur menggunakan SCSS variables & partials', 'Terhubung dengan ekosistem latihan CMS Laravel (cms_smkcoding)'],
+      en: ['Clean product hierarchy and multi-screen responsive layout', 'Structured styling powered by modular SCSS', 'Paired with a Laravel CMS backend (cms_smkcoding)'],
+    },
+    stack: ['SCSS', 'HTML5', 'JavaScript', 'Laravel CMS'],
+    url: 'https://github.com/starfollowme/SMKCoding2024',
+  },
+  {
+    repoName: 'market01',
+    presetId: 'absen-suite',
+    badge: { id: 'E-Commerce · Full-Stack', en: 'E-Commerce · Full-Stack' },
+    title: { id: 'Platform Marketplace Multi-Iterasi (Market & Market01)', en: 'Full-Stack Marketplace Platform' },
+    summary: {
+      id: 'Pengembangan sistem e-commerce berbasis Laravel untuk manajemen katalog produk, kategori, stok inventaris, keranjang belanja, hingga pencatatan pesanan pelanggan.',
+      en: 'Laravel-powered marketplace platform handling product catalogs, category filtering, stock tracking, shopping cart state, and order workflows.',
+    },
+    image: './images/projects/market-store.jpg',
+    highlights: {
+      id: ['Skema database relasional produk, kategori, dan detail transaksi', 'Alur keranjang belanja interaktif di sisi pengguna', 'Dashboard pengelolaan produk & stok berbasis Laravel MVC'],
+      en: ['Relational database schema for products, categories, and orders', 'Interactive customer storefront and cart workflows', 'Laravel MVC admin management for inventory and transactions'],
+    },
+    stack: ['Laravel', 'PHP', 'JavaScript', 'MySQL', 'Blade'],
+    url: 'https://github.com/starfollowme/market01',
+  },
+  {
+    repoName: 'project-akhir',
+    presetId: 'react-blog',
+    badge: { id: 'Frontend Modern · Next.js Sprint', en: 'Modern Web · Next.js Sprint' },
+    title: { id: 'Next.js & TypeScript Capstone + React Web Suite', en: 'Next.js & TypeScript Capstone Suite' },
+    summary: {
+      id: 'Puncak dari 7 repositori sprint intensif Next.js App Router & TypeScript (tugas 1–8 hingga project-akhir) serta antarmuka blog komponen React (profile-react).',
+      en: 'Culmination of a 7-repository Next.js App Router & TypeScript sprint alongside component-driven React web interfaces.',
+    },
+    image: './images/projects/profile-react.png',
+    highlights: {
+      id: ['Pengetikan komponen ketat dengan TypeScript & Next.js App Router', 'Routing dinamis, nested layouts, dan pola pencarian artikel bersih', 'Deployment otomatis berbasis Git ke jaringan Vercel'],
+      en: ['Strict TypeScript component typing on Next.js App Router', 'Dynamic routing, nested layouts, and clean article search UI', 'Git-driven CI/CD deployment pipeline on Vercel'],
+    },
+    stack: ['Next.js', 'TypeScript', 'React', 'Tailwind CSS', 'Vercel'],
+    url: 'https://github.com/starfollowme/project-akhir',
+  },
+  {
+    repoName: 'kotlin-lms',
+    presetId: 'absen-suite',
+    badge: { id: 'Mobile Engineering · Android & Flutter', en: 'Mobile · Android & Flutter' },
+    title: { id: 'Kotlin Native Android LMS & Pokedex Flutter', en: 'Kotlin Android LMS & Flutter Pokedex' },
+    summary: {
+      id: 'Eksplorasi pengembangan mobile dua jalur: aplikasi Learning Management System (LMS) native Android dengan Kotlin serta katalog visual Pokedex lintas platform menggunakan Flutter & REST API.',
+      en: 'Dual-track mobile engineering: a native Android Learning Management System in Kotlin and a REST API-driven Flutter Pokedex client.',
+    },
+    image: './images/projects/ss-pokedex-flutter.png',
+    highlights: {
+      id: ['Aplikasi Android native Kotlin untuk modul kelas & materi siswa', 'Konsumsi HTTP REST API asynchronous & parsing JSON di Flutter/Dart', 'Pemisahan layer tampilan UI dan service data secara modular'],
+      en: ['Native Kotlin Android app structured around course & module flows', 'Async REST API client and typed JSON serialization in Flutter/Dart', 'Clean separation between UI widgets/views and data services'],
+    },
+    stack: ['Kotlin', 'Android SDK', 'Flutter', 'Dart', 'REST API'],
+    url: 'https://github.com/starfollowme/kotlin-lms',
+  },
+];
+
+export const SKILL_GROUPS = [
+  {
+    id: 'frontend',
+    icon: 'layout',
+    title: { id: 'Frontend Web Modern', en: 'Modern Web Frontend' },
+    desc: {
+      id: 'Antarmuka responsif, cepat, dan terstruktur dengan ekosistem React & TypeScript.',
+      en: 'Responsive, accessible interfaces built on the React & TypeScript ecosystem.',
+    },
+    items: ['Next.js (App Router)', 'React', 'TypeScript', 'JavaScript (ES6+)', 'Tailwind CSS', 'HTML5 & SCSS'],
+  },
+  {
+    id: 'backend',
+    icon: 'server',
+    title: { id: 'Backend & Database', en: 'Backend & Databases' },
+    desc: {
+      id: 'Perancangan skema relasional, autentikasi, MVC, dan RESTful API yang rapi.',
+      en: 'Relational schema modeling, authentication, MVC apps, and clean REST APIs.',
+    },
+    items: ['Laravel', 'PHP', 'RESTful API', 'MySQL', 'Supabase (Auth & RLS)', 'Blade MVC'],
+  },
+  {
+    id: 'mobile',
+    icon: 'smartphone',
+    title: { id: 'Mobile Development', en: 'Mobile Development' },
+    desc: {
+      id: 'Aplikasi mobile lintas platform maupun native Android yang terhubung ke server.',
+      en: 'Cross-platform and native Android apps integrated with live backend APIs.',
+    },
+    items: ['Flutter', 'Dart', 'Kotlin (Native Android)', 'JSON API Integration', 'Mobile UI/UX'],
+  },
+  {
+    id: 'workflow',
+    icon: 'git',
+    title: { id: 'Tools & Engineering Workflow', en: 'Tools & Workflow' },
+    desc: {
+      id: 'Pengembangan terukur dengan version control Git, monorepo, dan cloud deploy.',
+      en: 'Structured delivery using Git version control, monorepos, and cloud CI/CD.',
+    },
+    items: ['Git & GitHub', 'Vercel Deployment', 'Monorepo Structure', 'Three.js / WebGL', 'Vite', 'Postman'],
+  },
+];
+
+export const TIMELINE = [
+  {
+    period: 'Mei — Nov 2026',
+    role: { id: 'Full-Stack & Cross-Platform Systems', en: 'Full-Stack & Cross-Platform Systems' },
+    org: 'Proyek Mandiri & Sekolah · Bandung',
+    desc: {
+      id: 'Merancang monorepo ekosistem absensi terbaru (`absen` Laravel + Flutter), aplikasi Android native `kotlin-lms`, serta iterasi platform e-commerce `market` dan `market01`.',
+      en: 'Engineered the full-stack `absen` monorepo (Laravel + Flutter), native Android `kotlin-lms`, and multi-iteration marketplace builds (`market`, `market01`).',
+    },
+    tags: ['Laravel', 'Flutter', 'Kotlin', 'MySQL'],
+  },
+  {
+    period: 'Jun — Okt 2025',
+    role: { id: 'Sprint Next.js TypeScript & Sistem Akademik', en: 'Next.js TypeScript Sprint & Academic Systems' },
+    org: '7 Repo Next.js + 4 Sistem Informasi Laravel',
+    desc: {
+      id: 'Menuntaskan 6 modul intensif Next.js + TypeScript hingga rilis `project-akhir`, sembari membangun sistem operasional nyata: `perpustakaan`, `Sistem_penilaian-sekolah`, `laravel-absensi`, dan `laravel-absen`.',
+      en: 'Completed a 6-module Next.js + TypeScript sprint culminating in `project-akhir`, alongside four Laravel academic systems (`perpustakaan`, school grading, attendance).',
+    },
+    tags: ['Next.js', 'TypeScript', 'Laravel', 'Blade'],
+  },
+  {
+    period: 'Jun 2025',
+    role: { id: 'Eksplorasi Mobile Flutter & REST API', en: 'Mobile Flutter & REST API Exploration' },
+    org: 'Pokedex-Flutter',
+    desc: {
+      id: 'Mulai merambah pengembangan mobile dengan membangun klien katalog visual berbasis Flutter & Dart yang mengonsumsi data real-time dari REST API publik.',
+      en: 'Entered cross-platform mobile development by building a Flutter & Dart catalog client consuming live REST API endpoints.',
+    },
+    tags: ['Flutter', 'Dart', 'REST API'],
+  },
+  {
+    period: 'Des 2024 — Feb 2025',
+    role: { id: 'Fondasi Rekayasa Perangkat Lunak & SMK Coding', en: 'Software Engineering Foundations & SMK Coding' },
+    org: 'SMKN 11 Bandung (RPL) · SMK Coding',
+    desc: {
+      id: 'Titik awal perjalanan koding: menyelesaikan landing page `SMKCoding2024` (SCSS), `cms_smkcoding` (Laravel), aplikasi `jadwal_puasa-hitung-mundur`, dan `profile-react`.',
+      en: 'Started shipping web software through SMK Coding and RPL studies: `SMKCoding2024`, `cms_smkcoding`, Ramadan Countdown, and `profile-react`.',
+    },
+    tags: ['HTML/SCSS', 'JavaScript', 'React', 'Laravel'],
+  },
+];
 
 const DOC_TEMPLATES = {
   absen: {
@@ -65,7 +288,7 @@ const DOC_TEMPLATES = {
     },
   },
   market: {
-    image: './images/projects/market-hero.jpg',
+    image: './images/projects/market-store.jpg',
     features: {
       id: ['Katalog produk dinamis dengan kategori & manajemen stok', 'Alur keranjang belanja dan pencatatan transaksi end-to-end', 'Panel admin Laravel untuk pengelolaan produk & pesanan'],
       en: ['Dynamic product catalog with categories and inventory tracking', 'End-to-end shopping cart and order recording workflow', 'Laravel admin panel for managing products and orders'],
@@ -76,18 +299,18 @@ const DOC_TEMPLATES = {
     },
   },
   nextjsCapstone: {
-    image: './images/projects/project-akhir.png',
+    image: './images/projects/profile-react.png',
     features: {
-      id: ['Dibangun dengan Next.js App Router & TypeScript end-to-end', 'Antarmuka responsif cepat dan terdeploy live di Vercel Edge', 'Arsitektur komponen modular yang mudah dikembangkan'],
-      en: ['Built end-to-end with Next.js App Router and TypeScript', 'Fast responsive UI deployed live on Vercel Edge Network', 'Modular component architecture ready for scaling'],
+      id: ['Dibangun dengan Next.js App Router & TypeScript end-to-end', 'Antarmuka responsif cepat dengan struktur komponen modular', 'Alur deployment terintegrasi dengan Git & Vercel'],
+      en: ['Built end-to-end with Next.js App Router and TypeScript', 'Fast responsive UI with modular component architecture', 'Git-integrated deployment workflow targeting Vercel'],
     },
     architecture: {
-      id: 'Next.js + TypeScript dengan server/client components serta deployment otomatis CI/CD Vercel.',
-      en: 'Next.js + TypeScript using server/client components with automated Vercel CI/CD deployment.',
+      id: 'Next.js + TypeScript dengan server/client components serta deployment CI/CD.',
+      en: 'Next.js + TypeScript using server/client components with automated CI/CD.',
     },
   },
   nextjsSprint: {
-    image: './images/projects/project-akhir.png',
+    image: './images/projects/profile-react.png',
     features: {
       id: ['Implementasi routing dinamis & layout bersarang Next.js', 'Pengetikan komponen ketat menggunakan TypeScript', 'Latihan terstruktur data fetching & interaksi UI modern'],
       en: ['Dynamic routing and nested layout implementation in Next.js', 'Strict TypeScript typing across reusable React components', 'Structured practice of modern data fetching and UI state'],
@@ -166,8 +389,8 @@ const DOC_TEMPLATES = {
   profile: {
     image: './images/projects/ss-starfollowme.png',
     features: {
-      id: ['Hero SVG adaptif otomatis mengikuti tema Dark/Light GitHub', 'Animasi Pacman contribution graph & statistik real-time via Actions', 'Ringkasan stack & identitas developer `@starfollowme`'],
-      en: ['Adaptive hero SVGs matching GitHub Dark/Light mode automatically', 'Automated Pacman contribution graph & live stats via Actions', 'Concise developer identity and stack showcase for `@starfollowme`'],
+      id: ['Hero SVG adaptif otomatis mengikuti tema Dark/Light GitHub', 'Animasi contribution graph & statistik real-time via Actions', 'Ringkasan stack & identitas developer `@starfollowme`'],
+      en: ['Adaptive hero SVGs matching GitHub Dark/Light mode automatically', 'Automated contribution visuals & live stats via Actions', 'Concise developer identity and stack showcase for `@starfollowme`'],
     },
     architecture: {
       id: 'GitHub Profile README + custom SVG assets + GitHub Actions workflow.',
@@ -176,10 +399,10 @@ const DOC_TEMPLATES = {
   },
 };
 
+// Complete catalog of all 22 public repositories
 export const ALL_REPOS = [
   {
     name: 'absen',
-    chapter: 'flagship',
     category: 'laravel',
     language: 'PHP',
     stack: ['Laravel', 'Flutter', 'REST API'],
@@ -194,10 +417,9 @@ export const ALL_REPOS = [
   },
   {
     name: 'starfollowme',
-    chapter: 'epilogue',
     category: 'web',
     language: 'Markdown',
-    stack: ['GitHub Profile', 'SVG', 'Automation'],
+    stack: ['GitHub Profile', 'SVG', 'Actions'],
     date: 'Nov 2026',
     stars: 0,
     url: 'https://github.com/starfollowme/starfollowme',
@@ -209,7 +431,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'kotlin-lms',
-    chapter: 'mobile',
     category: 'mobile',
     language: 'Kotlin',
     stack: ['Kotlin', 'Android'],
@@ -224,7 +445,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'market01',
-    chapter: 'flagship',
     category: 'laravel',
     language: 'JavaScript',
     stack: ['Laravel', 'JavaScript', 'E-Commerce'],
@@ -236,11 +456,9 @@ export const ALL_REPOS = [
       en: 'Next-iteration marketplace platform featuring interactive storefront and catalog flows.',
     },
     ...DOC_TEMPLATES.market,
-    image: './images/projects/market-store.jpg',
   },
   {
     name: 'market',
-    chapter: 'flagship',
     category: 'laravel',
     language: 'PHP',
     stack: ['Laravel', 'PHP', 'MySQL'],
@@ -252,10 +470,10 @@ export const ALL_REPOS = [
       en: 'Full-stack Laravel marketplace system for product inventory and order management.',
     },
     ...DOC_TEMPLATES.market,
+    image: './images/projects/market-hero.jpg',
   },
   {
     name: 'absen-flutter',
-    chapter: 'mobile',
     category: 'mobile',
     language: 'Blade',
     stack: ['Flutter', 'Laravel', 'Mobile API'],
@@ -267,10 +485,10 @@ export const ALL_REPOS = [
       en: 'Cross-platform attendance integration bridging a Flutter app with a Laravel backend.',
     },
     ...DOC_TEMPLATES.absen,
+    image: './images/projects/project-akhir.png',
   },
   {
     name: 'perpustakaan',
-    chapter: 'systems',
     category: 'laravel',
     language: 'Blade',
     stack: ['Laravel', 'Blade', 'CRUD'],
@@ -285,7 +503,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'laravel-absen',
-    chapter: 'systems',
     category: 'laravel',
     language: 'Blade',
     stack: ['Laravel', 'Blade', 'PHP'],
@@ -300,7 +517,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'laravel-absensi',
-    chapter: 'systems',
     category: 'laravel',
     language: 'Blade',
     stack: ['Laravel', 'Blade', 'PHP'],
@@ -315,23 +531,20 @@ export const ALL_REPOS = [
   },
   {
     name: 'project-akhir',
-    chapter: 'nextjs',
     category: 'nextjs',
     language: 'TypeScript',
     stack: ['Next.js', 'TypeScript', 'Vercel'],
     date: 'Agu 2025',
     stars: 1,
-    homepage: 'https://project-akhir-phi.vercel.app',
     url: 'https://github.com/starfollowme/project-akhir',
     desc: {
-      id: 'Proyek akhir web modern berbasis Next.js & TypeScript yang live di Vercel.',
-      en: 'Capstone modern Next.js & TypeScript web application deployed live on Vercel.',
+      id: 'Proyek akhir web modern berbasis Next.js & TypeScript.',
+      en: 'Capstone modern Next.js & TypeScript web application.',
     },
     ...DOC_TEMPLATES.nextjsCapstone,
   },
   {
     name: 'tugas8-nextjs',
-    chapter: 'nextjs',
     category: 'nextjs',
     language: 'TypeScript',
     stack: ['Next.js', 'TypeScript'],
@@ -346,7 +559,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'nextjs-tugas6',
-    chapter: 'nextjs',
     category: 'nextjs',
     language: 'TypeScript',
     stack: ['Next.js', 'TypeScript'],
@@ -361,7 +573,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'tugas5-nextjs',
-    chapter: 'nextjs',
     category: 'nextjs',
     language: 'TypeScript',
     stack: ['Next.js', 'TypeScript'],
@@ -376,7 +587,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'tugas4-nextjs',
-    chapter: 'nextjs',
     category: 'nextjs',
     language: 'TypeScript',
     stack: ['Next.js', 'TypeScript'],
@@ -391,7 +601,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'next-js-tugas2',
-    chapter: 'nextjs',
     category: 'nextjs',
     language: 'TypeScript',
     stack: ['Next.js', 'TypeScript'],
@@ -406,7 +615,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'next_js-tugas1',
-    chapter: 'nextjs',
     category: 'nextjs',
     language: 'TypeScript',
     stack: ['Next.js', 'TypeScript'],
@@ -421,7 +629,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'Pokedex-Flutter',
-    chapter: 'mobile',
     category: 'mobile',
     language: 'Dart',
     stack: ['Flutter', 'Dart', 'REST API'],
@@ -436,7 +643,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'Sistem_penilaian-sekolah',
-    chapter: 'systems',
     category: 'laravel',
     language: 'Blade',
     stack: ['Laravel', 'Blade', 'Academic'],
@@ -451,7 +657,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'profile-react',
-    chapter: 'foundation',
     category: 'web',
     language: 'JavaScript',
     stack: ['React', 'JavaScript', 'CSS'],
@@ -459,15 +664,14 @@ export const ALL_REPOS = [
     stars: 0,
     url: 'https://github.com/starfollowme/profile-react',
     desc: {
-      id: 'Web profil personal pertama yang dibangun menggunakan komponen React.',
-      en: 'First personal profile web application built with React components.',
+      id: 'Web profil & antarmuka blog pertama yang dibangun menggunakan komponen React.',
+      en: 'First personal profile & article web application built with React components.',
     },
     ...DOC_TEMPLATES.foundation,
     image: './images/projects/profile-react.png',
   },
   {
     name: 'jadwal_puasa-hitung-mundur',
-    chapter: 'foundation',
     category: 'web',
     language: 'HTML',
     stack: ['HTML5', 'CSS3', 'JavaScript'],
@@ -482,7 +686,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'cms_smkcoding',
-    chapter: 'foundation',
     category: 'laravel',
     language: 'CSS',
     stack: ['Laravel', 'CMS', 'CSS'],
@@ -497,7 +700,6 @@ export const ALL_REPOS = [
   },
   {
     name: 'SMKCoding2024',
-    chapter: 'foundation',
     category: 'web',
     language: 'SCSS',
     stack: ['SCSS', 'HTML', 'JavaScript'],
@@ -505,153 +707,9 @@ export const ALL_REPOS = [
     stars: 0,
     url: 'https://github.com/starfollowme/SMKCoding2024',
     desc: {
-      id: 'Titik mula perjalanan: landing page & katalog produk kolaboratif SMK Coding 2024.',
+      id: 'Titik mula perjalanan: landing page produk kolaboratif SMK Coding 2024.',
       en: 'Where the journey began: collaborative product landing page for SMK Coding 2024.',
     },
     ...DOC_TEMPLATES.foundation,
-  },
-];
-
-// Story chapters aligned to 3D landmarks along the Cyberpunk TokyoNight Boulevard
-export const CHAPTERS = [
-  {
-    id: 'prologue',
-    index: '00',
-    era: 'BANDUNG · 2024—2026',
-    light: 'cyber',
-    title: {
-      id: 'Kisah di Balik 22 Repositori',
-      en: 'The Story Behind 22 Repositories',
-    },
-    subtitle: {
-      id: 'Neon Gate Plaza · @starfollowme',
-      en: 'Neon Gate Plaza · @starfollowme',
-    },
-    story: {
-      id: 'Scroll untuk meluncur menyusuri jalanan neon malam — dari landing page pertama di SMK Coding 2024 hingga ekosistem web & mobile full-stack dengan Next.js, Laravel, Flutter, dan Kotlin.',
-      en: 'Scroll to cruise down the rain-slicked neon boulevard — from my first landing page at SMK Coding 2024 to full-stack web & mobile systems in Next.js, Laravel, Flutter, and Kotlin.',
-    },
-    cam: { pos: [0, 4.2, 26], tgt: [0, 4.6, -4] },
-    repos: [],
-  },
-  {
-    id: 'foundation',
-    index: '01',
-    era: 'DES 2024 — FEB 2025',
-    light: 'cyber',
-    title: {
-      id: 'Bab I · Fondasi Web & Eksperimen Awal',
-      en: 'Chapter I · Web Foundations & First Sparks',
-    },
-    subtitle: {
-      id: 'Arcade Alley District',
-      en: 'Arcade Alley District',
-    },
-    story: {
-      id: 'Semuanya dimulai dari struktur HTML, styling SCSS, hingga membangun CMS pertama di SMK Coding. Klik proyek di bawah untuk melihat dokumentasi & preview visualnya.',
-      en: 'Everything started with HTML craft, SCSS styling, and my first Laravel CMS at SMK Coding. Click any project below to inspect its documentation & visual preview.',
-    },
-    cam: { pos: [3.2, 3.8, -2], tgt: [-8.5, 4.4, -17] },
-    repos: ['SMKCoding2024', 'cms_smkcoding', 'jadwal_puasa-hitung-mundur', 'profile-react'],
-  },
-  {
-    id: 'systems',
-    index: '02',
-    era: 'JUN — OKT 2025',
-    light: 'rain',
-    title: {
-      id: 'Bab II · Arsitektur Sistem Akademik',
-      en: 'Chapter II · Academic & Civic Systems',
-    },
-    subtitle: {
-      id: 'Data Vault Crossing',
-      en: 'Data Vault Crossing',
-    },
-    story: {
-      id: 'Fokus bergeser ke sistem nyata yang dipakai sehari-hari: penilaian sekolah, manajemen perpustakaan, hingga dua generasi sistem absensi Laravel yang terstruktur rapi.',
-      en: 'The focus shifted to real-world operational tools: a school grading engine, a digital library platform, and two evolving generations of Laravel attendance systems.',
-    },
-    cam: { pos: [-3.2, 4.0, -30], tgt: [8.5, 4.6, -45] },
-    repos: ['Sistem_penilaian-sekolah', 'perpustakaan', 'laravel-absensi', 'laravel-absen'],
-  },
-  {
-    id: 'nextjs',
-    index: '03',
-    era: 'JUL — AGU 2025',
-    light: 'cyber',
-    title: {
-      id: 'Bab III · Sprint TypeScript & Next.js',
-      en: 'Chapter III · The Next.js & TypeScript Sprint',
-    },
-    subtitle: {
-      id: 'Prism Plaza · Vercel Hub',
-      en: 'Prism Plaza · Vercel Hub',
-    },
-    story: {
-      id: 'Enam modul intensif Next.js + TypeScript dalam satu bulan yang bermuara pada Project Akhir—aplikasi web modern berkecepatan tinggi yang langsung dirilis ke Vercel.',
-      en: 'Six intensive Next.js & TypeScript modules in a single month culminating in Project Akhir—a production web application shipped live to Vercel.',
-    },
-    cam: { pos: [3.6, 4.4, -55], tgt: [-8.8, 5.0, -70] },
-    repos: ['project-akhir', 'tugas8-nextjs', 'nextjs-tugas6', 'tugas5-nextjs', 'tugas4-nextjs', 'next-js-tugas2', 'next_js-tugas1'],
-  },
-  {
-    id: 'mobile',
-    index: '04',
-    era: 'JUN 2025 — JUL 2026',
-    light: 'rain',
-    title: {
-      id: 'Bab IV · Menembus Layar Mobile',
-      en: 'Chapter IV · Crossing into Mobile',
-    },
-    subtitle: {
-      id: 'Mobile Neon District',
-      en: 'Mobile Neon District',
-    },
-    story: {
-      id: 'Dari browser ke genggaman tangan. Dimulai dengan Pokedex Flutter berbasis API, berlanjut ke absensi mobile lintas platform, hingga membangun LMS native Android menggunakan Kotlin.',
-      en: 'From browser tabs to pocket screens. Starting with a REST-powered Flutter Pokedex, scaling to mobile attendance, and building a native Android LMS in Kotlin.',
-    },
-    cam: { pos: [-3.8, 4.4, -87], tgt: [8.8, 4.6, -101] },
-    repos: ['kotlin-lms', 'absen-flutter', 'Pokedex-Flutter'],
-  },
-  {
-    id: 'flagship',
-    index: '05',
-    era: 'MEI — NOV 2026',
-    light: 'cyber',
-    title: {
-      id: 'Bab V · Commerce & Flagship Full-Stack',
-      en: 'Chapter V · Commerce & Full-Stack Flagship',
-    },
-    subtitle: {
-      id: 'Citadel Flagship Terminus',
-      en: 'Citadel Flagship Terminus',
-    },
-    story: {
-      id: 'Puncak dari seluruh pengalaman: platform marketplace multi-iterasi serta ekosistem absensi full-stack Laravel + Flutter terbaru yang menggabungkan performa backend dan kenyamanan mobile.',
-      en: 'The culmination of every lesson learned: multi-iteration marketplace platforms and the latest Laravel + Flutter attendance ecosystem uniting backend rigor with mobile craft.',
-    },
-    cam: { pos: [0, 5.2, -116], tgt: [0, 6.8, -138] },
-    repos: ['absen', 'market01', 'market'],
-  },
-  {
-    id: 'epilogue',
-    index: '06',
-    era: 'SELANJUTNYA · BANDUNG & BEYOND',
-    light: 'dawn',
-    title: {
-      id: 'Epilog · Mari Bangun Sesuatu Bersama',
-      en: 'Epilogue · Let’s Build Together',
-    },
-    subtitle: {
-      id: 'Neo-Bandung Skyline · 22 Proyek',
-      en: 'Neo-Bandung Skyline · 22 Projects',
-    },
-    story: {
-      id: 'Seluruh 22 repositori ini adalah jejak proses belajar yang tak berhenti. Lihat profil & statistik GitHub saya, jelajahi dunia 3D secara bebas, atau hubungi saya untuk kolaborasi berikutnya.',
-      en: 'All 22 repositories mark a continuous craft of learning and shipping. View my GitHub stats, explore this 3D neon street freely, or reach out for your next build.',
-    },
-    cam: { pos: [0, 18.5, -104], tgt: [0, 6.0, -32] },
-    repos: ['starfollowme'],
   },
 ];
