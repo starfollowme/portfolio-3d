@@ -5,119 +5,395 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon"
-    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%230b1220'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='%2338bdf8' font-family='sans-serif' font-weight='700' font-size='28'>MI</text></svg>" />
-  <title>Muhammad Irham Bachtiar (@starfollowme) · 3D Story Portfolio</title>
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%2309090b' stroke='%233b82f6' stroke-width='4'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23f8fafc' font-family='sans-serif' font-weight='700' font-size='26'>MI</text></svg>" />
+  <title>Muhammad Irham Bachtiar (@starfollowme) — Full-Stack Web & Mobile Developer</title>
   <meta name="description"
-    content="Interactive 3D architectural story portfolio of Muhammad Irham Bachtiar (@starfollowme) — 22 web & mobile repositories across Next.js, Laravel, Flutter, and Kotlin." />
+    content="Portofolio Muhammad Irham Bachtiar (@starfollowme) — Full-Stack Web & Mobile Developer asal Bandung. 22 repositori di Laravel, Next.js, TypeScript, Flutter, dan Kotlin." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet" />
 </head>
 
 <body>
-  <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
-  <canvas id="gl" tabindex="0" aria-label="Interactive 3D Story Portfolio of Muhammad Irham Bachtiar"></canvas>
+  <!-- Ambient Background Grid & Top Spotlight -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-spotlight" aria-hidden="true"></div>
 
-  <!-- Top Navigation Bar -->
-  <header class="topbar">
-    <a class="brand" href="#chapter-prologue">
-      <img class="brand-avatar" src="https://avatars.githubusercontent.com/u/145471861?v=4"
-        alt="Muhammad Irham Bachtiar" width="36" height="36" />
-      <span class="brand-text">
-        <strong>Muhammad Irham Bachtiar</strong>
-        <small>@starfollowme · Bandung</small>
-      </span>
-    </a>
+  <!-- Sticky Top Navigation -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <img class="brand-avatar" src="https://avatars.githubusercontent.com/u/145471861?v=4"
+          alt="Muhammad Irham Bachtiar" width="36" height="36" />
+        <span class="brand-meta">
+          <strong>Muhammad Irham Bachtiar</strong>
+          <small>@starfollowme · Bandung</small>
+        </span>
+      </a>
 
-    <div class="top-actions">
-      <button id="btn-lang" class="pill-btn" type="button" aria-label="Toggle language">ID / EN</button>
-      <button id="btn-about" class="pill-btn" type="button">
-        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-3.6 5-5 8-5s6.4 1.4 8 5"/></svg>
-        <span data-i18n="aboutBtn">Profil & Stats</span>
-      </button>
-      <button id="btn-feedback" class="pill-btn" type="button">
-        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        <span data-i18n="feedbackBtn">Feedback</span>
-      </button>
-      <button id="btn-admin" class="pill-btn" type="button" title="Admin Inbox" aria-label="Admin Inbox">
-        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <span>Admin</span>
-      </button>
-      <button id="btn-archive" class="pill-btn pill-accent" type="button">
-        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-        <span data-i18n="archiveBtn">22 Proyek</span>
-      </button>
-      <button id="btn-explore" class="pill-btn" type="button" aria-pressed="false">
-        <svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-        <span data-i18n="exploreBtn">Explore 3D</span>
-      </button>
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a href="#projects" data-i18n="navProjects">Proyek</a>
+        <a href="#skills" data-i18n="navSkills">Keahlian</a>
+        <a href="#journey" data-i18n="navJourney">Perjalanan</a>
+        <a href="#archive" data-i18n="navArchive">Arsip (22)</a>
+        <a href="#contact" data-i18n="navContact">Kontak</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="btn-lang" class="btn-ghost btn-sm" type="button" aria-label="Toggle language">ID / EN</button>
+        <button id="btn-admin" class="btn-ghost btn-sm" type="button" title="Admin Inbox" aria-label="Admin Inbox">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+          <span>Admin</span>
+        </button>
+        <a href="#contact" class="btn-primary btn-sm" data-i18n="navHire">Hubungi Saya</a>
+      </div>
     </div>
   </header>
 
-  <!-- Right Chapter Progress Rail -->
-  <nav id="chapter-rail" class="chapter-rail" aria-label="Story chapters"></nav>
+  <main id="top">
+    <!-- =========================================================
+         1. HERO SECTION + INTERACTIVE 3D DEVICE SHOWCASE
+         ========================================================= -->
+    <section class="hero-section">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="status-pill">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="hero-status">Tersedia untuk Magang, Kerja & Proyek Freelance</span>
+          </div>
 
-  <!-- Scrollable Story Container -->
-  <main id="story-scroll" class="story-scroll" aria-label="Portfolio story"></main>
+          <h1 class="hero-title">
+            Muhammad Irham Bachtiar
+            <span class="hero-role" id="hero-role">Full-Stack Web &amp; Mobile Developer</span>
+          </h1>
 
-  <!-- Explore Mode Hint Banner -->
-  <div id="explore-banner" class="explore-banner" hidden>
-    <span data-i18n="exploreHint">Mode Bebas Aktif — Drag untuk orbit, scroll untuk zoom</span>
-    <button id="btn-exit-explore" class="pill-btn pill-accent" type="button" data-i18n="backStory">Kembali ke
-      Story</button>
-  </div>
+          <p class="hero-lead" id="hero-lead">
+            Merancang sistem aplikasi utuh dari skema database &amp; REST API <strong>Laravel</strong> hingga web modern
+            <strong>Next.js / TypeScript</strong> dan aplikasi mobile <strong>Flutter &amp; Kotlin</strong>.
+          </p>
 
-  <!-- Bottom-Left Live Telemetry HUD -->
-  <div id="hud-telemetry" class="hud-telemetry" aria-hidden="true">
-    <span class="hud-dot"></span>
-    <span id="hud-sector">SECTOR 00 · NEON GATE PLAZA</span>
-    <span class="hud-sep">|</span>
-    <span id="hud-fps">60 FPS</span>
-  </div>
+          <div class="hero-ctas">
+            <a href="#projects" class="btn-primary">
+              <span data-i18n="ctaFeatured">Lihat Karya Unggulan</span>
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M12 5v14M19 12l-7 7-7-7" />
+              </svg>
+            </a>
+            <a href="https://github.com/starfollowme" target="_blank" rel="noopener noreferrer" class="btn-secondary">
+              <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.38-3.88-1.38-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.12 3.06.74.81 1.18 1.84 1.18 3.1 0 4.43-2.7 5.4-5.27 5.68.42.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z" />
+              </svg>
+              <span>GitHub @starfollowme</span>
+            </a>
+            <a href="#archive" class="btn-ghost" data-i18n="ctaArchive">22 Repositori →</a>
+          </div>
 
-  <!-- Hover Tooltip for Clickable 3D Billboards -->
-  <div id="billboard-tip" class="billboard-tip" hidden></div>
-
-  <!-- Bottom Lighting Mood Bar -->
-  <nav class="light-bar" aria-label="Scene lighting">
-    <button data-light="cyber" type="button">TokyoNight</button>
-    <button data-light="rain" type="button">Midnight</button>
-    <button data-light="dawn" type="button">Neon Dawn</button>
-    <button id="btn-auto-light" type="button" aria-pressed="true" title="Sync lighting with story chapter">Auto</button>
-  </nav>
-
-  <!-- All 22 Repositories Drawer / Modal -->
-  <div id="archive-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="archive-title">
-    <div class="modal-backdrop" id="archive-backdrop"></div>
-    <section class="modal-panel">
-      <header class="modal-header">
-        <div>
-          <p class="eyebrow">GITHUB.COM/STARFOLLOWME</p>
-          <h2 id="archive-title" data-i18n="archiveTitle">Arsip Lengkap 22 Repositori</h2>
+          <div id="hero-stats" class="hero-kpis"></div>
         </div>
-        <button id="btn-close-archive" class="icon-close" type="button" aria-label="Close">✕</button>
-      </header>
 
-      <div class="modal-controls">
-        <div class="filter-tabs" id="archive-filters" role="tablist">
-          <button data-cat="all" aria-selected="true" type="button">All (22)</button>
-          <button data-cat="laravel" aria-selected="false" type="button">Laravel / PHP</button>
-          <button data-cat="nextjs" aria-selected="false" type="button">Next.js / TS</button>
-          <button data-cat="mobile" aria-selected="false" type="button">Flutter / Kotlin</button>
-          <button data-cat="web" aria-selected="false" type="button">Web / UI</button>
+        <!-- Right: Interactive 3D MacBook + Smartphone Studio Stage -->
+        <div class="showcase-card">
+          <div class="showcase-topbar">
+            <div class="window-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <span class="showcase-tag" data-i18n="stageHint">3D INTERACTIVE · DRAG UNTUK PUTAR</span>
+          </div>
+
+          <div class="showcase-canvas-wrap">
+            <canvas id="hero-gl" aria-label="Interactive 3D Laptop and Smartphone Project Showcase"></canvas>
+          </div>
+
+          <div class="showcase-dock">
+            <div id="showcase-tabs" class="showcase-tabs" role="tablist" aria-label="3D Screen Presets"></div>
+            <p id="showcase-caption" class="showcase-caption"></p>
+          </div>
         </div>
-        <input id="archive-search" class="search-input" type="search" placeholder="Cari repo atau stack..."
-          autocomplete="off" />
       </div>
-
-      <div id="archive-grid" class="archive-grid"></div>
     </section>
-  </div>
 
-  <!-- Project Documentation & Visual Preview Modal -->
+    <!-- =========================================================
+         2. FEATURED CASE STUDIES (6 CURATED REAL PROJECTS)
+         ========================================================= -->
+    <section id="projects" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow" data-i18n="sec01Eyebrow">01 / STUDI KASUS PILIHAN</p>
+            <h2 class="section-title" data-i18n="sec01Title">Proyek Unggulan Web &amp; Mobile</h2>
+          </div>
+          <p class="section-sub" data-i18n="sec01Sub">
+            Enam karya representatif dari 22 repositori publik — mencakup sistem absensi lintas platform, marketplace,
+            web interaktif, dan aplikasi mobile.
+          </p>
+        </div>
+
+        <div id="featured-grid" class="featured-grid"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3. BENTO GRID: ABOUT + TECH STACK DOMAINS
+         ========================================================= -->
+    <section id="skills" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow" data-i18n="sec02Eyebrow">02 / KEAHLIAN &amp; TENTANG SAYA</p>
+            <h2 class="section-title" data-i18n="sec02Title">Teknologi &amp; Pendekatan Engineering</h2>
+          </div>
+          <p class="section-sub" data-i18n="sec02Sub">
+            Terbiasa mengerjakan alur aplikasi dari hulu ke hilir: perancangan tabel relasional, REST API, hingga UI
+            responsif di browser maupun perangkat mobile.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <!-- Wide Bio Card -->
+          <article class="bento-card bento-span-2 bento-bio">
+            <div class="bio-header">
+              <img class="bio-avatar" src="https://avatars.githubusercontent.com/u/145471861?v=4"
+                alt="Muhammad Irham Bachtiar" width="56" height="56" loading="lazy" />
+              <div>
+                <span class="chip chip-blue">SMKN 11 Bandung · Rekayasa Perangkat Lunak</span>
+                <h3>Muhammad Irham Bachtiar</h3>
+                <p class="muted-mono">@starfollowme · Bandung, Jawa Barat, Indonesia</p>
+              </div>
+            </div>
+            <p id="about-text" class="bio-body"></p>
+            <div class="arch-flow" aria-label="End-to-end workflow">
+              <div class="arch-step">
+                <strong>01 · Database</strong>
+                <span>MySQL · Supabase RLS</span>
+              </div>
+              <span class="arch-arrow" aria-hidden="true">→</span>
+              <div class="arch-step">
+                <strong>02 · Backend API</strong>
+                <span>Laravel MVC · REST JSON</span>
+              </div>
+              <span class="arch-arrow" aria-hidden="true">→</span>
+              <div class="arch-step">
+                <strong>03 · Client Apps</strong>
+                <span>Next.js · Flutter · Kotlin</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- GitHub Profile Card -->
+          <article class="bento-card bento-gh">
+            <div class="bento-gh-top">
+              <span class="eyebrow">GITHUB PROFILE</span>
+              <a href="https://github.com/starfollowme" target="_blank" rel="noopener noreferrer"
+                class="inline-link">github.com/starfollowme ↗</a>
+            </div>
+            <img src="./images/projects/ss-starfollowme.png" alt="GitHub Profile @starfollowme" class="gh-shot"
+              loading="lazy" />
+          </article>
+
+          <!-- 4 Dynamic Skill Domain Cards injected here -->
+          <div id="skills-bento-items" class="skills-subgrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         4. EDUCATION & ENGINEERING TIMELINE
+         ========================================================= -->
+    <section id="journey" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow" data-i18n="sec03Eyebrow">03 / REKAM JEJAK</p>
+            <h2 class="section-title" data-i18n="sec03Title">Pendidikan &amp; Perjalanan Teknis</h2>
+          </div>
+          <p class="section-sub" data-i18n="sec03Sub">
+            Perkembangan kronologis dari fondasi web di SMK Coding hingga pengembangan sistem full-stack dan mobile
+            lintas platform.
+          </p>
+        </div>
+
+        <div id="timeline-list" class="timeline-list"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         5. COMPLETE 22-REPOSITORY ARCHIVE TABLE
+         ========================================================= -->
+    <section id="archive" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow" data-i18n="sec04Eyebrow">04 / KATALOG LENGKAP</p>
+            <h2 class="section-title" data-i18n="sec04Title">Arsip 22 Repositori GitHub</h2>
+          </div>
+          <p class="section-sub" data-i18n="sec04Sub">
+            Klik baris mana saja untuk membuka detail fitur &amp; arsitektur, atau langsung kunjungi source code di
+            GitHub.
+          </p>
+        </div>
+
+        <div class="archive-toolbar">
+          <div class="filter-pills" id="archive-filters" role="tablist">
+            <button data-cat="all" aria-selected="true" type="button">Semua (22)</button>
+            <button data-cat="laravel" aria-selected="false" type="button">Laravel / PHP</button>
+            <button data-cat="nextjs" aria-selected="false" type="button">Next.js / TS</button>
+            <button data-cat="mobile" aria-selected="false" type="button">Flutter / Kotlin</button>
+            <button data-cat="web" aria-selected="false" type="button">Web / UI</button>
+          </div>
+
+          <div class="search-wrap">
+            <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input id="archive-search" class="search-input" type="search" placeholder="Cari nama repo atau stack..."
+              autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="archive-table-wrap">
+          <table class="archive-table">
+            <thead>
+              <tr>
+                <th data-i18n="thDate">Periode</th>
+                <th data-i18n="thRepo">Repositori</th>
+                <th data-i18n="thDesc">Deskripsi</th>
+                <th data-i18n="thStack">Stack</th>
+                <th class="th-right" data-i18n="thAction">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="archive-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         6. CONTACT & PRIVATE SUPABASE FEEDBACK SECTION
+         ========================================================= -->
+    <section id="contact" class="section contact-section">
+      <div class="container contact-grid">
+        <!-- Left: Direct Contact Card -->
+        <div class="contact-card">
+          <p class="eyebrow" data-i18n="sec05Eyebrow">05 / KONTAK &amp; KOLABORASI</p>
+          <h2 class="section-title" data-i18n="contactHeading">Mari Bangun Produk Berikutnya Bersama.</h2>
+          <p class="contact-lead" data-i18n="contactLead">
+            Tertarik merekrut untuk posisi Full-Stack / Frontend / Mobile Developer, magang industri, atau diskusi
+            proyek? Hubungi saya langsung lewat kanal berikut:
+          </p>
+
+          <div class="contact-channels">
+            <div class="channel-box">
+              <div>
+                <span class="channel-label">EMAIL LANGSUNG</span>
+                <strong id="email-text">irhammuhamad124@gmail.com</strong>
+              </div>
+              <div class="channel-btns">
+                <button id="btn-copy-email" class="btn-ghost btn-sm" type="button" data-i18n="copyBtn">Salin</button>
+                <a href="mailto:irhammuhamad124@gmail.com" class="btn-primary btn-sm">Email ↗</a>
+              </div>
+            </div>
+
+            <div class="channel-box">
+              <div>
+                <span class="channel-label">GITHUB</span>
+                <strong>github.com/starfollowme</strong>
+              </div>
+              <a href="https://github.com/starfollowme?tab=repositories" target="_blank" rel="noopener noreferrer"
+                class="btn-secondary btn-sm">Buka GitHub ↗</a>
+            </div>
+
+            <div class="channel-box">
+              <div>
+                <span class="channel-label" data-i18n="locLabel">DOMISILI</span>
+                <strong>Bandung, Jawa Barat, Indonesia</strong>
+              </div>
+              <span class="chip">WIB (UTC+7)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Embedded Private Feedback Form -->
+        <div class="feedback-box">
+          <div class="feedback-box-head">
+            <p class="eyebrow">PRIVATE FEEDBACK · DIRECT INBOX</p>
+            <h3 data-i18n="feedbackTitle">Kirim Masukan atau Pesan Privat</h3>
+            <p class="private-note">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <span data-i18n="fbPrivateNote">Pesan kamu bersifat privat dan hanya bisa dibaca oleh Muhammad Irham
+                Bachtiar.</span>
+            </p>
+          </div>
+
+          <div id="feedback-config-warn" class="feedback-warn" hidden></div>
+
+          <form id="feedback-form" class="feedback-form">
+            <div class="form-row-2">
+              <label class="field">
+                <span data-i18n="fbName">Nama</span>
+                <input id="fb-name" type="text" required minlength="2" maxlength="60" placeholder="Nama kamu..." />
+              </label>
+              <label class="field">
+                <span data-i18n="fbRole">Peran / Instansi (Opsional)</span>
+                <input id="fb-role" type="text" maxlength="60" placeholder="HRD, Tech Lead, Teman..." />
+              </label>
+            </div>
+
+            <div class="field">
+              <span data-i18n="fbRating">Rating Portofolio</span>
+              <div id="fb-stars" class="star-picker" role="radiogroup" aria-label="Rating">
+                <button type="button" data-star="1" aria-pressed="false" aria-label="1 Star">★</button>
+                <button type="button" data-star="2" aria-pressed="false" aria-label="2 Stars">★</button>
+                <button type="button" data-star="3" aria-pressed="false" aria-label="3 Stars">★</button>
+                <button type="button" data-star="4" aria-pressed="false" aria-label="4 Stars">★</button>
+                <button type="button" data-star="5" aria-pressed="true" aria-label="5 Stars">★</button>
+              </div>
+            </div>
+
+            <label class="field">
+              <span data-i18n="fbMessage">Pesan / Masukan</span>
+              <textarea id="fb-message" rows="4" required minlength="3" maxlength="500"
+                placeholder="Tulis kesan, masukan, atau tawaran kolaborasi..."></textarea>
+            </label>
+
+            <div class="form-submit-row">
+              <span id="fb-status" class="fb-status" role="status"></span>
+              <button id="fb-submit" class="btn-primary" type="submit" data-i18n="fbSubmit">Kirim Pesan Privat</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>© 2026 Muhammad Irham Bachtiar (<code>@starfollowme</code>) · Bandung, Indonesia.</p>
+      <div class="footer-links">
+        <a href="#top">Back to Top ↑</a>
+        <a href="https://github.com/starfollowme" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="mailto:irhammuhamad124@gmail.com">Email</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =========================================================
+       PROJECT ARCHITECTURE & PREVIEW MODAL
+       ========================================================= -->
   <div id="project-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
     <div class="modal-backdrop" id="project-backdrop"></div>
-    <section class="modal-panel project-panel">
+    <section class="modal-panel">
       <header class="modal-header">
         <div>
           <p class="eyebrow" id="project-modal-meta">PROJECT DOCUMENTATION</p>
@@ -125,85 +401,16 @@
         </div>
         <button id="btn-close-project" class="icon-close" type="button" aria-label="Close">✕</button>
       </header>
-      <div id="project-modal-body" class="project-modal-body"></div>
+      <div id="project-modal-body" class="modal-body"></div>
     </section>
   </div>
 
-  <!-- About & GitHub Stats Modal -->
-  <div id="about-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
-    <div class="modal-backdrop" id="about-backdrop"></div>
-    <section class="modal-panel about-panel">
-      <header class="modal-header">
-        <div>
-          <p class="eyebrow">DEVELOPER PROFILE · BANDUNG</p>
-          <h2 id="about-modal-title">Muhammad Irham Bachtiar</h2>
-        </div>
-        <button id="btn-close-about" class="icon-close" type="button" aria-label="Close">✕</button>
-      </header>
-      <div id="about-modal-body" class="about-modal-body"></div>
-    </section>
-  </div>
-
-  <!-- Private Feedback Modal (Supabase Write-Only) -->
-  <div id="feedback-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title">
-    <div class="modal-backdrop" id="feedback-backdrop"></div>
-    <section class="modal-panel feedback-panel">
-      <header class="modal-header">
-        <div>
-          <p class="eyebrow">PRIVATE FEEDBACK · DIRECT TO IRHAM</p>
-          <h2 id="feedback-modal-title" data-i18n="feedbackTitle">Kirim Feedback Privat</h2>
-        </div>
-        <button id="btn-close-feedback" class="icon-close" type="button" aria-label="Close">✕</button>
-      </header>
-      <div class="feedback-modal-body">
-        <div id="feedback-config-warn" class="feedback-warn" hidden></div>
-
-        <p style="margin:0;font-size:13px;color:var(--muted)" data-i18n="fbPrivateNote">
-          🔒 Pesan kamu bersifat privat dan hanya bisa dibaca oleh Muhammad Irham Bachtiar.
-        </p>
-
-        <form id="feedback-form" class="feedback-form">
-          <div class="feedback-row">
-            <label class="field">
-              <span data-i18n="fbName">Nama</span>
-              <input id="fb-name" type="text" required minlength="2" maxlength="60" placeholder="Nama kamu..." />
-            </label>
-            <label class="field">
-              <span data-i18n="fbRole">Peran / Asal (Opsional)</span>
-              <input id="fb-role" type="text" maxlength="60" placeholder="Recruiter, Dev, Teman..." />
-            </label>
-          </div>
-
-          <div class="field">
-            <span data-i18n="fbRating">Rating Portofolio 3D</span>
-            <div id="fb-stars" class="star-picker" role="radiogroup" aria-label="Rating">
-              <button type="button" data-star="1" aria-pressed="false">★</button>
-              <button type="button" data-star="2" aria-pressed="false">★</button>
-              <button type="button" data-star="3" aria-pressed="false">★</button>
-              <button type="button" data-star="4" aria-pressed="false">★</button>
-              <button type="button" data-star="5" aria-pressed="true">★</button>
-            </div>
-          </div>
-
-          <label class="field">
-            <span data-i18n="fbMessage">Pesan / Masukan</span>
-            <textarea id="fb-message" rows="4" required minlength="3" maxlength="500"
-              placeholder="Tulis masukan atau kesan kamu tentang portofolio ini..."></textarea>
-          </label>
-
-          <div class="feedback-submit-row">
-            <span id="fb-status" class="fb-status" role="status"></span>
-            <button id="fb-submit" class="cta-btn" type="submit" data-i18n="fbSubmit">Kirim Feedback</button>
-          </div>
-        </form>
-      </div>
-    </section>
-  </div>
-
-  <!-- Private Owner Admin Inbox Modal (open via ?admin or Ctrl+Shift+A) -->
+  <!-- =========================================================
+       PRIVATE OWNER ADMIN INBOX MODAL (?admin, /admin, or Navbar)
+       ========================================================= -->
   <div id="admin-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
     <div class="modal-backdrop" id="admin-backdrop"></div>
-    <section class="modal-panel feedback-panel">
+    <section class="modal-panel modal-panel-sm">
       <header class="modal-header">
         <div>
           <p class="eyebrow">OWNER INBOX · PRIVATE</p>
@@ -211,12 +418,10 @@
         </div>
         <button id="btn-close-admin" class="icon-close" type="button" aria-label="Close">✕</button>
       </header>
-      <div class="feedback-modal-body">
-        <!-- Login View -->
+      <div class="modal-body">
         <form id="admin-login-form" class="feedback-form">
-          <p style="margin:0;font-size:13px;color:var(--muted)">Login dengan akun admin untuk membuka & mengelola inbox
-            feedback.</p>
-          <div class="feedback-row">
+          <p class="muted-note">Login menggunakan akun admin untuk membuka &amp; mengelola pesan masuk.</p>
+          <div class="form-row-2">
             <label class="field">
               <span>Email</span>
               <input id="admin-email" type="email" required placeholder="Email admin..." autocomplete="username" />
@@ -227,34 +432,25 @@
                 autocomplete="current-password" />
             </label>
           </div>
-          <div class="feedback-submit-row">
+          <div class="form-submit-row">
             <span id="admin-login-status" class="fb-status"></span>
-            <button id="admin-login-btn" class="cta-btn" type="submit">Masuk Inbox</button>
+            <button id="admin-login-btn" class="btn-primary" type="submit">Masuk Inbox</button>
           </div>
         </form>
 
-        <!-- Inbox View -->
         <div id="admin-inbox-view" hidden>
-          <div class="hero-stats" style="margin-bottom:14px">
-            <div class="stat-box"><strong id="admin-total">0</strong><span>Total Feedback</span></div>
-            <div class="stat-box"><strong id="admin-avg">0.0 ★</strong><span>Rata-rata Rating</span></div>
-            <div class="stat-box" style="display:flex;align-items:center;justify-content:center;gap:6px">
-              <button id="btn-admin-refresh" class="pill-btn" type="button" style="padding:7px 11px">Refresh</button>
-              <button id="btn-admin-logout" class="pill-btn" type="button" style="padding:7px 11px">Logout</button>
+          <div class="admin-stats-row">
+            <div class="kpi-box"><strong id="admin-total">0</strong><span>Total Pesan</span></div>
+            <div class="kpi-box"><strong id="admin-avg">0.0 ★</strong><span>Rata-rata Rating</span></div>
+            <div class="kpi-actions">
+              <button id="btn-admin-refresh" class="btn-ghost btn-sm" type="button">Refresh</button>
+              <button id="btn-admin-logout" class="btn-ghost btn-sm" type="button">Logout</button>
             </div>
           </div>
           <div id="admin-feedback-list" class="feedback-list"></div>
         </div>
       </div>
     </section>
-  </div>
-
-  <!-- Loader -->
-  <div id="loader">
-    <div class="loader-inner">
-      <div class="loader-ring"></div>
-      <p>Entering Neo-Bandung · TokyoNight…</p>
-    </div>
   </div>
 
   <script type="module" src="/src/main.js"></script>
