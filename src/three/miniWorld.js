@@ -1,21 +1,33 @@
-// Bruno Simon-inspired Drivable 3D Mini-World Playground for Muhammad Irham Bachtiar (@starfollowme)
-// Warm desert-clay / golden-hour diorama · Custom 60 FPS arcade car physics · Rigid-body prop smashing
-// Zero external physics WASM · Real project screenshot 3D billboards · Dynamic car-centered 2048 shadows
+// Bruno Simon-inspired Drivable 3D Mini-World Island Playground for Muhammad Irham Bachtiar (@starfollowme)
+// Upgraded via /3d:
+// - Sculpted Terracotta Island + Custom GLSL Stylized Ocean & Shoreline Foam Shader
+// - RoomEnvironment PMREM PBR reflections on Cobalt Cyber-Rover, glass windshield & monuments
+// - Drag-to-Orbit + Scroll-Wheel Zoom + Click-to-Drive Autopilot Waypoint + Per-Project 3D Warps
+// - Giant Physics Soccer Ball + 3D Goal Post with Confetti Celebration + Spinning Windmill
+// - Fixed Signpost geometry & clickability, road labels, shortest-angle warp, and sloped ramp physics
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { canvasTex, rng } from './kit.js';
 
-const WORLD_LIMIT = 43.5;
+export const ISLAND_HALF = 35.5;
+const DRIVE_LIMIT = 33.2;
 
 export const ZONE_WARPS = {
-  spawn: { x: 0.4, z: 3.6, heading: 0.22, label: { id: 'Spawn Plaza', en: 'Spawn Plaza' } },
+  spawn: { x: 0.4, z: 4.2, heading: 0.18, label: { id: 'Spawn Plaza', en: 'Spawn Plaza' } },
   projects: { x: 0.4, z: -8.6, heading: 0.0, label: { id: 'Galeri Proyek', en: 'Projects Gallery' } },
-  skills: { x: 21.4, z: 2.0, heading: -Math.PI * 0.45, label: { id: 'Taman Keahlian', en: 'Skills Park' } },
-  about: { x: -19.2, z: 2.5, heading: Math.PI * 0.45, label: { id: 'Hub Tentang & SMKN 11', en: 'About & Studio Hub' } },
-  archive: { x: -7.6, z: 22.6, heading: 0.0, label: { id: 'Garasi 22 Repo', en: '22-Repo Garage' } },
-  contact: { x: 7.6, z: 22.4, heading: 0.0, label: { id: 'Kotak Pos & Kontak', en: 'Contact Postbox' } },
+  skills: { x: 21.4, z: 2.0, heading: -Math.PI * 0.48, label: { id: 'Taman Keahlian', en: 'Skills Park' } },
+  about: { x: -19.2, z: 2.5, heading: Math.PI * 0.48, label: { id: 'Hub Tentang & SMKN 11', en: 'About & Studio Hub' } },
+  archive: { x: -7.6, z: 22.6, heading: Math.PI, label: { id: 'Garasi 22 Repo', en: '22-Repo Garage' } },
+  contact: { x: 7.6, z: 22.4, heading: Math.PI, label: { id: 'Kotak Pos & Kontak', en: 'Contact Postbox' } },
 };
+
+function shortAngleDist(a0, a1) {
+  const max = Math.PI * 2;
+  const da = (a1 - a0) % max;
+  return ((2 * da) % max) - da;
+}
 
 // =========================================================================
 // PROCEDURAL 3D GEOMETRIC BLOCK LETTERS ("IRHAM")
@@ -110,29 +122,27 @@ function createBlockLetterShape(char) {
 }
 
 // =========================================================================
-// HELPER TEXTURES (GROUND, BRICKS, SIGNS, NAMEPLATES)
+// HELPER TEXTURES (GROUND, BRICKS, SIGNS, NAMEPLATES, SOCCER BALL)
 // =========================================================================
 function createClayGroundTexture() {
   return canvasTex(
     512,
     512,
     (ctx, w, h) => {
-      ctx.fillStyle = '#f1bf94';
+      ctx.fillStyle = '#f2c197';
       ctx.fillRect(0, 0, w, h);
 
       const rand = rng(42);
-      // Soft terracotta grain speckles
-      for (let i = 0; i < 4200; i++) {
+      for (let i = 0; i < 4000; i++) {
         const x = rand() * w;
         const y = rand() * h;
         const r = 0.8 + rand() * 2.2;
-        ctx.fillStyle = rand() > 0.5 ? 'rgba(255, 244, 228, 0.14)' : 'rgba(186, 108, 62, 0.11)';
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(255, 245, 232, 0.15)' : 'rgba(186, 108, 62, 0.11)';
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Subtle architectural tile seams
-      ctx.strokeStyle = 'rgba(176, 102, 58, 0.065)';
+      ctx.strokeStyle = 'rgba(176, 102, 58, 0.06)';
       ctx.lineWidth = 2;
       for (let p = 0; p < w; p += 128) {
         ctx.beginPath();
@@ -145,39 +155,25 @@ function createClayGroundTexture() {
         ctx.stroke();
       }
     },
-    { repeat: [26, 26], aniso: 8 },
+    { repeat: [18, 18], aniso: 8 },
   );
 }
 
-function createRoadStripTexture(labelText = '', arrowDir = 'up') {
+function createRoadStripTexture() {
   return canvasTex(
     512,
     1024,
     (ctx, w, h) => {
-      ctx.fillStyle = '#f8dbb9';
+      ctx.fillStyle = '#f9dec0';
       ctx.fillRect(0, 0, w, h);
 
-      // Warm terracotta border curbing
       ctx.fillStyle = '#df9a6d';
       ctx.fillRect(0, 0, 24, h);
       ctx.fillRect(w - 24, 0, 24, h);
 
-      // Crisp cream lane dashes
-      ctx.fillStyle = 'rgba(255, 250, 242, 0.85)';
+      ctx.fillStyle = 'rgba(255, 250, 242, 0.88)';
       for (let y = 36; y < h - 36; y += 116) {
         ctx.fillRect(w / 2 - 8, y, 16, 62);
-      }
-
-      if (labelText) {
-        ctx.save();
-        ctx.translate(w / 2, h * 0.5);
-        if (arrowDir === 'down') ctx.rotate(Math.PI);
-        ctx.fillStyle = '#b45c34';
-        ctx.font = '800 42px "Space Grotesk", system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(labelText, 0, 0);
-        ctx.restore();
       }
     },
     { aniso: 8 },
@@ -193,20 +189,18 @@ function createPlazaDecalTexture() {
       const cy = h / 2;
       ctx.clearRect(0, 0, w, h);
 
-      // Soft warm cream-sand roundabout disk
-      ctx.fillStyle = '#f8dbb9';
+      ctx.fillStyle = '#f9dec0';
       ctx.beginPath();
       ctx.arc(cx, cy, 480, 0, Math.PI * 2);
       ctx.fill();
 
-      // Double terracotta accent rings
       ctx.strokeStyle = '#dc8e5e';
       ctx.lineWidth = 14;
       ctx.beginPath();
       ctx.arc(cx, cy, 462, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(255, 248, 238, 0.72)';
+      ctx.strokeStyle = 'rgba(255, 248, 238, 0.78)';
       ctx.lineWidth = 6;
       ctx.setLineDash([28, 22]);
       ctx.beginPath();
@@ -214,21 +208,19 @@ function createPlazaDecalTexture() {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Ground banner directly below the 3D IRHAM letters
       ctx.fillStyle = '#2563eb';
-      const bx = cx - 260;
+      const bx = cx - 270;
       const by = cy - 42;
       ctx.beginPath();
-      ctx.roundRect(bx, by, 520, 56, 28);
+      ctx.roundRect(bx, by, 540, 56, 28);
       ctx.fill();
 
       ctx.fillStyle = '#fffaf4';
-      ctx.font = '700 24px "JetBrains Mono", monospace';
+      ctx.font = '700 23px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('@STARFOLLOWME · FULL-STACK & MOBILE', cx, by + 29);
 
-      // Signature Bruno Simon painted floor keycap hint
       const drawKey = (x, y, kw, label) => {
         ctx.fillStyle = 'rgba(139, 68, 36, 0.14)';
         ctx.beginPath();
@@ -249,9 +241,8 @@ function createPlazaDecalTexture() {
       drawKey(cx - 52, ky, 52, 'D');
       drawKey(cx + 96, ky - 26, 136, 'SHIFT');
       ctx.fillStyle = '#8b4324';
-      ctx.font = '700 18px "JetBrains Mono", monospace';
-      ctx.fillText('TURBO BOOST', cx + 96, ky + 22);
-      ctx.fillText('DRIVE & SMASH BLOCKS →', cx, ky + 76);
+      ctx.font = '700 17px "JetBrains Mono", monospace';
+      ctx.fillText('TURBO + CLICK GROUND TO DRIVE', cx + 30, ky + 74);
     },
     { aniso: 8 },
   );
@@ -264,16 +255,11 @@ function createBrickLabelTexture(label, bgHex, fgHex) {
     (ctx, w, h) => {
       ctx.fillStyle = bgHex;
       ctx.fillRect(0, 0, w, h);
-
-      // Crisp inset clay rim
-      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.24)';
       ctx.lineWidth = 8;
       ctx.strokeRect(10, 10, w - 20, h - 20);
-
-      // Top highlight gloss bar
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
       ctx.fillRect(14, 14, w - 28, 22);
-
       ctx.fillStyle = fgHex;
       const fontSize = label.length > 6 ? 34 : label.length > 4 ? 42 : 52;
       ctx.font = `800 ${fontSize}px "Space Grotesk", system-ui, sans-serif`;
@@ -292,16 +278,13 @@ function createBillboardNameplateTexture(repoName, badge, stack) {
     (ctx, w, h) => {
       ctx.fillStyle = '#18181b';
       ctx.fillRect(0, 0, w, h);
-
       ctx.fillStyle = '#38bdf8';
       ctx.font = '700 22px "JetBrains Mono", monospace';
       ctx.textBaseline = 'middle';
       ctx.fillText(badge.toUpperCase(), 28, 42);
-
       ctx.fillStyle = '#fffaf4';
       ctx.font = '800 40px "Space Grotesk", system-ui, sans-serif';
-      ctx.fillText(repoName, 28, 96);
-
+      ctx.fillText(repoName, 28, 98);
       ctx.fillStyle = '#a1a1aa';
       ctx.font = '600 22px "JetBrains Mono", monospace';
       ctx.textAlign = 'right';
@@ -318,11 +301,11 @@ function createSignPlankTexture(text, bgColor, textColor = '#fffaf4') {
     (ctx, w, h) => {
       ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
       ctx.lineWidth = 6;
       ctx.strokeRect(8, 8, w - 16, h - 16);
       ctx.fillStyle = textColor;
-      ctx.font = '800 44px "Space Grotesk", system-ui, sans-serif';
+      ctx.font = '800 42px "Space Grotesk", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, w / 2, h / 2 + 2);
@@ -337,23 +320,20 @@ function createPadTexture(title, sub, accent) {
     256,
     (ctx, w, h) => {
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(24, 24, 27, 0.72)';
+      ctx.fillStyle = 'rgba(24, 24, 27, 0.78)';
       ctx.beginPath();
       ctx.roundRect(14, 14, w - 28, h - 28, 30);
       ctx.fill();
-
       ctx.strokeStyle = accent;
       ctx.lineWidth = 10;
       ctx.stroke();
-
       ctx.fillStyle = accent;
-      ctx.font = '700 28px "JetBrains Mono", monospace';
+      ctx.font = '700 26px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(sub.toUpperCase(), w / 2, 88);
-
+      ctx.fillText(sub.toUpperCase(), w / 2, 86);
       ctx.fillStyle = '#fffaf4';
-      ctx.font = '800 44px "Space Grotesk", system-ui, sans-serif';
+      ctx.font = '800 42px "Space Grotesk", system-ui, sans-serif';
       ctx.fillText(title, w / 2, 162);
     },
     { aniso: 4 },
@@ -367,13 +347,9 @@ function createRampTexture() {
     (ctx, w, h) => {
       ctx.fillStyle = '#f59e0b';
       ctx.fillRect(0, 0, w, h);
-
-      // Side borders
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(0, 0, 34, h);
       ctx.fillRect(w - 34, 0, 34, h);
-
-      // Crisp forward chevrons
       ctx.strokeStyle = '#fffbeb';
       ctx.lineWidth = 28;
       ctx.lineCap = 'round';
@@ -390,14 +366,90 @@ function createRampTexture() {
   );
 }
 
+function createSoccerBallTexture() {
+  return canvasTex(512, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#fffaf4';
+    ctx.fillRect(0, 0, w, h);
+    const colors = ['#2563eb', '#ef4444', '#10b981', '#f59e0b'];
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fillRect(i * (w / 8), 0, w / 16, h);
+    }
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(0, h * 0.44, w, h * 0.12);
+  });
+}
+
 function createContactShadowTexture() {
   return canvasTex(128, 128, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 6, w / 2, h / 2, w / 2);
-    g.addColorStop(0, 'rgba(92, 42, 18, 0.45)');
+    g.addColorStop(0, 'rgba(92, 42, 18, 0.48)');
     g.addColorStop(0.65, 'rgba(92, 42, 18, 0.22)');
     g.addColorStop(1, 'rgba(92, 42, 18, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+  });
+}
+
+// =========================================================================
+// CUSTOM GLSL STYLIZED OCEAN & ISLAND FOAM SHADER (/3d Upgrade)
+// =========================================================================
+function createStylizedOceanMaterial(islandHalf) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uIslandHalf: { value: islandHalf },
+      uShallow: { value: new THREE.Color('#38bdf8') },
+      uDeep: { value: new THREE.Color('#0284c7') },
+      uHorizon: { value: new THREE.Color('#efb082') },
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      uniform float uTime;
+      void main() {
+        vec3 p = position;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        wp.y += sin(wp.x * 0.18 + uTime * 1.6) * 0.08 + cos(wp.z * 0.16 + uTime * 1.3) * 0.08;
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vWorldPos;
+      uniform float uTime;
+      uniform float uIslandHalf;
+      uniform vec3 uShallow;
+      uniform vec3 uDeep;
+      uniform vec3 uHorizon;
+
+      void main() {
+        // Signed distance to rounded-square island shoreline
+        vec2 q = abs(vWorldPos.xz) - vec2(uIslandHalf - 3.5);
+        float distShore = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 3.5;
+
+        // Animated water color bands
+        float wave = sin(vWorldPos.x * 0.35 + uTime * 2.1) * cos(vWorldPos.z * 0.35 - uTime * 1.7);
+        float shallowMask = 1.0 - smoothstep(0.0, 18.0, distShore);
+        vec3 col = mix(uDeep, uShallow, shallowMask);
+
+        // Sparkling sun ripples
+        float sparkle = smoothstep(0.72, 0.95, sin(vWorldPos.x * 0.9 + uTime * 2.6) * cos(vWorldPos.z * 0.85 + uTime * 2.2));
+        col += vec3(0.18, 0.25, 0.28) * sparkle * (1.0 - smoothstep(10.0, 75.0, distShore));
+
+        // Animated double shoreline foam rings hugging the terracotta island!
+        float foam1 = 1.0 - smoothstep(0.0, 0.85, abs(distShore - 0.7 - sin(uTime * 2.4 + vWorldPos.x * 0.25) * 0.35));
+        float foam2 = (1.0 - smoothstep(0.0, 0.65, abs(distShore - 2.6 - sin(uTime * 2.4 + vWorldPos.z * 0.25) * 0.4))) * 0.55;
+        float coast = step(-0.5, distShore);
+        col = mix(col, vec3(1.0, 0.98, 0.95), clamp((foam1 + foam2) * coast, 0.0, 0.92));
+
+        // Blend cleanly into warm sunset horizon fog
+        float fogDist = length(vWorldPos.xz);
+        float fogFactor = smoothstep(62.0, 148.0, fogDist);
+        col = mix(col, uHorizon, fogFactor);
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
   });
 }
 
@@ -412,6 +464,9 @@ export function createMiniWorld(
     onTelemetry = () => {},
     onPadChange = () => {},
     onTriggerPad = () => {},
+    onHoverChange = () => {},
+    onSoundEvent = () => {},
+    onGoalScored = () => {},
   } = {},
 ) {
   const renderer = new THREE.WebGLRenderer({
@@ -422,7 +477,7 @@ export function createMiniWorld(
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const getDpr = () => Math.min(window.devicePixelRatio || 1, 1.75);
@@ -431,21 +486,28 @@ export function createMiniWorld(
   const scene = new THREE.Scene();
   const FOG_COLOR = '#efb082';
   scene.background = new THREE.Color(FOG_COLOR);
-  scene.fog = new THREE.Fog(FOG_COLOR, 48, 128);
+  scene.fog = new THREE.Fog(FOG_COLOR, 62, 148);
 
-  const camera = new THREE.PerspectiveCamera(37, 1, 0.5, 220);
+  // Subtle PBR reflections for metallic car paint, chrome rims & glass
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envRT = pmrem.fromScene(new RoomEnvironment(), 0.05);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 0.38;
+  pmrem.dispose();
+
+  const camera = new THREE.PerspectiveCamera(37, 1, 0.5, 260);
 
   // ---- Golden-Hour Warm Lighting & Car-Centered 2048 Dynamic Shadow Map
-  const hemiLight = new THREE.HemisphereLight('#fff6e8', '#cf774c', 1.18);
+  const hemiLight = new THREE.HemisphereLight('#fff6e8', '#cf774c', 1.15);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight('#fff2db', 2.45);
+  const sunLight = new THREE.DirectionalLight('#fff2db', 2.35);
   sunLight.position.set(24, 34, 18);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 6;
   sunLight.shadow.camera.far = 96;
-  const shHalf = 34;
+  const shHalf = 35;
   sunLight.shadow.camera.left = -shHalf;
   sunLight.shadow.camera.right = shHalf;
   sunLight.shadow.camera.top = shHalf;
@@ -455,7 +517,7 @@ export function createMiniWorld(
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  const rimFill = new THREE.DirectionalLight('#c4b5fd', 0.45);
+  const rimFill = new THREE.DirectionalLight('#bae6fd', 0.5);
   rimFill.position.set(-22, 14, -24);
   scene.add(rimFill);
 
@@ -473,7 +535,7 @@ export function createMiniWorld(
         } else {
           const s = imgAspect / aspectTarget;
           loaded.repeat.set(1, s);
-          loaded.offset.set(0, 1 - s); // Keep top UI bar visible
+          loaded.offset.set(0, 1 - s);
         }
       }
     });
@@ -482,28 +544,73 @@ export function createMiniWorld(
     return tex;
   }
 
-  // ---- Interactive Registry (Pads, Clickables, Static Colliders)
+  // ---- Interactive Registry
   const interactivePads = [];
   const clickableMeshes = [];
-  const staticColliders = []; // { x, z, r } circular bumpers
+  const staticColliders = [];
+  const projectWarpMap = new Map();
 
   function addStaticCollider(x, z, r) {
     staticColliders.push({ x, z, r });
   }
 
   // =========================================================================
-  // 1. GROUND PLANE, PLAZA ROUNDABOUT & CARDINAL ROADS
+  // 1. SCULPTED TERRACOTTA ISLAND + CUSTOM GLSL STYLIZED OCEAN
   // =========================================================================
+  const oceanMat = createStylizedOceanMaterial(ISLAND_HALF);
+  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(340, 340, 64, 64), oceanMat);
+  oceanMesh.rotation.x = -Math.PI / 2;
+  oceanMesh.position.y = -0.62;
+  scene.add(oceanMesh);
+
+  // Beveled Terracotta Cliff Island Base
+  const cliffSlab = new THREE.Mesh(
+    new RoundedBoxGeometry(ISLAND_HALF * 2 + 1.4, 2.2, ISLAND_HALF * 2 + 1.4, 5, 0.7),
+    new THREE.MeshStandardMaterial({ color: '#c96f44', roughness: 0.86 }),
+  );
+  cliffSlab.position.y = -1.16;
+  cliffSlab.receiveShadow = true;
+  scene.add(cliffSlab);
+
+  const sandRim = new THREE.Mesh(
+    new RoundedBoxGeometry(ISLAND_HALF * 2 + 3.0, 0.65, ISLAND_HALF * 2 + 3.0, 5, 0.3),
+    new THREE.MeshStandardMaterial({ color: '#f6d8b4', roughness: 0.9 }),
+  );
+  sandRim.position.y = -0.68;
+  scene.add(sandRim);
+
+  // Main Drivable Island Top Surface (also used for Click-to-Drive raycasting!)
   const groundMat = new THREE.MeshStandardMaterial({
     map: createClayGroundTexture(),
-    roughness: 0.92,
+    roughness: 0.9,
     metalness: 0.0,
   });
-  const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(340, 340), groundMat);
+  const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(ISLAND_HALF * 2, ISLAND_HALF * 2), groundMat);
   groundMesh.rotation.x = -Math.PI / 2;
   groundMesh.position.y = 0;
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
+
+  // Click-to-Drive Waypoint Target Ripple Ring
+  const waypointGroup = new THREE.Group();
+  waypointGroup.visible = false;
+  const wpRingMat = new THREE.MeshBasicMaterial({
+    color: '#2563eb',
+    transparent: true,
+    opacity: 0.85,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const wpRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 32), wpRingMat);
+  wpRing.rotation.x = -Math.PI / 2;
+  wpRing.position.y = 0.04;
+  const wpPin = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.24, 0),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+  );
+  wpPin.position.y = 0.75;
+  waypointGroup.add(wpRing, wpPin);
+  scene.add(waypointGroup);
 
   // Plaza Roundabout Decal
   const plazaDecal = new THREE.Mesh(
@@ -522,12 +629,13 @@ export function createMiniWorld(
   plazaDecal.receiveShadow = true;
   scene.add(plazaDecal);
 
-  // Road Avenues (North, South, East, West)
-  function addRoadStrip(x, z, w, len, rotY, label, arrowDir = 'up') {
+  // Cardinal Road Avenues + Always-Upright Crisp Road Label Decals
+  const sharedRoadTex = createRoadStripTexture();
+  function addRoadStrip(x, z, w, len, rotZ, label, lx, lz) {
     const road = new THREE.Mesh(
       new THREE.PlaneGeometry(w, len),
       new THREE.MeshStandardMaterial({
-        map: createRoadStripTexture(label, arrowDir),
+        map: sharedRoadTex,
         roughness: 0.88,
         metalness: 0.0,
         polygonOffset: true,
@@ -535,17 +643,30 @@ export function createMiniWorld(
       }),
     );
     road.rotation.x = -Math.PI / 2;
-    road.rotation.z = rotY;
+    road.rotation.z = rotZ;
     road.position.set(x, 0.01, z);
     road.receiveShadow = true;
     scene.add(road);
-  }
-  addRoadStrip(0.4, -14.8, 5.2, 16.4, 0, 'PROJECTS', 'up');
-  addRoadStrip(15.2, 1.4, 4.8, 15.6, Math.PI / 2, 'SKILLS', 'up');
-  addRoadStrip(-14.8, 1.4, 4.8, 15.6, -Math.PI / 2, 'ABOUT', 'up');
-  addRoadStrip(0.2, 14.8, 5.0, 14.2, 0, '22 REPOS', 'down');
 
-  // Subtle cream court pads under the 4 zone destinations
+    if (label) {
+      const decal = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.4, 0.86),
+        new THREE.MeshBasicMaterial({
+          map: createSignPlankTexture(label, '#fffaf4', '#9a3412'),
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+        }),
+      );
+      decal.rotation.x = -Math.PI / 2;
+      decal.position.set(lx, 0.018, lz);
+      scene.add(decal);
+    }
+  }
+  addRoadStrip(0.4, -14.8, 5.2, 16.4, 0, 'PROJECTS ↑', 0.4, -7.8);
+  addRoadStrip(15.2, 1.4, 4.8, 15.6, Math.PI / 2, 'SKILLS →', 12.2, 1.4);
+  addRoadStrip(-14.8, 1.4, 4.8, 15.6, -Math.PI / 2, '← ABOUT', -11.8, 1.4);
+  addRoadStrip(0.2, 14.8, 5.0, 14.2, 0, '22 REPOS ↓', 0.2, 11.2);
+
   const courtMat = new THREE.MeshStandardMaterial({
     color: '#f6d5b2',
     roughness: 0.9,
@@ -560,29 +681,17 @@ export function createMiniWorld(
     m.receiveShadow = true;
     scene.add(m);
   }
-  addCourtPad(0.4, -17.5, 29, 17); // North Drive-In Projects Court
-  addCourtPad(25.5, 2.0, 15, 16); // East Skills Park Court
-  addCourtPad(-24.2, 1.8, 14, 14); // West About Studio Court
-  addCourtPad(0, 20.5, 24, 11); // South Garage & Contact Court
+  addCourtPad(0.4, -17.5, 29, 17);
+  addCourtPad(25.5, 2.0, 15, 16);
+  addCourtPad(-24.2, 1.8, 14, 14);
+  addCourtPad(0, 20.5, 24, 11);
 
   // =========================================================================
-  // 2. SPAWN PLAZA: GIANT 3D "IRHAM" LETTERS, SIGNPOST & JUMP RAMP
+  // 2. SPAWN PLAZA: GIANT 3D "IRHAM" LETTERS, CLICKABLE SIGNPOST & RAMPS
   // =========================================================================
-  const letterFrontMat = new THREE.MeshStandardMaterial({
-    color: '#fffaf4',
-    roughness: 0.36,
-    metalness: 0.05,
-  });
-  const letterSideMat = new THREE.MeshStandardMaterial({
-    color: '#de6b40',
-    roughness: 0.56,
-    metalness: 0.06,
-  });
-  const letterAccentSideMat = new THREE.MeshStandardMaterial({
-    color: '#2563eb',
-    roughness: 0.44,
-    metalness: 0.12,
-  });
+  const letterFrontMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.34, metalness: 0.05 });
+  const letterSideMat = new THREE.MeshStandardMaterial({ color: '#de6b40', roughness: 0.52, metalness: 0.08 });
+  const letterAccentSideMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.38, metalness: 0.16 });
 
   const nameGroup = new THREE.Group();
   const letters = ['I', 'R', 'H', 'A', 'M'];
@@ -616,20 +725,23 @@ export function createMiniWorld(
   nameGroup.rotation.y = 0.06;
   scene.add(nameGroup);
 
-  // Soft colliders across the IRHAM monument
   for (let cx = -4.2; cx <= 4.0; cx += 2.05) {
     addStaticCollider(cx, -1.75, 0.95);
   }
 
-  // ---- Directional Signpost at Spawn Plaza (-6.2, 0, 2.2)
+  // ---- Clickable Directional Signpost (Planks offset forward so pole NEVER cuts text!)
   const signpost = new THREE.Group();
-  signpost.position.set(-6.3, 0, 2.2);
+  signpost.position.set(-6.4, 0, 2.2);
   const woodMat = new THREE.MeshStandardMaterial({ color: '#7c4d32', roughness: 0.85 });
-  const postPole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 3.6, 12), woodMat);
-  postPole.position.y = 1.8;
+  const postPole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 3.7, 12), woodMat);
+  postPole.position.y = 1.85;
   postPole.castShadow = true;
   postPole.receiveShadow = true;
   signpost.add(postPole);
+
+  const postCap = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), letterFrontMat);
+  postCap.position.y = 3.75;
+  signpost.add(postCap);
 
   const postBase = new THREE.Mesh(
     new THREE.CylinderGeometry(0.45, 0.55, 0.26, 12),
@@ -641,72 +753,141 @@ export function createMiniWorld(
   signpost.add(postBase);
 
   const signSpecs = [
-    { text: 'PROJECTS ↑', y: 3.18, rotY: 0.15, color: '#2563eb' },
-    { text: 'SKILLS →', y: 2.58, rotY: -0.25, color: '#10b981' },
-    { text: '← ABOUT', y: 1.98, rotY: 0.35, color: '#f59e0b' },
-    { text: '22 REPOS ↓', y: 1.38, rotY: -0.1, color: '#8b5cf6' },
+    { text: 'PROJECTS ↑', y: 3.22, rotY: 0.16, color: '#2563eb', warp: 'projects', tip: 'Warp ke Galeri Proyek' },
+    { text: 'SKILLS →', y: 2.62, rotY: -0.2, color: '#10b981', warp: 'skills', tip: 'Warp ke Taman Skills' },
+    { text: '← ABOUT', y: 2.02, rotY: 0.28, color: '#f59e0b', warp: 'about', tip: 'Warp ke Studio Tentang' },
+    { text: '22 REPOS ↓', y: 1.42, rotY: -0.08, color: '#8b5cf6', warp: 'archive', tip: 'Warp ke Garasi 22 Repo' },
   ];
   signSpecs.forEach((sp) => {
+    const holder = new THREE.Group();
+    holder.position.y = sp.y;
+    holder.rotation.y = sp.rotY;
     const plank = new THREE.Mesh(
-      new RoundedBoxGeometry(2.35, 0.48, 0.12, 2, 0.03),
+      new RoundedBoxGeometry(2.4, 0.48, 0.14, 2, 0.03),
       [
         woodMat,
         woodMat,
         woodMat,
         woodMat,
-        new THREE.MeshStandardMaterial({ map: createSignPlankTexture(sp.text, sp.color), roughness: 0.45 }),
-        new THREE.MeshStandardMaterial({ map: createSignPlankTexture(sp.text, sp.color), roughness: 0.45 }),
+        new THREE.MeshStandardMaterial({ map: createSignPlankTexture(sp.text, sp.color), roughness: 0.4 }),
+        new THREE.MeshStandardMaterial({ map: createSignPlankTexture(sp.text, sp.color), roughness: 0.4 }),
       ],
     );
-    plank.position.y = sp.y;
-    plank.rotation.y = sp.rotY;
+    // Offset forward (+0.23m) from the wooden pole so text is 100% crisp and unobstructed!
+    plank.position.z = 0.23;
     plank.castShadow = true;
-    signpost.add(plank);
+    plank.userData.warpZone = sp.warp;
+    plank.userData.hoverTitle = sp.tip;
+    clickableMeshes.push(plank);
+    holder.add(plank);
+    signpost.add(holder);
   });
   scene.add(signpost);
-  addStaticCollider(-6.3, 2.2, 0.72);
+  addStaticCollider(-6.4, 2.2, 0.72);
 
-  // ---- Drivable Jump Ramp (-7.2, 0, -4.6)
-  const RAMP = { x: -7.2, z: -4.6, w: 3.4, len: 4.6, h: 1.02 };
-  const rampShape = new THREE.Shape();
-  rampShape.moveTo(0, 0);
-  rampShape.lineTo(RAMP.len, 0);
-  rampShape.lineTo(RAMP.len, RAMP.h);
-  rampShape.closePath();
-  const rampGeo = new THREE.ExtrudeGeometry(rampShape, { depth: RAMP.w, bevelEnabled: false });
-  rampGeo.rotateY(Math.PI / 2); // Align slope rising from south (+Z) up toward north (-Z)
-  rampGeo.translate(-RAMP.w * 0.5, 0, RAMP.len * 0.5);
+  // ---- Drivable Jump Ramps (Proper side/back blockers + smooth slope angle!)
+  const ramps = [];
+  function addJumpRamp(rx, rz, rw, rlen, rh) {
+    const rObj = { x: rx, z: rz, w: rw, len: rlen, h: rh, slope: Math.atan2(rh, rlen) };
+    ramps.push(rObj);
 
-  const rampGroup = new THREE.Group();
-  rampGroup.position.set(RAMP.x, 0, RAMP.z);
-  const rampBody = new THREE.Mesh(
-    rampGeo,
-    new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.65 }),
-  );
-  rampBody.castShadow = true;
-  rampBody.receiveShadow = true;
-  rampGroup.add(rampBody);
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0);
+    shape.lineTo(rlen, 0);
+    shape.lineTo(rlen, rh);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: rw, bevelEnabled: false });
+    geo.rotateY(Math.PI / 2);
+    geo.translate(-rw * 0.5, 0, rlen * 0.5);
 
-  // Painted chevron top deck aligned to ramp slope
-  const slopeAngle = Math.atan2(RAMP.h, RAMP.len);
-  const slopeLen = Math.hypot(RAMP.len, RAMP.h);
-  const rampDeck = new THREE.Mesh(
-    new THREE.PlaneGeometry(RAMP.w - 0.06, slopeLen),
-    new THREE.MeshStandardMaterial({
-      map: createRampTexture(),
-      roughness: 0.55,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-    }),
-  );
-  rampDeck.rotation.x = -Math.PI / 2 + slopeAngle;
-  rampDeck.position.set(0, RAMP.h * 0.5 + 0.02, 0);
-  rampDeck.receiveShadow = true;
-  rampGroup.add(rampDeck);
-  scene.add(rampGroup);
+    const grp = new THREE.Group();
+    grp.position.set(rx, 0, rz);
+    const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.65 }));
+    body.castShadow = true;
+    body.receiveShadow = true;
+    grp.add(body);
+
+    const slopeLen = Math.hypot(rlen, rh);
+    const deck = new THREE.Mesh(
+      new THREE.PlaneGeometry(rw - 0.06, slopeLen),
+      new THREE.MeshStandardMaterial({
+        map: createRampTexture(),
+        roughness: 0.52,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      }),
+    );
+    deck.rotation.x = -Math.PI / 2 + rObj.slope;
+    deck.position.set(0, rh * 0.5 + 0.02, 0);
+    deck.receiveShadow = true;
+    grp.add(deck);
+    scene.add(grp);
+  }
+  addJumpRamp(-7.2, -4.6, 3.4, 4.8, 1.05);
+  addJumpRamp(12.2, 11.5, 3.4, 4.8, 1.05);
 
   // =========================================================================
-  // 3. INTERACTIVE GLOWING FLOOR PADS HELPER
+  // 3. MINI SOCCER PLAYGROUND: KICKABLE GIANT BALL + 3D GOAL POST!
+  // =========================================================================
+  const GOAL = { x: -13.5, z: 13.8, w: 4.8, h: 2.3, d: 1.8 };
+  const goalGroup = new THREE.Group();
+  goalGroup.position.set(GOAL.x, 0, GOAL.z);
+  goalGroup.rotation.y = 0.32; // Angled toward Spawn Plaza!
+  const goalPostMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.25, metalness: 0.2 });
+  const netMat = new THREE.MeshBasicMaterial({ color: '#fffaf4', wireframe: true, transparent: true, opacity: 0.38 });
+
+  const leftP = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, GOAL.h, 12), goalPostMat);
+  leftP.position.set(-GOAL.w * 0.5, GOAL.h * 0.5, 0);
+  leftP.castShadow = true;
+  const rightP = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, GOAL.h, 12), goalPostMat);
+  rightP.position.set(GOAL.w * 0.5, GOAL.h * 0.5, 0);
+  rightP.castShadow = true;
+  const crossBar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, GOAL.w + 0.22, 12), goalPostMat);
+  crossBar.rotation.z = Math.PI / 2;
+  crossBar.position.set(0, GOAL.h, 0);
+  crossBar.castShadow = true;
+  const netBox = new THREE.Mesh(new THREE.BoxGeometry(GOAL.w - 0.1, GOAL.h - 0.1, GOAL.d, 8, 5, 4), netMat);
+  netBox.position.set(0, GOAL.h * 0.5, GOAL.d * 0.5);
+
+  const goalSign = new THREE.Mesh(
+    new RoundedBoxGeometry(2.8, 0.55, 0.14, 2, 0.03),
+    new THREE.MeshBasicMaterial({ map: createSignPlankTexture('⚽ SCORE A GOAL!', '#10b981', '#fffaf4') }),
+  );
+  goalSign.position.set(0, GOAL.h + 0.45, 0);
+  goalGroup.add(leftP, rightP, crossBar, netBox, goalSign);
+  scene.add(goalGroup);
+
+  // Post colliders on left/right goal posts
+  const gCos = Math.cos(0.32);
+  const gSin = Math.sin(0.32);
+  addStaticCollider(GOAL.x - GOAL.w * 0.5 * gCos, GOAL.z + GOAL.w * 0.5 * gSin, 0.45);
+  addStaticCollider(GOAL.x + GOAL.w * 0.5 * gCos, GOAL.z - GOAL.w * 0.5 * gSin, 0.45);
+
+  // Giant Kickable Physics Beach/Soccer Ball
+  const ballRadius = 0.78;
+  const soccerBallMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(ballRadius, 24, 18),
+    new THREE.MeshStandardMaterial({ map: createSoccerBallTexture(), roughness: 0.3, metalness: 0.08 }),
+  );
+  soccerBallMesh.castShadow = true;
+  soccerBallMesh.receiveShadow = true;
+  scene.add(soccerBallMesh);
+
+  const ball = {
+    x: -7.8,
+    y: ballRadius,
+    z: 8.6,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    homeX: -7.8,
+    homeZ: 8.6,
+    goalCooldown: 0,
+  };
+  soccerBallMesh.position.set(ball.x, ball.y, ball.z);
+
+  // =========================================================================
+  // 4. INTERACTIVE GLOWING FLOOR PADS HELPER
   // =========================================================================
   function createInteractivePad({ id, zone, x, z, w = 3.8, d = 2.1, radius = 2.7, color = '#2563eb', title, sub, type, payload, label, sublabel }) {
     const group = new THREE.Group();
@@ -735,7 +916,6 @@ export function createMiniWorld(
     ringMesh.position.y = 0.01;
     group.add(ringMesh);
 
-    // Subtle floating beacon diamond above pad corner
     const beacon = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.22, 0),
       new THREE.MeshStandardMaterial({
@@ -768,25 +948,26 @@ export function createMiniWorld(
       active: false,
     };
     padMesh.userData.pad = padObj;
+    padMesh.userData.hoverTitle = title;
     clickableMeshes.push(padMesh);
     interactivePads.push(padObj);
     return padObj;
   }
 
   // =========================================================================
-  // 4. NORTH ZONE — 6 FEATURED PROJECT 3D SHOWCASE BILLBOARDS
+  // 5. NORTH ZONE — 6 FEATURED PROJECT 3D SHOWCASE BILLBOARDS
   // =========================================================================
   const billboardSlots = [
-    { x: -9.0, z: -11.4, rotY: 0.22, accent: '#2563eb' },
+    { x: -9.2, z: -11.4, rotY: 0.22, accent: '#2563eb' },
     { x: 0.4, z: -12.4, rotY: 0.06, accent: '#0ea5e9' },
-    { x: 9.8, z: -11.4, rotY: -0.16, accent: '#10b981' },
-    { x: -9.0, z: -22.8, rotY: 0.2, accent: '#f59e0b' },
+    { x: 10.0, z: -11.4, rotY: -0.16, accent: '#10b981' },
+    { x: -9.2, z: -22.8, rotY: 0.2, accent: '#f59e0b' },
     { x: 0.4, z: -23.8, rotY: 0.06, accent: '#8b5cf6' },
-    { x: 9.8, z: -22.8, rotY: -0.16, accent: '#ec4899' },
+    { x: 10.0, z: -22.8, rotY: -0.16, accent: '#ec4899' },
   ];
 
-  const steelMat = new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.42, metalness: 0.65 });
-  const frameWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.35, metalness: 0.08 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.4, metalness: 0.68 });
+  const frameWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.32, metalness: 0.08 });
   const footingMat = new THREE.MeshStandardMaterial({ color: '#d6baa0', roughness: 0.85 });
 
   featuredProjects.slice(0, 6).forEach((proj, idx) => {
@@ -799,7 +980,6 @@ export function createMiniWorld(
     const bh = 3.9;
     const liftY = 1.25;
 
-    // Twin steel legs + concrete footings
     for (const lx of [-bw * 0.34, bw * 0.34]) {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, liftY + 0.4, 12), steelMat);
       leg.position.set(lx, (liftY + 0.4) * 0.5, -0.05);
@@ -813,14 +993,12 @@ export function createMiniWorld(
       boardGroup.add(foot);
     }
 
-    // Main rounded billboard housing
     const housing = new THREE.Mesh(new RoundedBoxGeometry(bw, bh, 0.38, 3, 0.08), frameWhiteMat);
     housing.position.set(0, liftY + bh * 0.5, 0);
     housing.castShadow = true;
     housing.receiveShadow = true;
     boardGroup.add(housing);
 
-    // Top color accent cap bar
     const topCap = new THREE.Mesh(
       new RoundedBoxGeometry(bw + 0.08, 0.18, 0.46, 2, 0.05),
       new THREE.MeshStandardMaterial({ color: slot.accent, roughness: 0.35 }),
@@ -829,7 +1007,6 @@ export function createMiniWorld(
     topCap.castShadow = true;
     boardGroup.add(topCap);
 
-    // Real Project Screenshot Panel (crisp un-tonemapped sRGB)
     const screenW = bw - 0.38;
     const screenH = bh - 1.05;
     const screenMat = new THREE.MeshBasicMaterial({
@@ -840,7 +1017,6 @@ export function createMiniWorld(
     screenMesh.position.set(0, liftY + bh * 0.5 + 0.34, 0.205);
     boardGroup.add(screenMesh);
 
-    // Bottom crisp nameplate strip
     const plateMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(screenW, 0.72),
       new THREE.MeshBasicMaterial({
@@ -851,7 +1027,6 @@ export function createMiniWorld(
     plateMesh.position.set(0, liftY + 0.56, 0.205);
     boardGroup.add(plateMesh);
 
-    // Twin overhead gallery floodlight hoods
     for (const fx of [-1.6, 1.6]) {
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.55), steelMat);
       arm.position.set(fx, liftY + bh + 0.18, 0.24);
@@ -864,16 +1039,17 @@ export function createMiniWorld(
 
     scene.add(boardGroup);
 
-    // Compute world position of the interactive ground pad directly in front of the billboard
-    const forward = new THREE.Vector3(0, 0, 3.35).applyAxisAngle(new THREE.Vector3(0, 1, 0), slot.rotY);
+    const forward = new THREE.Vector3(0, 0, 3.45).applyAxisAngle(new THREE.Vector3(0, 1, 0), slot.rotY);
+    const padX = slot.x + forward.x;
+    const padZ = slot.z + forward.z;
     const pad = createInteractivePad({
       id: `proj-${proj.repoName}`,
       zone: 'projects',
-      x: slot.x + forward.x,
-      z: slot.z + forward.z,
+      x: padX,
+      z: padZ,
       w: 3.6,
       d: 1.75,
-      radius: 2.55,
+      radius: 2.65,
       color: slot.accent,
       title: proj.repoName,
       sub: 'ENTER · INSPECT',
@@ -883,13 +1059,24 @@ export function createMiniWorld(
       sublabel: { id: 'Buka Dokumentasi Proyek', en: 'Open Project Docs' },
     });
 
-    // Make the 3D billboard housing & screen clickable too!
+    // Save exact per-project warp coordinates facing the billboard!
+    projectWarpMap.set(proj.repoName, {
+      x: padX,
+      z: padZ,
+      heading: slot.rotY,
+    });
+
     screenMesh.userData.pad = pad;
     housing.userData.pad = pad;
     plateMesh.userData.pad = pad;
+    screenMesh.userData.hoverGroup = boardGroup;
+    housing.userData.hoverGroup = boardGroup;
+    plateMesh.userData.hoverGroup = boardGroup;
+    screenMesh.userData.hoverTitle = `Buka Proyek: ${proj.repoName}`;
+    housing.userData.hoverTitle = `Buka Proyek: ${proj.repoName}`;
+    plateMesh.userData.hoverTitle = `Buka Proyek: ${proj.repoName}`;
     clickableMeshes.push(screenMesh, housing, plateMesh);
 
-    // Colliders on the billboard posts
     const leftPost = new THREE.Vector3(-bw * 0.34, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), slot.rotY);
     const rightPost = new THREE.Vector3(bw * 0.34, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), slot.rotY);
     addStaticCollider(slot.x + leftPost.x, slot.z + leftPost.z, 0.9);
@@ -897,7 +1084,7 @@ export function createMiniWorld(
   });
 
   // =========================================================================
-  // 5. EAST ZONE — TECH STACK & SKILLS PARK (4 MONUMENT TOWERS)
+  // 6. EAST ZONE — TECH STACK & SKILLS PARK + SPINNING WINDMILL
   // =========================================================================
   const animatedOrnaments = [];
 
@@ -929,7 +1116,6 @@ export function createMiniWorld(
     const tg = new THREE.Group();
     tg.position.set(tc.x, 0, tc.z);
 
-    // Terracotta plinth
     const plinth = new THREE.Mesh(
       new RoundedBoxGeometry(2.6, 0.46, 2.6, 3, 0.08),
       new THREE.MeshStandardMaterial({ color: '#fff8ef', roughness: 0.5 }),
@@ -939,17 +1125,16 @@ export function createMiniWorld(
     plinth.receiveShadow = true;
     tg.add(plinth);
 
-    // Colored tower column
-    const colMat = new THREE.MeshStandardMaterial({ color: tc.color, roughness: 0.35, metalness: 0.14 });
+    const colMat = new THREE.MeshStandardMaterial({ color: tc.color, roughness: 0.32, metalness: 0.18 });
     const col = new THREE.Mesh(new RoundedBoxGeometry(1.45, tc.h, 1.45, 3, 0.14), colMat);
     col.position.y = 0.46 + tc.h * 0.5;
     col.castShadow = true;
     col.receiveShadow = true;
     col.userData.pad = skillsPad;
+    col.userData.hoverTitle = `Buka Domain: ${tc.name}`;
     clickableMeshes.push(col);
     tg.add(col);
 
-    // Floating top emblem sculpture
     const topper = new THREE.Group();
     topper.position.y = 0.46 + tc.h + 1.05;
     if (tc.kind === 'frontend') {
@@ -966,10 +1151,7 @@ export function createMiniWorld(
       }
     } else if (tc.kind === 'mobile') {
       const phone = new THREE.Mesh(new RoundedBoxGeometry(0.75, 1.38, 0.14, 3, 0.06), steelMat);
-      const scr = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.62, 1.2),
-        new THREE.MeshBasicMaterial({ color: '#6ee7b7' }),
-      );
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.2), new THREE.MeshBasicMaterial({ color: '#6ee7b7' }));
       scr.position.z = 0.075;
       phone.castShadow = true;
       topper.add(phone, scr);
@@ -981,7 +1163,6 @@ export function createMiniWorld(
     tg.add(topper);
     animatedOrnaments.push({ mesh: topper, baseY: topper.position.y, phase: i * 1.4, spin: 0.9 });
 
-    // Front tower label plaque
     const plaque = new THREE.Mesh(
       new THREE.PlaneGeometry(2.1, 0.56),
       new THREE.MeshBasicMaterial({ map: createSignPlankTexture(tc.name, '#18181b', tc.color) }),
@@ -993,8 +1174,45 @@ export function createMiniWorld(
     addStaticCollider(tc.x, tc.z, 1.65);
   });
 
+  // Animated Terracotta Windmill on Scenic North-East Ridge
+  const windmill = new THREE.Group();
+  windmill.position.set(20.2, 0, -14.5);
+  windmill.rotation.y = -0.45;
+  const wmTower = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.85, 1.45, 5.6, 8),
+    new THREE.MeshStandardMaterial({ color: '#fff8ef', roughness: 0.6 }),
+  );
+  wmTower.position.y = 2.8;
+  wmTower.castShadow = true;
+  wmTower.receiveShadow = true;
+  const wmRoof = new THREE.Mesh(
+    new THREE.ConeGeometry(1.12, 1.25, 8),
+    new THREE.MeshStandardMaterial({ color: '#de6b40', roughness: 0.55 }),
+  );
+  wmRoof.position.y = 6.2;
+  wmRoof.castShadow = true;
+  const wmRotor = new THREE.Group();
+  wmRotor.position.set(0, 4.9, 0.96);
+  const wmHub = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), steelMat);
+  wmRotor.add(wmHub);
+  for (let b = 0; b < 4; b++) {
+    const bladePivot = new THREE.Group();
+    bladePivot.rotation.z = (b * Math.PI) / 2;
+    const blade = new THREE.Mesh(
+      new RoundedBoxGeometry(0.42, 2.5, 0.08, 2, 0.02),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.45 }),
+    );
+    blade.position.y = 1.4;
+    blade.castShadow = true;
+    bladePivot.add(blade);
+    wmRotor.add(bladePivot);
+  }
+  windmill.add(wmTower, wmRoof, wmRotor);
+  scene.add(windmill);
+  addStaticCollider(20.2, -14.5, 1.65);
+
   // =========================================================================
-  // 6. WEST ZONE — ABOUT & SMKN 11 BANDUNG STUDIO PAVILION
+  // 7. WEST ZONE — ABOUT & SMKN 11 BANDUNG STUDIO PAVILION
   // =========================================================================
   const aboutPad = createInteractivePad({
     id: 'zone-about',
@@ -1017,7 +1235,6 @@ export function createMiniWorld(
   studioGroup.position.set(-26.4, 0, 1.2);
   studioGroup.rotation.y = 0.25;
 
-  // Warm cream architectural pavilion body
   const studioWalls = new THREE.Mesh(
     new RoundedBoxGeometry(6.2, 3.4, 4.6, 3, 0.14),
     new THREE.MeshStandardMaterial({ color: '#fff8ef', roughness: 0.55 }),
@@ -1026,10 +1243,10 @@ export function createMiniWorld(
   studioWalls.castShadow = true;
   studioWalls.receiveShadow = true;
   studioWalls.userData.pad = aboutPad;
+  studioWalls.userData.hoverTitle = 'Buka Profil & SMKN 11 Bandung';
   clickableMeshes.push(studioWalls);
   studioGroup.add(studioWalls);
 
-  // Slanted terracotta studio roof
   const roof = new THREE.Mesh(
     new RoundedBoxGeometry(6.9, 0.42, 5.3, 3, 0.1),
     new THREE.MeshStandardMaterial({ color: '#d96b43', roughness: 0.62 }),
@@ -1039,7 +1256,6 @@ export function createMiniWorld(
   roof.castShadow = true;
   studioGroup.add(roof);
 
-  // Glowing studio bay window
   const studioWin = new THREE.Mesh(
     new RoundedBoxGeometry(2.8, 1.45, 0.12, 2, 0.04),
     new THREE.MeshStandardMaterial({
@@ -1052,7 +1268,6 @@ export function createMiniWorld(
   studioWin.position.set(1.2, 1.75, 2.3);
   studioGroup.add(studioWin);
 
-  // Studio front door
   const door = new THREE.Mesh(
     new RoundedBoxGeometry(1.1, 2.1, 0.12, 2, 0.04),
     new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.45 }),
@@ -1060,7 +1275,6 @@ export function createMiniWorld(
   door.position.set(-1.6, 1.05, 2.3);
   studioGroup.add(door);
 
-  // Marquee Sign: SMKN 11 BANDUNG
   const smkSign = new THREE.Mesh(
     new RoundedBoxGeometry(4.8, 0.86, 0.2, 2, 0.05),
     [
@@ -1076,7 +1290,6 @@ export function createMiniWorld(
   smkSign.castShadow = true;
   studioGroup.add(smkSign);
 
-  // Rotating rooftop code dish
   const dishGroup = new THREE.Group();
   dishGroup.position.set(-2.0, 4.1, -1.2);
   const dishStem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.7, 10), steelMat);
@@ -1090,7 +1303,6 @@ export function createMiniWorld(
   studioGroup.add(dishGroup);
   animatedOrnaments.push({ mesh: dishGroup, baseY: 4.1, phase: 0, spin: 0.7, noBob: true });
 
-  // Mini GitHub Profile Stand right next to studio
   const ghStand = new THREE.Group();
   ghStand.position.set(4.5, 0, 2.1);
   ghStand.rotation.y = -0.35;
@@ -1103,6 +1315,7 @@ export function createMiniWorld(
   );
   ghImg.position.set(0, 1.65, 0.12);
   ghImg.userData.pad = aboutPad;
+  ghImg.userData.hoverTitle = 'Buka Profil GitHub @starfollowme';
   clickableMeshes.push(ghImg);
   const ghPost = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.85, 10), steelMat);
   ghPost.position.y = 0.42;
@@ -1113,7 +1326,7 @@ export function createMiniWorld(
   addStaticCollider(-26.4, 1.2, 3.6);
 
   // =========================================================================
-  // 7. SOUTH ZONE — 22-REPO GARAGE & CONTACT POSTBOX (FACING +Z CAMERA)
+  // 8. SOUTH ZONE — 22-REPO GARAGE & CONTACT POSTBOX
   // =========================================================================
   const archivePad = createInteractivePad({
     id: 'zone-archive',
@@ -1132,7 +1345,6 @@ export function createMiniWorld(
     sublabel: { id: 'Cari & Filter Katalog GitHub', en: 'Search & Filter Repository Catalog' },
   });
 
-  // 22-Repo Garage Building (facing +Z so shutter & rooftop sign face the isometric camera!)
   const garage = new THREE.Group();
   garage.position.set(-7.6, 0, 17.4);
 
@@ -1144,6 +1356,7 @@ export function createMiniWorld(
   gBody.castShadow = true;
   gBody.receiveShadow = true;
   gBody.userData.pad = archivePad;
+  gBody.userData.hoverTitle = 'Buka Katalog 22 Repositori';
   clickableMeshes.push(gBody);
   garage.add(gBody);
 
@@ -1155,7 +1368,6 @@ export function createMiniWorld(
   gRoof.castShadow = true;
   garage.add(gRoof);
 
-  // Roll-up shutter door facing south (+Z) toward pad & isometric camera
   const shutter = new THREE.Mesh(
     new RoundedBoxGeometry(3.8, 2.35, 0.14, 2, 0.03),
     new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.45, metalness: 0.4 }),
@@ -1163,7 +1375,6 @@ export function createMiniWorld(
   shutter.position.set(0, 1.2, 2.2);
   garage.add(shutter);
 
-  // Violet striped garage awning
   const awning = new THREE.Mesh(
     new RoundedBoxGeometry(4.4, 0.2, 1.0, 2, 0.04),
     new THREE.MeshStandardMaterial({ color: '#8b5cf6', roughness: 0.45 }),
@@ -1191,7 +1402,6 @@ export function createMiniWorld(
   scene.add(garage);
   addStaticCollider(-7.6, 17.4, 3.4);
 
-  // ---- Contact Postbox & Private Feedback Kiosk
   const contactPad = createInteractivePad({
     id: 'zone-contact',
     zone: 'contact',
@@ -1226,20 +1436,19 @@ export function createMiniWorld(
   pbPillar.castShadow = true;
   postbox.add(pbPillar);
 
-  const cobaltBoxMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.3, metalness: 0.2 });
+  const cobaltBoxMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.28, metalness: 0.24 });
   const pbMain = new THREE.Mesh(new RoundedBoxGeometry(1.7, 1.3, 2.5, 4, 0.32), cobaltBoxMat);
   pbMain.position.y = 2.65;
   pbMain.castShadow = true;
   pbMain.userData.pad = contactPad;
+  pbMain.userData.hoverTitle = 'Buka Kontak & Kirim Feedback Privat';
   clickableMeshes.push(pbMain);
   postbox.add(pbMain);
 
-  // White mail slot flap on south (+Z) face
   const mailSlot = new THREE.Mesh(new RoundedBoxGeometry(1.12, 0.22, 0.14, 2, 0.04), frameWhiteMat);
   mailSlot.position.set(0, 2.8, 1.24);
   postbox.add(mailSlot);
 
-  // Animated red postal flag on the right side
   const flagPivot = new THREE.Group();
   flagPivot.position.set(0.92, 2.55, 0.35);
   const flagRod = new THREE.Mesh(
@@ -1255,7 +1464,6 @@ export function createMiniWorld(
   flagPivot.add(flagRod, flagTip);
   postbox.add(flagPivot);
 
-  // Floating white envelope emblem above postbox
   const envMesh = new THREE.Mesh(new RoundedBoxGeometry(1.2, 0.8, 0.12, 2, 0.03), frameWhiteMat);
   envMesh.position.y = 4.3;
   envMesh.castShadow = true;
@@ -1266,7 +1474,7 @@ export function createMiniWorld(
   addStaticCollider(7.6, 17.4, 1.85);
 
   // =========================================================================
-  // 8. STYLIZED LOW-POLY CLAY TREES, ROCKS & PERIMETER BOLLARDS
+  // 9. STYLIZED LOW-POLY TREES, ROCKS & ISLAND SHORELINE BOLLARDS
   // =========================================================================
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#8a583b', roughness: 0.88 });
   const foliagePalette = [
@@ -1289,7 +1497,6 @@ export function createMiniWorld(
 
     const mat = foliagePalette[style % foliagePalette.length];
     if (style % 2 === 0) {
-      // Layered low-poly pine
       const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.18, 1.75, 7), mat);
       c1.position.y = 1.95;
       c1.castShadow = true;
@@ -1299,7 +1506,6 @@ export function createMiniWorld(
       c2.castShadow = true;
       g.add(c1, c2);
     } else {
-      // Soft rounded lollipop clay tree
       const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1), mat);
       crown.position.y = 2.15;
       crown.scale.set(1.05, 1.15, 1.05);
@@ -1312,47 +1518,40 @@ export function createMiniWorld(
   }
 
   const treeSpots = [
-    // Framing Spawn Plaza gently on outer left/right (never blocking camera-to-car!)
     [-12.2, 5.2, 1.05, 0],
     [-14.2, -3.5, 1.18, 1],
     [-11.8, -6.8, 0.92, 3],
     [13.4, -4.6, 1.1, 0],
     [14.2, 6.2, 1.0, 1],
     [11.8, 8.8, 0.88, 3],
-    // North Gallery border
     [-16.2, -13.5, 1.2, 2],
     [-16.8, -22.5, 1.05, 0],
     [16.6, -14.2, 1.15, 1],
     [16.8, -23.5, 1.0, 3],
     [-6.5, -29.8, 1.25, 0],
     [6.8, -29.8, 1.15, 2],
-    // East Skills Park border
     [22.4, -9.2, 1.1, 1],
-    [34.2, -6.4, 1.25, 0],
-    [35.0, 7.6, 1.15, 3],
+    [32.2, -6.4, 1.25, 0],
+    [32.5, 7.6, 1.15, 3],
     [22.8, 12.6, 1.0, 2],
-    // West About Hub border
     [-22.5, -7.8, 1.15, 3],
-    [-33.5, -4.8, 1.25, 0],
-    [-33.2, 8.2, 1.1, 1],
+    [-31.8, -4.8, 1.25, 0],
+    [-31.6, 8.2, 1.1, 1],
     [-21.2, 10.6, 0.95, 2],
-    // South Garage & Contact border
-    [-14.8, 22.8, 1.15, 0],
-    [-13.5, 15.2, 0.9, 1],
+    [-19.2, 22.8, 1.15, 0],
     [14.8, 22.8, 1.15, 3],
-    [14.2, 14.8, 0.92, 2],
+    [15.8, 15.8, 0.92, 2],
     [0.2, 28.5, 1.2, 0],
   ];
   treeSpots.forEach(([tx, tz, sc, st]) => addStylizedTree(tx, tz, sc, st));
 
-  // Decorative smooth clay boulders
   const rockMat = new THREE.MeshStandardMaterial({ color: '#d8a484', roughness: 0.86 });
   const rockSpots = [
     [-10.2, 6.8, 0.72],
     [12.4, -7.2, 0.65],
     [-16.4, -8.5, 0.85],
     [18.2, 9.2, 0.78],
-    [-15.8, 19.4, 0.8],
+    [-20.8, 19.4, 0.8],
     [14.6, 18.8, 0.7],
   ];
   rockSpots.forEach(([rx, rz, rs], i) => {
@@ -1367,25 +1566,21 @@ export function createMiniWorld(
   });
 
   // =========================================================================
-  // 9. INTERACTIVE PHYSICS-COLLIDABLE PROPS (12 SKILL BRICKS + 6 CONES)
+  // 10. INTERACTIVE PHYSICS-COLLIDABLE PROPS (12 SKILL BRICKS + 6 CONES)
   // =========================================================================
   const dynamicProps = [];
 
   const brickDefs = [
-    // Base row (4)
     { label: 'NEXT', bg: '#18181b', fg: '#ffffff', col: 0, row: 0 },
     { label: 'TS', bg: '#2563eb', fg: '#ffffff', col: 1, row: 0 },
     { label: 'PHP', bg: '#6366f1', fg: '#ffffff', col: 2, row: 0 },
     { label: 'DART', bg: '#0284c7', fg: '#ffffff', col: 3, row: 0 },
-    // Row 2 (3)
     { label: 'LARAVEL', bg: '#ef4444', fg: '#ffffff', col: 0.5, row: 1 },
     { label: 'FLUTTER', bg: '#0ea5e9', fg: '#ffffff', col: 1.5, row: 1 },
     { label: 'KOTLIN', bg: '#7c3aed', fg: '#ffffff', col: 2.5, row: 1 },
-    // Row 3 (3)
     { label: 'SQL', bg: '#f59e0b', fg: '#18181b', col: 0.5, row: 2 },
     { label: 'REACT', bg: '#06b6d4', fg: '#0f172a', col: 1.5, row: 2 },
     { label: 'TAILWIND', bg: '#14b8a6', fg: '#ffffff', col: 2.5, row: 2 },
-    // Top Row (2)
     { label: 'GIT', bg: '#ea580c', fg: '#ffffff', col: 1.0, row: 3 },
     { label: 'WEBGL', bg: '#10b981', fg: '#ffffff', col: 2.0, row: 3 },
   ];
@@ -1395,7 +1590,6 @@ export function createMiniWorld(
   const brickD = 0.72;
   const brickGeo = new RoundedBoxGeometry(brickW, brickH, brickD, 2, 0.06);
 
-  // Angle the 12-brick skill wall slightly toward the isometric camera right near Spawn Plaza!
   const wallOriginX = 6.9;
   const wallOriginZ = 0.4;
   const wallAngle = -0.32;
@@ -1404,8 +1598,8 @@ export function createMiniWorld(
 
   brickDefs.forEach((b) => {
     const faceTex = createBrickLabelTexture(b.label, b.bg, b.fg);
-    const sideMat = new THREE.MeshStandardMaterial({ color: b.bg, roughness: 0.42, metalness: 0.08 });
-    const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.36, metalness: 0.06 });
+    const sideMat = new THREE.MeshStandardMaterial({ color: b.bg, roughness: 0.38, metalness: 0.1 });
+    const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.34, metalness: 0.08 });
     const mesh = new THREE.Mesh(brickGeo, [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -1445,7 +1639,6 @@ export function createMiniWorld(
     });
   });
 
-  // 6 Bowling-Triangle Traffic Cones right in the approach path near Spawn Plaza
   const coneOrangeMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.48 });
   const coneWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.38 });
   const coneCoords = [
@@ -1513,47 +1706,58 @@ export function createMiniWorld(
       p.mesh.position.set(p.x, p.y, p.z);
       p.mesh.rotation.set(0, p.ry, 0);
     }
+    ball.x = ball.homeX;
+    ball.y = ballRadius;
+    ball.z = ball.homeZ;
+    ball.vx = ball.vy = ball.vz = 0;
+    soccerBallMesh.position.set(ball.x, ball.y, ball.z);
   }
 
   // =========================================================================
-  // 10. SCULPTED DRIVABLE 3D MINI CYBER-ROVER / SPORTS BUGGY
+  // 11. SCULPTED DRIVABLE 3D MINI CYBER-ROVER (PBR CLEARCOAT + HORN PULSE)
   // =========================================================================
   const carRoot = new THREE.Group();
   const chassisGroup = new THREE.Group();
   carRoot.add(chassisGroup);
 
-  const cobaltCarMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.28, metalness: 0.24 });
-  const cobaltDarkMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.32, metalness: 0.22 });
-  const darkMetalMat = new THREE.MeshStandardMaterial({ color: '#1e2433', roughness: 0.45, metalness: 0.55 });
-  const rollCageMat = new THREE.MeshStandardMaterial({ color: '#181c26', roughness: 0.5, metalness: 0.4 });
-  const windshieldMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.12, metalness: 0.72 });
-  const stripeWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.35 });
+  const cobaltCarMat = new THREE.MeshPhysicalMaterial({
+    color: '#2563eb',
+    roughness: 0.22,
+    metalness: 0.32,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.14,
+  });
+  const cobaltDarkMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.3, metalness: 0.28 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: '#1e2433', roughness: 0.42, metalness: 0.62 });
+  const rollCageMat = new THREE.MeshStandardMaterial({ color: '#181c26', roughness: 0.48, metalness: 0.45 });
+  const windshieldMat = new THREE.MeshPhysicalMaterial({
+    color: '#0f172a',
+    roughness: 0.06,
+    metalness: 0.78,
+    clearcoat: 1.0,
+  });
+  const stripeWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.3 });
 
-  // Lower skid chassis
   const skid = new THREE.Mesh(new RoundedBoxGeometry(1.52, 0.24, 2.74, 3, 0.06), darkMetalMat);
   skid.position.set(0, 0.42, 0);
   skid.castShadow = true;
   chassisGroup.add(skid);
 
-  // Main rounded cobalt body
   const bodyMesh = new THREE.Mesh(new RoundedBoxGeometry(1.66, 0.5, 2.66, 4, 0.14), cobaltCarMat);
   bodyMesh.position.set(0, 0.68, 0.02);
   bodyMesh.castShadow = true;
   bodyMesh.receiveShadow = true;
   chassisGroup.add(bodyMesh);
 
-  // Crisp white racing hood stripe
   const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 1.2), stripeWhiteMat);
   stripe.position.set(0, 0.935, -0.68);
   chassisGroup.add(stripe);
 
-  // Sculpted front nose hood slope + cyan grille slit
   const hoodScoop = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.14, 0.65, 2, 0.04), cobaltDarkMat);
   hoodScoop.position.set(0, 0.96, -0.64);
   hoodScoop.castShadow = true;
   chassisGroup.add(hoodScoop);
 
-  // Front bull-bar & rear bumper
   const frontBumper = new THREE.Mesh(new RoundedBoxGeometry(1.74, 0.22, 0.22, 2, 0.06), darkMetalMat);
   frontBumper.position.set(0, 0.48, -1.36);
   frontBumper.castShadow = true;
@@ -1564,7 +1768,6 @@ export function createMiniWorld(
   rearBumper.castShadow = true;
   chassisGroup.add(rearBumper);
 
-  // Cabin base & tinted angled windshield
   const cabinBase = new THREE.Mesh(new RoundedBoxGeometry(1.36, 0.46, 1.38, 3, 0.1), darkMetalMat);
   cabinBase.position.set(0, 1.06, 0.16);
   cabinBase.castShadow = true;
@@ -1575,7 +1778,6 @@ export function createMiniWorld(
   windshield.rotation.x = -0.45;
   chassisGroup.add(windshield);
 
-  // Matte Dark Roll-Cage Bars + Roof Rack
   const cagePosts = [
     [-0.62, 1.24, -0.38, -0.22],
     [0.62, 1.24, -0.38, -0.22],
@@ -1590,67 +1792,52 @@ export function createMiniWorld(
     chassisGroup.add(bar);
   });
 
-  // Roof frame + rack bars
   const roofFrame = new THREE.Mesh(new RoundedBoxGeometry(1.32, 0.09, 1.16, 2, 0.03), rollCageMat);
   roofFrame.position.set(0, 1.52, 0.22);
   roofFrame.castShadow = true;
   chassisGroup.add(roofFrame);
 
-  // Miniature colorful cargo crates strapped to the roof rack
   const crateA = new THREE.Mesh(
-    new RoundedBoxGeometry(0.56, 0.24, 0.48, 2, 0.04),
-    new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.45 }),
+    new RoundedBoxGeometry(0.46, 0.28, 0.42, 2, 0.04),
+    new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.48 }),
   );
-  crateA.position.set(-0.28, 1.66, 0.22);
+  crateA.position.set(-0.26, 1.7, 0.18);
   crateA.castShadow = true;
-  const crateB = new THREE.Mesh(
-    new RoundedBoxGeometry(0.46, 0.2, 0.44, 2, 0.04),
-    new THREE.MeshStandardMaterial({ color: '#10b981', roughness: 0.45 }),
-  );
-  crateB.position.set(0.3, 1.64, 0.28);
-  crateB.castShadow = true;
-  chassisGroup.add(crateA, crateB);
+  chassisGroup.add(crateA);
 
-  // Whip antenna that reacts dynamically to acceleration & turns!
-  const antennaPivot = new THREE.Group();
-  antennaPivot.position.set(-0.56, 1.52, 0.72);
-  const antRod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.024, 0.95, 6), darkMetalMat);
-  antRod.position.y = 0.47;
-  const antTip = new THREE.Mesh(
-    new THREE.SphereGeometry(0.06, 10, 10),
-    new THREE.MeshStandardMaterial({ color: '#facc15', emissive: '#f59e0b', emissiveIntensity: 0.8 }),
+  const crateB = new THREE.Mesh(
+    new RoundedBoxGeometry(0.42, 0.24, 0.38, 2, 0.04),
+    new THREE.MeshStandardMaterial({ color: '#10b981', roughness: 0.48 }),
   );
-  antTip.position.y = 0.96;
+  crateB.position.set(0.26, 1.68, 0.24);
+  crateB.castShadow = true;
+  chassisGroup.add(crateB);
+
+  const antennaPivot = new THREE.Group();
+  antennaPivot.position.set(-0.56, 1.54, 0.66);
+  const antRod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.86, 6), steelMat);
+  antRod.position.y = 0.43;
+  const antTip = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 8, 8),
+    new THREE.MeshBasicMaterial({ color: '#fbbf24' }),
+  );
+  antTip.position.y = 0.88;
   antennaPivot.add(antRod, antTip);
   chassisGroup.add(antennaPivot);
 
-  // Warm Glowing Headlights + Subtle Light Cones
   const headlightMat = new THREE.MeshStandardMaterial({
     color: '#fef9c3',
     emissive: '#fde047',
-    emissiveIntensity: 2.0,
+    emissiveIntensity: 1.8,
     roughness: 0.15,
   });
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: '#fef3c7',
-    transparent: true,
-    opacity: 0.14,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
   for (const hx of [-0.54, 0.54]) {
-    const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.08, 14), headlightMat);
+    const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 14), headlightMat);
     hl.rotation.x = Math.PI / 2;
-    hl.position.set(hx, 0.72, -1.33);
+    hl.position.set(hx, 0.72, -1.34);
     chassisGroup.add(hl);
-
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.2, 12, 1, true), beamMat);
-    beam.rotation.x = -Math.PI / 2;
-    beam.position.set(hx, 0.64, -2.42);
-    chassisGroup.add(beam);
   }
 
-  // Dynamic Red Tail Brake Lights
   const brakeLightMat = new THREE.MeshStandardMaterial({
     color: '#ef4444',
     emissive: '#ef4444',
@@ -1663,7 +1850,19 @@ export function createMiniWorld(
     chassisGroup.add(tl);
   }
 
-  // Dual Rear Exhaust Pipes + Turbo Boost Flames
+  // Horn Expanding Sonic Ring above Roof
+  const hornRingMat = new THREE.MeshBasicMaterial({
+    color: '#fde047',
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+  });
+  const hornRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.52, 32), hornRingMat);
+  hornRing.rotation.x = -Math.PI / 2;
+  hornRing.position.set(0, 1.9, 0);
+  chassisGroup.add(hornRing);
+  let hornAnim = 0;
+
   const turboFlames = [];
   const outerFlameMat = new THREE.MeshBasicMaterial({ color: '#f97316', transparent: true, opacity: 0.88 });
   const innerFlameMat = new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.95 });
@@ -1688,10 +1887,9 @@ export function createMiniWorld(
     turboFlames.push(flameGroup);
   }
 
-  // 4 Independently Steering & Spinning Chunky Wheels
-  const tireMat = new THREE.MeshStandardMaterial({ color: '#1b1f29', roughness: 0.85 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.32, metalness: 0.45 });
-  const hubMat = new THREE.MeshStandardMaterial({ color: '#3b82f6', roughness: 0.3, metalness: 0.4 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: '#1b1f29', roughness: 0.82 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.25, metalness: 0.65 });
+  const hubMat = new THREE.MeshStandardMaterial({ color: '#3b82f6', roughness: 0.28, metalness: 0.5 });
 
   const wheelRadius = 0.41;
   const wheels = [];
@@ -1716,7 +1914,6 @@ export function createMiniWorld(
     rim.rotation.z = Math.PI / 2;
     spinGroup.add(rim);
 
-    // Cross spokes so wheel spinning is unmistakably visible!
     const spokeA = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.06, 0.4), darkMetalMat);
     const spokeB = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.4, 0.06), darkMetalMat);
     spinGroup.add(spokeA, spokeB);
@@ -1730,7 +1927,6 @@ export function createMiniWorld(
     wheels.push({ pivot, spinGroup, front: wd.front });
   });
 
-  // Soft contact shadow directly underneath car
   const carContactShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(2.8, 3.8),
     new THREE.MeshBasicMaterial({
@@ -1746,15 +1942,15 @@ export function createMiniWorld(
   scene.add(carRoot);
 
   // =========================================================================
-  // 11. POOLED TIRE DUST & TURBO / IMPACT PARTICLES
+  // 12. POOLED TIRE DUST, TURBO & CONFETTI PARTICLES
   // =========================================================================
-  const MAX_PARTICLES = 70;
+  const MAX_PARTICLES = 96;
   const particleGeo = new THREE.IcosahedronGeometry(0.22, 0);
   const particles = [];
   for (let i = 0; i < MAX_PARTICLES; i++) {
     const mat = new THREE.MeshStandardMaterial({
       color: '#f8e0c4',
-      roughness: 0.9,
+      roughness: 0.85,
       transparent: true,
       opacity: 0,
     });
@@ -1776,13 +1972,13 @@ export function createMiniWorld(
     p.maxLife = maxLife;
     p.scale0 = scale0;
     p.mat.color.set(colorHex);
-    p.mat.opacity = 0.72;
+    p.mat.opacity = 0.82;
     p.mesh.scale.setScalar(scale0);
     p.mesh.visible = true;
   }
 
   // =========================================================================
-  // 12. CAR STATE, INPUTS, WARP AUTOPILOT & RAYCASTING
+  // 13. CAR STATE, ORBIT/ZOOM CAMERA, CLICK-TO-DRIVE & RAYCASTING
   // =========================================================================
   const car = {
     x: ZONE_WARPS.spawn.x,
@@ -1813,21 +2009,42 @@ export function createMiniWorld(
   let activePad = null;
   let currentZoneKey = 'spawn';
   let warpAnim = null;
+  let autoDriveTarget = null; // { x, z } for Click-to-Drive!
 
-  // Smooth Isometric Camera State
-  const CAM_BASE_OFFSET = new THREE.Vector3(9.4, 13.4, 17.8);
-  const camPos = new THREE.Vector3(car.x + CAM_BASE_OFFSET.x, CAM_BASE_OFFSET.y, car.z + CAM_BASE_OFFSET.z);
-  const camLook = new THREE.Vector3(car.x, 0.7, car.z - 2.6);
+  // User Orbit & Zoom Camera Modifiers
+  let camYaw = 0.48; // Default classic Bruno Simon isometric azimuth
+  let camPitch = 0.62; // Default isometric elevation
+  let camDist = 20.4; // Zoomable distance (12.5 .. 32.0)
+
+  const camPos = new THREE.Vector3();
+  const camLook = new THREE.Vector3(car.x, 0.72, car.z - 1.8);
+
+  function computeCameraOffset(dist, yaw, pitch) {
+    const horiz = Math.cos(pitch) * dist;
+    return {
+      ox: Math.sin(yaw) * horiz,
+      oy: Math.sin(pitch) * dist,
+      oz: Math.cos(yaw) * horiz,
+    };
+  }
+  const initOff = computeCameraOffset(camDist, camYaw, camPitch);
+  camPos.set(car.x + initOff.ox, initOff.oy, car.z + initOff.oz);
   camera.position.copy(camPos);
   camera.lookAt(camLook);
 
-  // Sync car transform immediately for Frame 0
   carRoot.position.set(car.x, car.y, car.z);
   carRoot.rotation.y = car.heading;
   carContactShadow.position.set(car.x, 0.026, car.z);
 
   function setControl(name, isDown) {
-    if (name in controls) controls[name] = Boolean(isDown);
+    if (name in controls) {
+      controls[name] = Boolean(isDown);
+      if (isDown && (name === 'forward' || name === 'backward' || name === 'left' || name === 'right')) {
+        autoDriveTarget = null;
+        waypointGroup.visible = false;
+      }
+      if (isDown && name === 'boost') onSoundEvent('boost');
+    }
   }
 
   function clearControls() {
@@ -1841,8 +2058,22 @@ export function createMiniWorld(
     if (paused) clearControls();
   }
 
+  function honkHorn() {
+    car.landingSquish = -0.14; // Cheerful upward hop!
+    hornAnim = 1.0;
+    onSoundEvent('horn');
+  }
+
+  function resetCamera() {
+    camYaw = 0.48;
+    camPitch = 0.62;
+    camDist = 20.4;
+  }
+
   function resetWorld(alsoRebuildProps = true) {
     warpAnim = null;
+    autoDriveTarget = null;
+    waypointGroup.visible = false;
     car.x = ZONE_WARPS.spawn.x;
     car.y = 0;
     car.z = ZONE_WARPS.spawn.z;
@@ -1854,31 +2085,61 @@ export function createMiniWorld(
     car.roll = 0;
     car.landingSquish = 0.14;
     if (alsoRebuildProps) resetDynamicProps();
+    onSoundEvent('reset');
     for (let i = 0; i < 8; i++) {
       const ang = (i / 8) * Math.PI * 2;
       spawnParticle(car.x, 0.35, car.z, Math.cos(ang) * 3.2, 1.8, Math.sin(ang) * 3.2, '#93c5fd', 0.55, 0.5);
     }
   }
 
-  function warpToZone(zoneKey) {
-    const dest = ZONE_WARPS[zoneKey];
-    if (!dest) return;
+  function startWarp(tx, tz, th) {
+    autoDriveTarget = null;
+    waypointGroup.visible = false;
     car.speed = 0;
     car.vy = 0;
     car.y = 0;
+    const deltaH = shortAngleDist(car.heading, th);
     warpAnim = {
       t: 0,
-      dur: reducedMotion ? 0.05 : 0.62,
+      dur: reducedMotion ? 0.05 : 0.58,
       sx: car.x,
       sz: car.z,
       sh: car.heading,
-      tx: dest.x,
-      tz: dest.z,
-      th: dest.heading,
+      tx,
+      tz,
+      th: car.heading + deltaH, // Shortest rotation path — NEVER spins wildly!
     };
+    onSoundEvent('warp');
     for (let i = 0; i < 10; i++) {
       const ang = (i / 10) * Math.PI * 2;
       spawnParticle(car.x, 0.45, car.z, Math.cos(ang) * 4.2, 2.2, Math.sin(ang) * 4.2, '#60a5fa', 0.6, 0.45);
+    }
+  }
+
+  function warpToZone(zoneKey, instant = false) {
+    const dest = ZONE_WARPS[zoneKey];
+    if (!dest) return;
+    if (instant) {
+      car.x = dest.x;
+      car.z = dest.z;
+      car.y = 0;
+      car.heading = dest.heading;
+      const off = computeCameraOffset(camDist, camYaw, camPitch);
+      camPos.set(car.x + off.ox, off.oy, car.z + off.oz);
+      camLook.set(car.x, 0.75, car.z - 1.6);
+      camera.position.copy(camPos);
+      camera.lookAt(camLook);
+      return;
+    }
+    startWarp(dest.x, dest.z, dest.heading);
+  }
+
+  function warpToProject(repoName) {
+    const dest = projectWarpMap.get(repoName);
+    if (dest) {
+      startWarp(dest.x, dest.z, dest.heading);
+    } else {
+      warpToZone('projects');
     }
   }
 
@@ -1886,50 +2147,133 @@ export function createMiniWorld(
     if (activePad) onTriggerPad(activePad);
   }
 
-  // ---- Click / Hover Raycasting on 3D Billboards, Pads & Landmarks
+  // ---- Drag-to-Orbit + Scroll-Zoom + Click-able 3D Objects + Click-to-Drive Ground
   const raycaster = new THREE.Raycaster();
   const ptrNdc = new THREE.Vector2();
+  let isDraggingOrbit = false;
+  let dragMoved = 0;
   let downX = 0;
   let downY = 0;
+  let lastPtrX = 0;
+  let lastPtrY = 0;
+  let hoveredGroup = null;
 
-  function getHitPad(clientX, clientY) {
+  function setRayFromClient(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     ptrNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     ptrNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(ptrNdc, camera);
+  }
+
+  function getInteractiveHit(clientX, clientY) {
+    setRayFromClient(clientX, clientY);
     const hits = raycaster.intersectObjects(clickableMeshes, false);
-    for (const h of hits) {
-      if (h.object.userData?.pad) return h.object.userData.pad;
-    }
+    if (hits.length > 0) return hits[0].object;
     return null;
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    downX = e.clientX;
-    downY = e.clientY;
+    if (paused || e.button !== 0) return;
+    isDraggingOrbit = true;
+    dragMoved = 0;
+    downX = lastPtrX = e.clientX;
+    downY = lastPtrY = e.clientY;
   });
 
-  canvas.addEventListener('pointerup', (e) => {
-    if (paused) return;
-    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 10) return;
-    const hitPad = getHitPad(e.clientX, e.clientY);
-    if (hitPad) onTriggerPad(hitPad);
-  });
-
-  canvas.addEventListener(
+  window.addEventListener(
     'pointermove',
     (e) => {
       if (paused) {
         canvas.style.cursor = 'default';
+        onHoverChange(null, e.clientX, e.clientY);
         return;
       }
-      const hitPad = getHitPad(e.clientX, e.clientY);
-      canvas.style.cursor = hitPad ? 'pointer' : 'default';
+
+      if (isDraggingOrbit) {
+        const dx = e.clientX - lastPtrX;
+        const dy = e.clientY - lastPtrY;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+        dragMoved += Math.hypot(dx, dy);
+        if (dragMoved > 6) {
+          camYaw -= dx * 0.0065;
+          camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.005, 0.28, 1.08);
+          canvas.style.cursor = 'grabbing';
+          onHoverChange(null, e.clientX, e.clientY);
+          return;
+        }
+      }
+
+      const hitObj = getInteractiveHit(e.clientX, e.clientY);
+      const nextGroup = hitObj?.userData?.hoverGroup || null;
+      if (hoveredGroup && hoveredGroup !== nextGroup) {
+        hoveredGroup.scale.setScalar(1);
+      }
+      hoveredGroup = nextGroup;
+      if (hoveredGroup) {
+        hoveredGroup.scale.setScalar(1.035);
+      }
+
+      if (hitObj) {
+        canvas.style.cursor = 'pointer';
+        onHoverChange(hitObj.userData?.hoverTitle || hitObj.userData?.pad?.label?.id || 'Klik untuk Buka', e.clientX, e.clientY);
+      } else {
+        canvas.style.cursor = 'grab';
+        onHoverChange(null, e.clientX, e.clientY);
+      }
     },
     { passive: true },
   );
 
-  // ---- Resize Handler
+  window.addEventListener('pointerup', (e) => {
+    if (!isDraggingOrbit) return;
+    isDraggingOrbit = false;
+    if (paused) return;
+
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) <= 8 && dragMoved <= 10) {
+      // 1. Check clickable 3D billboard / signpost / pad / building first
+      const hitObj = getInteractiveHit(e.clientX, e.clientY);
+      if (hitObj) {
+        if (hitObj.userData?.warpZone) {
+          warpToZone(hitObj.userData.warpZone);
+          return;
+        }
+        if (hitObj.userData?.pad) {
+          onSoundEvent('open');
+          onTriggerPad(hitObj.userData.pad);
+          return;
+        }
+      }
+
+      // 2. Otherwise raycast onto the island ground for Click-to-Drive autopilot!
+      setRayFromClient(e.clientX, e.clientY);
+      const gHits = raycaster.intersectObject(groundMesh, false);
+      if (gHits.length > 0) {
+        const pt = gHits[0].point;
+        const tx = THREE.MathUtils.clamp(pt.x, -DRIVE_LIMIT + 1, DRIVE_LIMIT - 1);
+        const tz = THREE.MathUtils.clamp(pt.z, -DRIVE_LIMIT + 1, DRIVE_LIMIT - 1);
+        autoDriveTarget = { x: tx, z: tz };
+        waypointGroup.position.set(tx, 0.01, tz);
+        waypointGroup.visible = true;
+        onSoundEvent('clickDrive');
+      }
+    }
+  });
+
+  canvas.addEventListener('dblclick', () => {
+    if (!paused) resetCamera();
+  });
+
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (paused) return;
+      e.preventDefault();
+      camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.014, 12.2, 33.0);
+    },
+    { passive: false },
+  );
+
   function resize() {
     const w = Math.max(window.innerWidth, 320);
     const h = Math.max(window.innerHeight, 320);
@@ -1942,7 +2286,6 @@ export function createMiniWorld(
   resize();
   window.addEventListener('resize', resize);
 
-  // ---- Determine Zone Badge from Car Coordinates
   function computeZoneKey(x, z) {
     if (z < -6.8) return 'projects';
     if (x > 13.5) return 'skills';
@@ -1951,24 +2294,33 @@ export function createMiniWorld(
     return 'spawn';
   }
 
-  // ---- Ramp Elevation Query
-  function getRampHeight(x, z) {
-    const dx = Math.abs(x - RAMP.x);
-    if (dx > RAMP.w * 0.52) return 0;
-    const zMin = RAMP.z - RAMP.len * 0.5;
-    const zMax = RAMP.z + RAMP.len * 0.5;
-    if (z < zMin || z > zMax) return 0;
-    const t = (zMax - z) / RAMP.len; // 0 at south entrance, 1 at north jump lip
-    return THREE.MathUtils.clamp(t, 0, 1) * RAMP.h;
+  // ---- Proper Sloped Ramp Query (Blocks Side/Back Wall Snapping!)
+  function evaluateRamps(x, z, prevY) {
+    for (const r of ramps) {
+      const dx = Math.abs(x - r.x);
+      const zMin = r.z - r.len * 0.5;
+      const zMax = r.z + r.len * 0.5;
+      if (dx <= r.w * 0.52 && z >= zMin && z <= zMax) {
+        const t = THREE.MathUtils.clamp((zMax - z) / r.len, 0, 1);
+        const h = t * r.h;
+        // Only allow driving onto the ramp if the car is already near/above the ramp height (entering from low south end or airborne)!
+        if (prevY + 0.36 >= h) {
+          return { onRamp: true, h, slope: r.slope, blocked: false, r };
+        }
+        return { onRamp: false, h: 0, slope: 0, blocked: true, r };
+      }
+    }
+    return { onRamp: false, h: 0, slope: 0, blocked: false, r: null };
   }
 
   // =========================================================================
-  // 13. MAIN SIMULATION & RENDER LOOP (60 FPS)
+  // 14. MAIN SIMULATION & RENDER LOOP (60 FPS)
   // =========================================================================
   let lastTime = performance.now() / 1000;
   let telemetryTimer = 0;
   let frames = 0;
   let rafId = 0;
+  let hitSoundCooldown = 0;
 
   function stepCarPhysics(dt, now) {
     if (warpAnim) {
@@ -1977,7 +2329,7 @@ export function createMiniWorld(
       const ease = 1 - Math.pow(1 - u, 3);
       car.x = THREE.MathUtils.lerp(warpAnim.sx, warpAnim.tx, ease);
       car.z = THREE.MathUtils.lerp(warpAnim.sz, warpAnim.tz, ease);
-      car.y = Math.sin(u * Math.PI) * 1.4;
+      car.y = Math.sin(u * Math.PI) * 1.45;
       car.heading = THREE.MathUtils.lerp(warpAnim.sh, warpAnim.th, ease);
       if (u >= 1) {
         car.y = 0;
@@ -1987,25 +2339,41 @@ export function createMiniWorld(
       return;
     }
 
-    const fwd = paused ? 0 : (controls.forward ? 1 : 0) - (controls.backward ? 1 : 0);
-    const turnIn = paused ? 0 : (controls.left ? 1 : 0) - (controls.right ? 1 : 0);
-    const boosting = !paused && controls.boost && (controls.forward || car.speed > 2);
+    let fwd = paused ? 0 : (controls.forward ? 1 : 0) - (controls.backward ? 1 : 0);
+    let turnIn = paused ? 0 : (controls.left ? 1 : 0) - (controls.right ? 1 : 0);
+
+    // Click-to-Drive Autopilot Steering when no manual keys are held!
+    if (!paused && fwd === 0 && turnIn === 0 && autoDriveTarget) {
+      const dx = autoDriveTarget.x - car.x;
+      const dz = autoDriveTarget.z - car.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 1.35) {
+        autoDriveTarget = null;
+        waypointGroup.visible = false;
+      } else {
+        // Desired heading where (-sin(h), -cos(h)) points along (dx, dz)
+        const desiredHeading = Math.atan2(-dx, -dz);
+        const diff = shortAngleDist(car.heading, desiredHeading);
+        turnIn = THREE.MathUtils.clamp(diff * 1.85, -1, 1);
+        fwd = Math.abs(diff) > 1.75 && car.speed < 2 ? 0.55 : dist < 4.0 ? 0.65 : 1.0;
+      }
+    }
+
+    const boosting = !paused && controls.boost && (fwd > 0 || car.speed > 2);
     const handbraking = !paused && controls.brake;
 
-    const maxSpeed = boosting ? 28.5 : 17.5;
-    const accel = boosting ? 36.0 : 21.5;
+    const maxSpeed = boosting ? 29.0 : 18.0;
+    const accel = boosting ? 36.5 : 22.0;
 
     let accelFeel = 0;
     if (fwd > 0) {
-      car.speed += accel * dt;
+      car.speed += accel * fwd * dt;
       accelFeel = boosting ? 1.45 : 1.0;
     } else if (fwd < 0) {
-      car.speed -= (car.speed > 0.5 ? 29.0 : 14.0) * dt;
+      car.speed -= (car.speed > 0.5 ? 29.0 : 14.5) * dt;
       accelFeel = -1.1;
     } else {
-      // Natural coasting drag
-      const drag = Math.exp(-3.4 * dt);
-      car.speed *= drag;
+      car.speed *= Math.exp(-3.4 * dt);
       if (Math.abs(car.speed) < 0.08) car.speed = 0;
     }
 
@@ -2014,74 +2382,82 @@ export function createMiniWorld(
       accelFeel = -1.2;
     }
 
-    car.speed = THREE.MathUtils.clamp(car.speed, -9.0, maxSpeed);
+    car.speed = THREE.MathUtils.clamp(car.speed, -9.5, maxSpeed);
 
-    // Smooth front-wheel steering angle
     const targetSteer = turnIn * 0.56;
     car.steer = THREE.MathUtils.lerp(car.steer, targetSteer, 1 - Math.exp(-12 * dt));
 
-    // Heading rotation scaled by speed (and tightened slightly when drifting with handbrake)
     if (Math.abs(car.speed) > 0.15) {
       const dirSign = car.speed >= 0 ? 1 : -1;
-      const speedFactor = Math.min(Math.abs(car.speed) / 5.5, 1.0);
-      const driftBoost = handbraking ? 1.45 : 1.0;
-      car.heading += car.steer * 2.55 * speedFactor * driftBoost * dirSign * dt;
+      const speedFactor = Math.min(Math.abs(car.speed) / 5.2, 1.0);
+      const driftBoost = handbraking ? 1.48 : 1.0;
+      car.heading += car.steer * 2.6 * speedFactor * driftBoost * dirSign * dt;
     }
 
-    // Forward vector: heading = 0 faces -Z (North)
     const dirX = -Math.sin(car.heading);
     const dirZ = -Math.cos(car.heading);
-    const vx = dirX * car.speed;
-    const vz = dirZ * car.speed;
+    const prevX = car.x;
+    const prevZ = car.z;
+    const prevY = car.y;
 
-    car.x += vx * dt;
-    car.z += vz * dt;
+    car.x += dirX * car.speed * dt;
+    car.z += dirZ * car.speed * dt;
 
-    // World boundary elastic clamp
-    if (Math.abs(car.x) > WORLD_LIMIT) {
-      car.x = Math.sign(car.x) * WORLD_LIMIT;
-      car.speed *= -0.3;
+    // Island shoreline curb clamp
+    if (Math.abs(car.x) > DRIVE_LIMIT) {
+      car.x = Math.sign(car.x) * DRIVE_LIMIT;
+      car.speed *= -0.28;
     }
-    if (Math.abs(car.z) > WORLD_LIMIT) {
-      car.z = Math.sign(car.z) * WORLD_LIMIT;
-      car.speed *= -0.3;
+    if (Math.abs(car.z) > DRIVE_LIMIT) {
+      car.z = Math.sign(car.z) * DRIVE_LIMIT;
+      car.speed *= -0.28;
     }
 
-    // Ramp & Jump vertical physics
-    const rampH = getRampHeight(car.x, car.z);
-    if (car.y <= rampH + 0.06 && car.vy <= 0.1) {
-      const prevY = car.y;
-      car.y = rampH;
-      if (rampH > 0.72 && car.speed > 7 && dirZ < -0.4) {
-        // Launch off top lip of jump ramp!
-        car.vy = Math.min(car.speed * 0.48, 10.5);
+    // Ramp & Jump Physics
+    const rampRes = evaluateRamps(car.x, car.z, prevY);
+    let activeSlopePitch = 0;
+    if (rampRes.blocked) {
+      // Hit tall side/back wall of jump ramp — push out cleanly!
+      car.x = prevX;
+      car.z = prevZ;
+      car.speed *= -0.32;
+    } else if (car.y <= rampRes.h + 0.08 && car.vy <= 0.2) {
+      car.y = rampRes.h;
+      if (rampRes.onRamp) {
+        activeSlopePitch = rampRes.slope * (-dirZ); // Pitch nose up when driving up slope!
+      }
+      if (rampRes.h > 0.82 && car.speed > 7.2 && dirZ < -0.45) {
+        car.vy = Math.min(car.speed * 0.5, 11.2);
         car.airborne = true;
+        onSoundEvent('jump');
       } else {
         if (car.airborne) {
           car.landingSquish = 0.22;
           car.airborne = false;
+          onSoundEvent('land');
           for (let i = 0; i < 6; i++) {
             const a = (i / 6) * Math.PI * 2;
             spawnParticle(car.x, 0.2, car.z, Math.cos(a) * 2.4, 1.1, Math.sin(a) * 2.4, '#f5d4b0', 0.48, 0.45);
           }
         }
         car.vy = (car.y - prevY) / Math.max(dt, 0.008);
-        if (rampH === 0) car.vy = 0;
+        if (rampRes.h === 0) car.vy = 0;
       }
     } else {
-      car.vy -= 26 * dt;
+      car.vy -= 25.5 * dt;
       car.y += car.vy * dt;
       car.airborne = true;
-      if (car.y <= rampH) {
-        car.y = rampH;
+      if (car.y <= rampRes.h) {
+        car.y = rampRes.h;
         car.vy = 0;
         car.airborne = false;
         car.landingSquish = 0.24;
+        onSoundEvent('land');
       }
     }
 
-    // Static collider pushout (keeps car cleanly outside buildings, posts & trees)
-    const carRadius = 1.18;
+    // Static collider pushout
+    const carRadius = 1.16;
     for (const sc of staticColliders) {
       const dx = car.x - sc.x;
       const dz = car.z - sc.z;
@@ -2097,17 +2473,26 @@ export function createMiniWorld(
       }
     }
 
-    // Spring body pitch & roll + suspension squish + whip antenna
-    const targetPitch = -accelFeel * 0.072 + (car.airborne ? -0.14 : 0);
+    const targetPitch = activeSlopePitch - accelFeel * 0.068 + (car.airborne ? 0.14 : 0);
     const targetRoll = -car.steer * Math.min(Math.abs(car.speed) / 14, 1.2) * 0.14 * (car.speed >= 0 ? 1 : -1);
-    car.pitch = THREE.MathUtils.lerp(car.pitch, targetPitch, 1 - Math.exp(-9 * dt));
-    car.roll = THREE.MathUtils.lerp(car.roll, targetRoll, 1 - Math.exp(-9 * dt));
+    car.pitch = THREE.MathUtils.lerp(car.pitch, targetPitch, 1 - Math.exp(-10 * dt));
+    car.roll = THREE.MathUtils.lerp(car.roll, targetRoll, 1 - Math.exp(-10 * dt));
     car.landingSquish = THREE.MathUtils.lerp(car.landingSquish, 0, 1 - Math.exp(-10 * dt));
 
-    const engineBob = Math.sin(now * (Math.abs(car.speed) > 1 ? 26 : 8)) * (Math.abs(car.speed) > 1 ? 0.018 : 0.006);
+    const engineBob = Math.sin(now * (Math.abs(car.speed) > 1 ? 26 : 8)) * (Math.abs(car.speed) > 1 ? 0.016 : 0.005);
     chassisGroup.rotation.x = car.pitch;
     chassisGroup.rotation.z = car.roll;
     chassisGroup.position.y = -car.landingSquish + engineBob;
+
+    // Horn sonic ring animation
+    if (hornAnim > 0) {
+      hornAnim = Math.max(0, hornAnim - dt * 2.2);
+      const s = 1 + (1 - hornAnim) * 4.2;
+      hornRing.scale.setScalar(s);
+      hornRingMat.opacity = hornAnim * 0.85;
+    } else {
+      hornRingMat.opacity = 0;
+    }
 
     antennaPivot.rotation.x = THREE.MathUtils.lerp(
       antennaPivot.rotation.x,
@@ -2116,7 +2501,6 @@ export function createMiniWorld(
     );
     antennaPivot.rotation.z = THREE.MathUtils.lerp(antennaPivot.rotation.z, -car.roll * 2.4, 1 - Math.exp(-8 * dt));
 
-    // Dynamic brake light brightness
     const brakingVisual = fwd < 0 || handbraking;
     brakeLightMat.emissiveIntensity = THREE.MathUtils.lerp(
       brakeLightMat.emissiveIntensity,
@@ -2124,7 +2508,6 @@ export function createMiniWorld(
       1 - Math.exp(-14 * dt),
     );
 
-    // Turbo flames visual
     turboFlames.forEach((fg, idx) => {
       fg.visible = boosting;
       if (boosting) {
@@ -2133,14 +2516,12 @@ export function createMiniWorld(
       }
     });
 
-    // Wheel spin & steering angles
     car.wheelSpin -= (car.speed * dt) / wheelRadius;
     for (const w of wheels) {
       if (w.front) w.pivot.rotation.y = car.steer;
       w.spinGroup.rotation.x = car.wheelSpin;
     }
 
-    // Subtle tire dust puffs behind rear wheels when accelerating, turboing, or drifting
     car.dustTimer -= dt;
     const kickingDust =
       !car.airborne &&
@@ -2168,18 +2549,108 @@ export function createMiniWorld(
     }
   }
 
-  function stepDynamicProps(dt) {
+  function stepDynamicPropsAndBall(dt) {
+    hitSoundCooldown = Math.max(0, hitSoundCooldown - dt);
     const dirX = -Math.sin(car.heading);
     const dirZ = -Math.cos(car.heading);
     const carVx = dirX * car.speed;
     const carVz = dirZ * car.speed;
 
-    // Two bounding circles for car front & rear for crisp bumper collisions
     const carSpheres = [
       { x: car.x + dirX * 0.72, z: car.z + dirZ * 0.72, r: 0.96 },
       { x: car.x - dirX * 0.72, z: car.z - dirZ * 0.72, r: 0.96 },
     ];
 
+    // ---- Soccer Ball Physics & Goal Detection!
+    ball.goalCooldown = Math.max(0, ball.goalCooldown - dt);
+    for (const cs of carSpheres) {
+      const bdx = ball.x - cs.x;
+      const bdz = ball.z - cs.z;
+      const minBD = ballRadius + cs.r;
+      const bdSq = bdx * bdx + bdz * bdz;
+      if (bdSq < minBD * minBD && Math.abs(ball.y - (car.y + 0.75)) < 1.5) {
+        const bd = Math.max(Math.sqrt(bdSq), 0.01);
+        const nx = bdx / bd;
+        const nz = bdz / bd;
+        ball.x = cs.x + nx * (minBD + 0.05);
+        ball.z = cs.z + nz * (minBD + 0.05);
+        const kick = Math.max(Math.abs(car.speed) * 1.35, 8.5);
+        ball.vx = carVx * 0.65 + nx * kick;
+        ball.vz = carVz * 0.65 + nz * kick;
+        ball.vy = Math.max(ball.vy, 3.2 + Math.abs(car.speed) * 0.22);
+        if (hitSoundCooldown <= 0) {
+          onSoundEvent('kick');
+          hitSoundCooldown = 0.12;
+        }
+        break;
+      }
+    }
+
+    ball.vy -= 22 * dt;
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    ball.z += ball.vz * dt;
+    if (ball.y <= ballRadius) {
+      ball.y = ballRadius;
+      if (ball.vy < -1.5) ball.vy = -ball.vy * 0.65;
+      else ball.vy = 0;
+      const drag = Math.exp(-1.25 * dt);
+      ball.vx *= drag;
+      ball.vz *= drag;
+    }
+    if (Math.abs(ball.x) > DRIVE_LIMIT) {
+      ball.x = Math.sign(ball.x) * DRIVE_LIMIT;
+      ball.vx *= -0.75;
+    }
+    if (Math.abs(ball.z) > DRIVE_LIMIT) {
+      ball.z = Math.sign(ball.z) * DRIVE_LIMIT;
+      ball.vz *= -0.75;
+    }
+    soccerBallMesh.position.set(ball.x, ball.y, ball.z);
+    soccerBallMesh.rotation.x += (ball.vz * dt) / ballRadius;
+    soccerBallMesh.rotation.z -= (ball.vx * dt) / ballRadius;
+
+    // Transform ball into Goal local space to check GOAL!
+    const relX = ball.x - GOAL.x;
+    const relZ = ball.z - GOAL.z;
+    const gx = relX * gCos - relZ * gSin;
+    const gz = relX * gSin + relZ * gCos;
+    if (
+      ball.goalCooldown <= 0 &&
+      Math.abs(gx) < GOAL.w * 0.46 &&
+      gz > 0.15 &&
+      gz < GOAL.d + 0.3 &&
+      ball.y < GOAL.h
+    ) {
+      ball.goalCooldown = 2.5;
+      onSoundEvent('goal');
+      onGoalScored();
+      const confettiColors = ['#2563eb', '#f59e0b', '#10b981', '#ec4899', '#38bdf8'];
+      for (let c = 0; c < 26; c++) {
+        const ang = (c / 26) * Math.PI * 2;
+        const spd = 3.5 + Math.random() * 5.5;
+        spawnParticle(
+          GOAL.x,
+          1.4,
+          GOAL.z,
+          Math.cos(ang) * spd,
+          4.5 + Math.random() * 5.0,
+          Math.sin(ang) * spd,
+          confettiColors[c % confettiColors.length],
+          0.48,
+          1.1,
+        );
+      }
+      setTimeout(() => {
+        ball.x = ball.homeX;
+        ball.y = ballRadius + 2.5;
+        ball.z = ball.homeZ;
+        ball.vx = ball.vz = 0;
+        ball.vy = 0;
+      }, 950);
+    }
+
+    // ---- Skill Bricks & Cones Physics
     const wakeNearby = (cx, cz, radius) => {
       const rSq = radius * radius;
       for (const q of dynamicProps) {
@@ -2193,7 +2664,6 @@ export function createMiniWorld(
       }
     };
 
-    // 1. Car-to-prop impulses
     for (const p of dynamicProps) {
       for (const cs of carSpheres) {
         const dx = p.x - cs.x;
@@ -2218,18 +2688,18 @@ export function createMiniWorld(
           p.wz += (Math.random() - 0.5) * 14;
           p.awake = true;
 
-          // Wake stacked bricks above & beside so the pyramid cascades dramatically!
           wakeNearby(p.x, p.z, 2.8);
-
-          // Tiny tactile bump & dust burst
-          car.speed *= 0.975;
+          car.speed *= 0.98;
           spawnParticle(p.x, p.y, p.z, nx * 2.5, 2.2, nz * 2.5, '#fff3e0', 0.42, 0.4);
+          if (hitSoundCooldown <= 0) {
+            onSoundEvent('brick');
+            hitSoundCooldown = 0.08;
+          }
           break;
         }
       }
     }
 
-    // 2. Pairwise prop-to-prop impulse (domino scatter!)
     for (let i = 0; i < dynamicProps.length; i++) {
       const a = dynamicProps[i];
       if (!a.awake) continue;
@@ -2273,7 +2743,6 @@ export function createMiniWorld(
       }
     }
 
-    // 3. Integrate awake props with gravity, ground bounce & angular spin
     for (const p of dynamicProps) {
       if (!p.awake) continue;
       p.vy -= 26 * dt;
@@ -2285,7 +2754,6 @@ export function createMiniWorld(
       p.ry += p.wy * dt;
       p.rz += p.wz * dt;
 
-      // Ground bounce & sliding friction
       if (p.y <= p.halfH) {
         p.y = p.halfH;
         if (p.vy < -1.4) {
@@ -2304,13 +2772,12 @@ export function createMiniWorld(
         p.wz *= af;
       }
 
-      // Soft world clamp so props never vanish
-      if (Math.abs(p.x) > WORLD_LIMIT) {
-        p.x = Math.sign(p.x) * WORLD_LIMIT;
+      if (Math.abs(p.x) > DRIVE_LIMIT) {
+        p.x = Math.sign(p.x) * DRIVE_LIMIT;
         p.vx *= -0.5;
       }
-      if (Math.abs(p.z) > WORLD_LIMIT) {
-        p.z = Math.sign(p.z) * WORLD_LIMIT;
+      if (Math.abs(p.z) > DRIVE_LIMIT) {
+        p.z = Math.sign(p.z) * DRIVE_LIMIT;
         p.vz *= -0.5;
       }
 
@@ -2331,9 +2798,9 @@ export function createMiniWorld(
       p.mesh.position.x += p.vx * dt;
       p.mesh.position.y += p.vy * dt;
       p.mesh.position.z += p.vz * dt;
-      p.vy -= 1.6 * dt;
+      p.vy -= 2.2 * dt;
       p.mesh.scale.setScalar(p.scale0 * (1.5 - ratio * 0.6));
-      p.mat.opacity = ratio * 0.68;
+      p.mat.opacity = ratio * 0.78;
     }
   }
 
@@ -2344,12 +2811,12 @@ export function createMiniWorld(
     const now = performance.now() / 1000;
     const dt = Math.min(now - lastTime, 0.05);
     lastTime = now;
+    oceanMat.uniforms.uTime.value = now;
 
     stepCarPhysics(dt, now);
-    stepDynamicProps(dt);
+    stepDynamicPropsAndBall(dt);
     stepParticles(dt);
 
-    // Update car root transform & contact shadow
     carRoot.position.set(car.x, car.y, car.z);
     carRoot.rotation.y = car.heading;
     carContactShadow.position.set(car.x, 0.026, car.z);
@@ -2357,32 +2824,32 @@ export function createMiniWorld(
     const shScale = Math.max(0.55, 1 - car.y * 0.14);
     carContactShadow.scale.setScalar(shScale);
 
-    // Keep 2048 directional shadow frustum tightly centered on the car!
     sunLight.position.set(car.x + 24, 34, car.z + 18);
     sunLight.target.position.set(car.x, 0, car.z);
     sunLight.target.updateMatrixWorld();
 
-    // Smooth Isometric Follow Camera with Velocity Look-Ahead & Turbo Pullback
+    // Smooth Orbitable + Zoomable Isometric Follow Camera
     const dirX = -Math.sin(car.heading);
     const dirZ = -Math.cos(car.heading);
     const boosting = !paused && controls.boost && (controls.forward || car.speed > 2);
     const pullback = boosting ? 1.12 : 1.0;
     const lookAhead = THREE.MathUtils.clamp(car.speed * 0.22, -1.6, 4.6);
 
-    const desiredCamX = car.x + CAM_BASE_OFFSET.x * pullback + dirX * lookAhead * 0.35;
-    const desiredCamY = CAM_BASE_OFFSET.y * (boosting ? 1.06 : 1.0) + car.y * 0.35;
-    const desiredCamZ = car.z + CAM_BASE_OFFSET.z * pullback + dirZ * lookAhead * 0.35;
+    const { ox, oy, oz } = computeCameraOffset(camDist * pullback, camYaw, camPitch);
+    const desiredCamX = car.x + ox + dirX * lookAhead * 0.35;
+    const desiredCamY = oy + car.y * 0.35;
+    const desiredCamZ = car.z + oz + dirZ * lookAhead * 0.35;
 
-    const camEase = 1 - Math.exp(-5.4 * dt);
+    const camEase = 1 - Math.exp(-6.2 * dt);
     camPos.x = THREE.MathUtils.lerp(camPos.x, desiredCamX, camEase);
     camPos.y = THREE.MathUtils.lerp(camPos.y, desiredCamY, camEase);
     camPos.z = THREE.MathUtils.lerp(camPos.z, desiredCamZ, camEase);
     camera.position.copy(camPos);
 
     const desiredLookX = car.x + dirX * lookAhead * 0.55;
-    const desiredLookZ = car.z - 2.3 + dirZ * lookAhead * 0.55;
+    const desiredLookZ = car.z - 1.6 + dirZ * lookAhead * 0.55;
     camLook.x = THREE.MathUtils.lerp(camLook.x, desiredLookX, camEase);
-    camLook.y = THREE.MathUtils.lerp(camLook.y, 0.72 + car.y * 0.25, camEase);
+    camLook.y = THREE.MathUtils.lerp(camLook.y, 0.75 + car.y * 0.25, camEase);
     camLook.z = THREE.MathUtils.lerp(camLook.z, desiredLookZ, camEase);
     camera.lookAt(camLook);
 
@@ -2393,7 +2860,12 @@ export function createMiniWorld(
       camera.updateProjectionMatrix();
     }
 
-    // Animate glowing pads, floating beacons, ornaments & postbox flag
+    if (waypointGroup.visible) {
+      wpRing.scale.setScalar(0.85 + Math.sin(now * 6) * 0.18);
+      wpPin.position.y = 0.72 + Math.sin(now * 5) * 0.18;
+      wpPin.rotation.y = now * 3;
+    }
+
     let nearestPad = null;
     let nearestDist = Infinity;
     for (const pad of interactivePads) {
@@ -2412,6 +2884,7 @@ export function createMiniWorld(
 
     if (nearestPad !== activePad) {
       activePad = nearestPad;
+      if (activePad) onSoundEvent('padEnter');
       onPadChange(activePad);
     }
 
@@ -2421,9 +2894,9 @@ export function createMiniWorld(
         if (!o.noBob) o.mesh.position.y = o.baseY + Math.sin(now * 2.1 + o.phase) * 0.18;
       }
       flagPivot.rotation.x = Math.sin(now * 2.6) * 0.22;
+      wmRotor.rotation.z = -now * 0.95;
     }
 
-    // Telemetry updates throttled ~20 Hz for crisp DOM speed/zone readout
     telemetryTimer += dt;
     if (telemetryTimer >= 0.05) {
       telemetryTimer = 0;
@@ -2435,6 +2908,7 @@ export function createMiniWorld(
         zone: currentZoneKey,
         x: car.x,
         z: car.z,
+        heading: car.heading,
       });
     }
 
@@ -2448,17 +2922,18 @@ export function createMiniWorld(
   rafId = requestAnimationFrame(tick);
 
   return {
+    scene,
+    camera,
+    renderer,
     setControl,
     clearControls,
     setPaused,
-    warpToZone,
     resetWorld,
+    resetCamera,
+    honkHorn,
+    warpToZone,
+    warpToProject,
     triggerActivePad,
-    getActivePad: () => activePad,
-    getZone: () => currentZoneKey,
-    renderer,
-    scene,
-    camera,
     dispose() {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
