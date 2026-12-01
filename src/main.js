@@ -112,9 +112,10 @@ const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.4, 90
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
-controls.maxPolarAngle = 1.5;
+controls.minPolarAngle = Math.PI * 0.12;
+controls.maxPolarAngle = Math.PI * 0.88;
 controls.minDistance = 4;
-controls.maxDistance = 140;
+controls.maxDistance = 240;
 controls.enabled = false;
 
 function fitFov(aspect, base = 40, baseAspect = 16 / 9) {
@@ -230,6 +231,7 @@ function renderStory() {
   const t = UI_TEXT[lang];
   storyEl.innerHTML = CHAPTERS.map((ch, idx) => {
     const align = idx === CHAPTERS.length - 1 ? 'align-center' : idx % 2 === 0 ? '' : 'align-right';
+    const lead = ch.leadRepo ? REPO_MAP.get(ch.leadRepo) : null;
     const repoRows = ch.repos
       .map((name) => REPO_MAP.get(name))
       .filter(Boolean)
@@ -255,7 +257,12 @@ function renderStory() {
     return `
       <section class="story-section ${align}" id="chapter-${ch.id}" data-chapter-idx="${idx}">
         <article class="story-card">
-          <p class="eyebrow">${ch.index} · ${ch.era}</p>
+          ${
+            lead && idx > 0 && idx < CHAPTERS.length - 1
+              ? `<img class="chapter-lead-thumb" src="${lead.image}" alt="${lead.name}" data-open-project="${lead.name}" loading="lazy" />`
+              : ''
+          }
+          <p class="eyebrow">${ch.era}</p>
           ${idx === 0 ? `<h1>${ch.title[lang]}</h1>` : `<h2>${ch.title[lang]}</h2>`}
           <p class="story-subtitle">${ch.subtitle[lang]}</p>
           <p class="story-body">${ch.story[lang]}</p>
@@ -762,6 +769,21 @@ addEventListener('keydown', (e) => {
 renderStory();
 syncLightButtons();
 
+if (params.has('chapter')) {
+  const ci = THREE.MathUtils.clamp(Number(params.get('chapter')) || 0, 0, CHAPTERS.length - 1);
+  requestAnimationFrame(() => {
+    const el = document.getElementById(`chapter-${CHAPTERS[ci].id}`);
+    if (el) window.scrollTo({ top: el.offsetTop, behavior: 'instant' });
+    smoothScrollT = computeScrollProgress();
+  });
+} else if (location.hash.startsWith('#chapter-')) {
+  requestAnimationFrame(() => {
+    const el = document.querySelector(location.hash);
+    if (el) window.scrollTo({ top: el.offsetTop, behavior: 'instant' });
+    smoothScrollT = computeScrollProgress();
+  });
+}
+
 // ---- 3D Cursor Parallax & Clickable 3D Billboards (Raycaster)
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2(99, 99);
@@ -848,25 +870,38 @@ function frame() {
 
   if (!exploreMode) {
     targetScrollT = computeScrollProgress();
-    const damp = REDUCED ? 1 : 1 - Math.exp(-7.0 * dt);
+    const damp = REDUCED ? 1 : 1 - Math.exp(-6.2 * dt);
+    const prevT = smoothScrollT;
     smoothScrollT = THREE.MathUtils.lerp(smoothScrollT, targetScrollT, damp);
     if (scrollBarEl) scrollBarEl.style.width = `${(smoothScrollT * 100).toFixed(2)}%`;
+
+    // Lusion-style Warp Velocity: gently widens FOV & stretches stardust while flying between planets!
+    const vel = Math.min(Math.abs(smoothScrollT - prevT) / Math.max(dt, 0.001) * 2.2, 1.0);
+    U.uWarp.value = THREE.MathUtils.lerp(U.uWarp.value, REDUCED ? 0 : vel, 0.14);
+    const targetFov = fitFov(camera.aspect, 40 + U.uWarp.value * 7.5);
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
 
     posCurve.getPoint(smoothScrollT, _camPos);
     tgtCurve.getPoint(smoothScrollT, _camTgt);
 
     if (!REDUCED) {
-      // Smooth cursor 3D parallax + subtle organic hover breath
       const mDamp = 1 - Math.exp(-4.5 * dt);
       smoothMouseX = THREE.MathUtils.lerp(smoothMouseX, mouseNormX, mDamp);
       smoothMouseY = THREE.MathUtils.lerp(smoothMouseY, mouseNormY, mDamp);
-      _camPos.x += smoothMouseX * 0.65 + Math.cos(now * 0.4) * 0.08;
-      _camPos.y += -smoothMouseY * 0.35 + Math.sin(now * 0.65) * 0.09;
+      _camPos.x += smoothMouseX * 0.85 + Math.cos(now * 0.4) * 0.12;
+      _camPos.y += -smoothMouseY * 0.55 + Math.sin(now * 0.6) * 0.12;
     }
 
     camera.position.copy(_camPos);
     controls.target.copy(_camTgt);
     camera.lookAt(controls.target);
+
+    // Project 3D cursor point ~14m in front of camera so cosmic stardust reacts around the pointer!
+    raycaster.setFromCamera(pointerNDC, camera);
+    raycaster.ray.at(14, U.uPointer.value);
 
     const idx = Math.round(smoothScrollT * (CHAPTERS.length - 1));
     if (idx !== activeChapterIdx) {
@@ -874,20 +909,20 @@ function frame() {
       syncActiveChapterUI();
       if (hudSectorEl) {
         const ch = CHAPTERS[idx];
-        hudSectorEl.textContent = `SECTOR ${ch.index} · ${ch.subtitle.en.toUpperCase()}`;
+        hudSectorEl.textContent = `ORBIT ${ch.index} · ${ch.subtitle.en.toUpperCase()}`;
       }
-      if (autoLight) env.set(CHAPTERS[idx].light, 1.8);
+      if (autoLight) env.set(CHAPTERS[idx].light, 1.6);
     }
   } else {
+    U.uWarp.value = THREE.MathUtils.lerp(U.uWarp.value, 0, 0.1);
     controls.update();
   }
 
-  env.update(camera, controls.target);
+  env.update(camera);
   world.update(now);
 
-  const night = U.uNight.value;
-  bloom.strength = 0.22 + 0.3 * night;
-  bloom.threshold = 0.84 - 0.12 * night;
+  bloom.strength = 0.44 + U.uWarp.value * 0.22;
+  bloom.threshold = 0.62;
 
   if (bloom.enabled) {
     composer.render();
@@ -897,7 +932,11 @@ function frame() {
   watchFrameTime(dt, now);
 
   if (++frames === 3) {
-    document.getElementById('loader').classList.add('done');
+    const loaderEl = document.getElementById('loader');
+    loaderEl.classList.add('done');
+    setTimeout(() => {
+      loaderEl.hidden = true;
+    }, 550);
     window.__ready = true;
   }
 }

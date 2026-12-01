@@ -6,10 +6,10 @@
   --glass: rgba(11, 16, 28, 0.62);
   --glass-strong: rgba(10, 15, 27, 0.86);
   --border: rgba(255, 255, 255, 0.12);
-  --accent: #7aa2f7;
-  --accent-2: #bb9af7;
-  --warm: #f472b6;
-  --font-display: 'Orbitron', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
+  --accent: #38bdf8;
+  --accent-2: #818cf8;
+  --warm: #c084fc;
+  --font-display: 'Syne', 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
   --font-sans: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -242,13 +242,32 @@ body.explore-mode .story-scroll {
 
 .story-card {
   pointer-events: auto;
-  width: min(440px, 100%);
-  padding: 24px 26px;
-  border-radius: 18px;
-  background: linear-gradient(155deg, rgba(13, 18, 36, 0.88), rgba(7, 10, 22, 0.9));
-  border: 1px solid rgba(122, 162, 247, 0.24);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  width: min(430px, 100%);
+  padding: 22px 24px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(10, 14, 32, 0.78), rgba(5, 8, 20, 0.86));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(129, 140, 248, 0.24);
+  box-shadow: 0 28px 68px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.chapter-lead-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 14px;
+  display: block;
+  cursor: pointer;
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+.chapter-lead-thumb:hover {
+  transform: scale(1.015);
+  border-color: rgba(56, 189, 248, 0.6);
 }
 
 .story-section.is-active .story-card {
@@ -304,7 +323,8 @@ body.explore-mode .story-scroll {
 
 .stat-box strong {
   display: block;
-  font-size: 18px;
+  font-size: 16.5px;
+  white-space: nowrap;
   color: var(--ink);
 }
 
@@ -1030,10 +1050,10 @@ body.explore-mode .story-scroll {
   z-index: 60;
   display: grid;
   place-items: center;
-  background: #080d18;
+  background: #040610;
   color: var(--muted);
   font: 500 13.5px/1.4 var(--font-mono);
-  transition: opacity 0.7s ease;
+  transition: opacity 0.5s ease;
 }
 
 #loader.done {
