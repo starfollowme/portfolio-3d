@@ -1,10 +1,9 @@
 import './style.css';
-import { createHeroShowcase } from './three/showcase.js';
+import { createMiniWorld, ZONE_WARPS } from './three/miniWorld.js';
 import {
   ALL_REPOS,
   FEATURED_PROJECTS,
   PROFILE,
-  SHOWCASE_PRESETS,
   SKILL_GROUPS,
   TIMELINE,
 } from './data/portfolio.js';
@@ -23,20 +22,31 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const REPO_MAP = new Map(ALL_REPOS.map((r) => [r.name, r]));
 
 let lang = params.get('lang') === 'en' ? 'en' : 'id';
-let activePresetId = SHOWCASE_PRESETS[0].id;
 let currentCat = 'all';
+let currentPad = null;
 
 const UI_TEXT = {
   id: {
-    navProjects: 'Proyek',
+    warpProjects: 'Proyek',
+    warpSkills: 'Skills',
+    warpAbout: 'Tentang',
+    warpArchive: '22 Repo',
+    warpContact: 'Kontak',
+    quickModeBtn: 'Mode Cepat / Daftar Lengkap',
+    currentZoneLabel: 'ZONA AKTIF',
+    keyTurbo: 'Turbo',
+    keyDrift: 'Drift',
+    keyReset: 'Reset',
+    hudTip: 'Klik billboard 3D langsung atau tabrak blok skill!',
+    btnResetShort: 'RESET',
+    drawerBadge: 'MODE CEPAT HRD · RINGKASAN LENGKAP',
+    backToDrive: 'Kembali Mengemudi',
+    ctaDriveWorld: 'Jelajahi Dunia 3D →',
+    navProjects: 'Proyek (6)',
     navSkills: 'Keahlian',
     navJourney: 'Perjalanan',
-    navArchive: 'Arsip (22)',
+    navArchive: '22 Repo',
     navContact: 'Kontak',
-    navHire: 'Hubungi Saya',
-    ctaFeatured: 'Lihat Karya Unggulan',
-    ctaArchive: '22 Repositori →',
-    stageHint: '3D INTERACTIVE · DRAG UNTUK PUTAR',
     sec01Eyebrow: '01 / STUDI KASUS PILIHAN',
     sec01Title: 'Proyek Unggulan Web & Mobile',
     sec01Sub:
@@ -74,23 +84,35 @@ const UI_TEXT = {
     fbSubmit: 'Kirim Pesan Privat',
     searchPlaceholder: 'Cari nama repo atau stack...',
     btnDetails: 'Detail Arsitektur',
-    btnPreview3d: 'Layar 3D ↑',
+    btnWarp3d: 'Lihat di 3D',
     btnGithub: 'GitHub ↗',
     docFeatures: 'Fitur Utama',
     docArch: 'Arsitektur & Stack',
     openGithub: 'Buka Repositori GitHub ↗',
     filterAll: 'Semua (22)',
+    promptHint: 'Tekan ENTER atau Klik untuk Buka',
   },
   en: {
-    navProjects: 'Projects',
+    warpProjects: 'Projects',
+    warpSkills: 'Skills',
+    warpAbout: 'About',
+    warpArchive: '22 Repos',
+    warpContact: 'Contact',
+    quickModeBtn: 'Quick View / Full Portfolio',
+    currentZoneLabel: 'ACTIVE ZONE',
+    keyTurbo: 'Turbo',
+    keyDrift: 'Drift',
+    keyReset: 'Reset',
+    hudTip: 'Click any 3D billboard directly or smash the skill bricks!',
+    btnResetShort: 'RESET',
+    drawerBadge: 'RECRUITER QUICK VIEW · FULL DIRECTORY',
+    backToDrive: 'Back to Driving',
+    ctaDriveWorld: 'Explore 3D World →',
+    navProjects: 'Projects (6)',
     navSkills: 'Skills',
     navJourney: 'Journey',
-    navArchive: 'Archive (22)',
+    navArchive: '22 Repos',
     navContact: 'Contact',
-    navHire: 'Contact Me',
-    ctaFeatured: 'Explore Featured Work',
-    ctaArchive: '22 Repositories →',
-    stageHint: '3D INTERACTIVE · DRAG TO ROTATE',
     sec01Eyebrow: '01 / SELECTED CASE STUDIES',
     sec01Title: 'Featured Web & Mobile Builds',
     sec01Sub:
@@ -127,12 +149,13 @@ const UI_TEXT = {
     fbSubmit: 'Send Private Message',
     searchPlaceholder: 'Search repository or stack...',
     btnDetails: 'Architecture Docs',
-    btnPreview3d: '3D Screen ↑',
+    btnWarp3d: 'Visit in 3D',
     btnGithub: 'GitHub ↗',
     docFeatures: 'Key Features',
     docArch: 'Architecture & Stack',
     openGithub: 'Open GitHub Repository ↗',
     filterAll: 'All (22)',
+    promptHint: 'Press ENTER or Click to Open',
   },
 };
 
@@ -155,42 +178,254 @@ function escapeHtml(str) {
 }
 
 // =========================================================================
-// 1. MOUNT 3D MACBOOK + SMARTPHONE HERO SHOWCASE
+// 1. OVERLAY STATE & PAUSE COORDINATION
 // =========================================================================
-const heroCanvas = document.getElementById('hero-gl');
-const showcase = createHeroShowcase(heroCanvas, SHOWCASE_PRESETS[0], {
-  reducedMotion: REDUCED,
-});
+const quickDrawer = document.getElementById('quick-drawer');
+const drawerScroll = document.getElementById('drawer-scroll');
+const projectModal = document.getElementById('project-modal');
+const adminModal = document.getElementById('admin-modal');
+const promptBtn = document.getElementById('proximity-prompt');
+const promptTitle = document.getElementById('prompt-title');
+const promptSub = document.getElementById('prompt-sub');
+const hudSpeed = document.getElementById('hud-speed');
+const hudZone = document.getElementById('hud-zone');
+const hudTurboFill = document.getElementById('hud-turbo-fill');
+const warpButtons = [...document.querySelectorAll('#hud-warps [data-warp]')];
 
-function selectShowcasePreset(presetId, scrollHero = false) {
-  const preset = SHOWCASE_PRESETS.find((p) => p.id === presetId) || SHOWCASE_PRESETS[0];
-  activePresetId = preset.id;
-  showcase.setPreset(preset);
-  renderShowcaseDock();
-  if (scrollHero) {
-    document.getElementById('top')?.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' });
+let world = null;
+
+function isAnyOverlayOpen() {
+  return !quickDrawer.hidden || !projectModal.hidden || !adminModal.hidden;
+}
+
+function syncWorldPause() {
+  if (world) world.setPaused(isAnyOverlayOpen());
+}
+
+function renderPrompt() {
+  if (!currentPad || isAnyOverlayOpen()) {
+    promptBtn.hidden = true;
+    return;
+  }
+  promptBtn.style.setProperty('--prompt-accent', currentPad.color || '#38bdf8');
+  promptTitle.textContent = currentPad.label?.[lang] || currentPad.payload;
+  promptSub.textContent = `${UI_TEXT[lang].promptHint} · ${currentPad.sublabel?.[lang] || ''}`;
+  promptBtn.hidden = false;
+}
+
+function handleTriggerPad(pad) {
+  if (!pad) return;
+  if (pad.type === 'project') {
+    openProjectModal(pad.payload);
+  } else if (pad.type === 'drawer') {
+    const sectionMap = {
+      skills: 'qv-skills',
+      about: 'qv-skills',
+      archive: 'qv-archive',
+      contact: 'qv-contact',
+    };
+    openQuickDrawer(sectionMap[pad.payload] || 'qv-projects');
   }
 }
 
-function renderShowcaseDock() {
-  const tabsEl = document.getElementById('showcase-tabs');
-  const capEl = document.getElementById('showcase-caption');
-  const active = SHOWCASE_PRESETS.find((p) => p.id === activePresetId) || SHOWCASE_PRESETS[0];
+// =========================================================================
+// 2. MOUNT DRIVABLE 3D MINI-WORLD ENGINE
+// =========================================================================
+const worldCanvas = document.getElementById('world-gl');
+world = createMiniWorld(worldCanvas, {
+  featuredProjects: FEATURED_PROJECTS,
+  reducedMotion: REDUCED,
+  onTelemetry({ kmh, boosting, zone }) {
+    hudSpeed.textContent = String(kmh);
+    const pct = Math.min(100, Math.round((kmh / (boosting ? 118 : 82)) * 100));
+    hudTurboFill.style.width = `${pct}%`;
+    const zInfo = ZONE_WARPS[zone] || ZONE_WARPS.spawn;
+    hudZone.textContent = zInfo.label[lang];
 
-  tabsEl.innerHTML = SHOWCASE_PRESETS.map(
-    (p) =>
-      `<button type="button" role="tab" data-preset="${p.id}" aria-selected="${p.id === activePresetId}">${p.label[lang]}</button>`,
-  ).join('');
+    warpButtons.forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.warp === zone);
+    });
+  },
+  onPadChange(pad) {
+    currentPad = pad;
+    renderPrompt();
+  },
+  onTriggerPad: handleTriggerPad,
+});
 
-  tabsEl.querySelectorAll('[data-preset]').forEach((btn) => {
-    btn.addEventListener('click', () => selectShowcasePreset(btn.dataset.preset, false));
-  });
-
-  capEl.textContent = active.caption[lang];
-}
+promptBtn.addEventListener('click', () => handleTriggerPad(currentPad));
 
 // =========================================================================
-// 2. RENDER PORTFOLIO SECTIONS (HERO, CASE STUDIES, BENTO, TIMELINE, TABLE)
+// 3. KEYBOARD & ON-SCREEN TOUCH DRIVING CONTROLS
+// =========================================================================
+const KEY_BINDINGS = {
+  KeyW: 'forward',
+  ArrowUp: 'forward',
+  KeyS: 'backward',
+  ArrowDown: 'backward',
+  KeyA: 'left',
+  ArrowLeft: 'left',
+  KeyD: 'right',
+  ArrowRight: 'right',
+  ShiftLeft: 'boost',
+  ShiftRight: 'boost',
+  Space: 'brake',
+};
+
+function setKeyVisual(ctrl, isDown) {
+  document.querySelectorAll(`.keycap[data-key="${ctrl}"]`).forEach((el) => {
+    el.classList.toggle('is-down', isDown);
+  });
+  document.querySelectorAll(`.pad-btn[data-ctrl="${ctrl}"]`).forEach((el) => {
+    el.classList.toggle('is-down', isDown);
+  });
+}
+
+function isTypingTarget(el) {
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+}
+
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    adminModal.hidden ? openAdminModal() : closeAdminModal();
+    return;
+  }
+
+  if (e.key === 'Escape') {
+    if (!adminModal.hidden) closeAdminModal();
+    else if (!projectModal.hidden) closeProjectModal();
+    else if (!quickDrawer.hidden) closeQuickDrawer();
+    return;
+  }
+
+  if (isAnyOverlayOpen() || isTypingTarget(document.activeElement)) return;
+
+  if (e.key === 'Enter' && currentPad) {
+    e.preventDefault();
+    handleTriggerPad(currentPad);
+    return;
+  }
+
+  if (e.code === 'KeyR') {
+    e.preventDefault();
+    setKeyVisual('reset', true);
+    world.resetWorld(true);
+    setTimeout(() => setKeyVisual('reset', false), 180);
+    return;
+  }
+
+  const ctrl = KEY_BINDINGS[e.code];
+  if (ctrl) {
+    e.preventDefault();
+    world.setControl(ctrl, true);
+    setKeyVisual(ctrl, true);
+  }
+});
+
+addEventListener('keyup', (e) => {
+  const ctrl = KEY_BINDINGS[e.code];
+  if (ctrl) {
+    world.setControl(ctrl, false);
+    setKeyVisual(ctrl, false);
+  }
+});
+
+addEventListener('blur', () => {
+  world.clearControls();
+  ['forward', 'backward', 'left', 'right', 'boost', 'brake'].forEach((k) => setKeyVisual(k, false));
+});
+
+// Touch / Pointer D-Pad & Turbo
+document.querySelectorAll('.pad-btn[data-ctrl]').forEach((btn) => {
+  const ctrl = btn.dataset.ctrl;
+  const press = (e) => {
+    e.preventDefault();
+    if (isAnyOverlayOpen()) return;
+    world.setControl(ctrl, true);
+    setKeyVisual(ctrl, true);
+  };
+  const release = () => {
+    world.setControl(ctrl, false);
+    setKeyVisual(ctrl, false);
+  };
+  btn.addEventListener('pointerdown', press);
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('pointerleave', release);
+});
+
+document.getElementById('btn-hud-reset').addEventListener('click', () => {
+  world.resetWorld(true);
+});
+
+// Top Bar Warp Pills & Brand Home
+document.getElementById('btn-brand-home').addEventListener('click', () => {
+  closeQuickDrawer();
+  world.warpToZone('spawn');
+});
+
+warpButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const z = btn.dataset.warp;
+    if (!quickDrawer.hidden) {
+      const map = {
+        projects: 'qv-projects',
+        skills: 'qv-skills',
+        about: 'qv-skills',
+        archive: 'qv-archive',
+        contact: 'qv-contact',
+      };
+      jumpDrawerSection(map[z] || 'qv-projects');
+    } else {
+      world.warpToZone(z);
+    }
+  });
+});
+
+// =========================================================================
+// 4. QUICK VIEW (MODE CEPAT HRD) DRAWER
+// =========================================================================
+function jumpDrawerSection(sectionId) {
+  const target = document.getElementById(sectionId);
+  if (target) {
+    target.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+  }
+  document.querySelectorAll('#drawer-tabs button').forEach((b) => {
+    b.setAttribute('aria-selected', String(b.dataset.jump === sectionId));
+  });
+}
+
+function openQuickDrawer(sectionId = null) {
+  quickDrawer.hidden = false;
+  syncWorldPause();
+  renderPrompt();
+  if (sectionId) {
+    requestAnimationFrame(() => jumpDrawerSection(sectionId));
+  } else {
+    drawerScroll.scrollTop = 0;
+  }
+}
+
+function closeQuickDrawer() {
+  quickDrawer.hidden = true;
+  syncWorldPause();
+  renderPrompt();
+}
+
+document.getElementById('btn-quick-mode').addEventListener('click', () => openQuickDrawer());
+document.getElementById('btn-close-drawer').addEventListener('click', closeQuickDrawer);
+document.getElementById('drawer-backdrop').addEventListener('click', closeQuickDrawer);
+document.getElementById('btn-qv-drive').addEventListener('click', closeQuickDrawer);
+
+document.querySelectorAll('#drawer-tabs button').forEach((btn) => {
+  btn.addEventListener('click', () => jumpDrawerSection(btn.dataset.jump));
+});
+
+// =========================================================================
+// 5. RENDER QUICK VIEW CONTENT (ID / EN SYNCED)
 // =========================================================================
 function renderPage() {
   const t = UI_TEXT[lang];
@@ -220,7 +455,7 @@ function renderPage() {
 
   document.getElementById('about-text').textContent = PROFILE.about[lang];
 
-  // Featured Case Studies (6 cards)
+  // Featured Case Studies (6 real projects)
   const featuredEl = document.getElementById('featured-grid');
   featuredEl.innerHTML = FEATURED_PROJECTS.map(
     (item) => `
@@ -238,7 +473,7 @@ function renderPage() {
             <span class="chip chip-blue">${item.badge[lang]}</span>
             <span class="muted-mono">${item.repoName}</span>
           </div>
-          <h3>${item.title[lang]}</h3>
+          <h4>${item.title[lang]}</h4>
           <p class="case-summary">${item.summary[lang]}</p>
           <ul class="case-highlights">
             ${item.highlights[lang].map((h) => `<li>${h}</li>`).join('')}
@@ -247,9 +482,9 @@ function renderPage() {
             ${item.stack.map((st) => `<span class="chip">${st}</span>`).join('')}
           </div>
           <div class="case-actions">
-            <button class="btn-secondary btn-sm" type="button" data-open-doc="${item.repoName}">${t.btnDetails}</button>
-            <button class="btn-ghost btn-sm" type="button" data-preview-preset="${item.presetId}">${t.btnPreview3d}</button>
-            <a class="btn-ghost btn-sm" href="${item.url}" target="_blank" rel="noopener noreferrer">${t.btnGithub}</a>
+            <button class="btn-primary btn-sm" type="button" data-open-doc="${item.repoName}">${t.btnDetails}</button>
+            <button class="btn-outline btn-sm" type="button" data-visit-3d="projects">${t.btnWarp3d}</button>
+            <a class="btn-outline btn-sm" href="${item.url}" target="_blank" rel="noopener noreferrer">${t.btnGithub}</a>
           </div>
         </div>
       </article>`,
@@ -258,17 +493,20 @@ function renderPage() {
   featuredEl.querySelectorAll('[data-open-doc]').forEach((b) => {
     b.addEventListener('click', () => openProjectModal(b.dataset.openDoc));
   });
-  featuredEl.querySelectorAll('[data-preview-preset]').forEach((b) => {
-    b.addEventListener('click', () => selectShowcasePreset(b.dataset.previewPreset, true));
+  featuredEl.querySelectorAll('[data-visit-3d]').forEach((b) => {
+    b.addEventListener('click', () => {
+      closeQuickDrawer();
+      world.warpToZone(b.dataset.visit3d);
+    });
   });
 
-  // Bento Skill Groups
+  // 4 Skill Domain Cards
   document.getElementById('skills-bento-items').innerHTML = SKILL_GROUPS.map(
     (sg) => `
-      <article class="bento-card skill-card">
+      <article class="paper-card skill-card">
         <div class="skill-card-head">
           <span class="skill-icon" aria-hidden="true">${SKILL_ICONS[sg.icon] || ''}</span>
-          <h3>${sg.title[lang]}</h3>
+          <h4>${sg.title[lang]}</h4>
         </div>
         <p>${sg.desc[lang]}</p>
         <div class="skill-tags">
@@ -277,7 +515,7 @@ function renderPage() {
       </article>`,
   ).join('');
 
-  // Timeline
+  // Education & Timeline
   document.getElementById('timeline-list').innerHTML = TIMELINE.map(
     (tm) => `
       <article class="timeline-card">
@@ -285,7 +523,7 @@ function renderPage() {
           <span class="timeline-period">${tm.period}</span>
           <span class="timeline-org">${tm.org}</span>
         </div>
-        <h3>${tm.role[lang]}</h3>
+        <h4>${tm.role[lang]}</h4>
         <p>${tm.desc[lang]}</p>
         <div class="skill-tags">
           ${tm.tags.map((tg) => `<span class="chip">${tg}</span>`).join('')}
@@ -297,8 +535,8 @@ function renderPage() {
   if (allFilterBtn) allFilterBtn.textContent = t.filterAll;
   document.getElementById('archive-search').placeholder = t.searchPlaceholder;
 
-  renderShowcaseDock();
   renderArchiveTable();
+  renderPrompt();
 }
 
 function renderArchiveTable() {
@@ -321,7 +559,7 @@ function renderArchiveTable() {
         <td class="td-date">${r.date}</td>
         <td class="td-repo">
           <strong>${r.name}</strong>
-          ${r.stars > 0 ? `<span class="chip" style="margin-left:6px">★ ${r.stars}</span>` : ''}
+          ${r.stars > 0 ? `<span class="chip chip-warm" style="margin-left:5px">★ ${r.stars}</span>` : ''}
         </td>
         <td class="td-desc">${r.desc[lang]}</td>
         <td>
@@ -330,8 +568,8 @@ function renderArchiveTable() {
           </div>
         </td>
         <td class="td-actions">
-          <button class="btn-ghost btn-sm" type="button" data-doc-btn="${r.name}">${t.btnDetails}</button>
-          <a class="btn-secondary btn-sm" href="${r.url}" target="_blank" rel="noopener noreferrer" data-ext-link="1">GitHub ↗</a>
+          <button class="btn-outline btn-sm" type="button" data-doc-btn="${r.name}">${t.btnDetails}</button>
+          <a class="btn-primary btn-sm" href="${r.url}" target="_blank" rel="noopener noreferrer" data-ext-link="1">GitHub ↗</a>
         </td>
       </tr>`,
     )
@@ -345,7 +583,6 @@ function renderArchiveTable() {
   });
 }
 
-// Filter & Search Listeners
 document.querySelectorAll('#archive-filters button').forEach((btn) => {
   btn.addEventListener('click', () => {
     currentCat = btn.dataset.cat;
@@ -357,11 +594,12 @@ document.querySelectorAll('#archive-filters button').forEach((btn) => {
 });
 document.getElementById('archive-search').addEventListener('input', renderArchiveTable);
 
-// Language Toggle & Copy Email
-document.getElementById('btn-lang').addEventListener('click', () => {
+function toggleLang() {
   lang = lang === 'id' ? 'en' : 'id';
   renderPage();
-});
+}
+document.getElementById('btn-lang').addEventListener('click', toggleLang);
+document.getElementById('btn-drawer-lang').addEventListener('click', toggleLang);
 
 document.getElementById('btn-copy-email').addEventListener('click', async (e) => {
   const btn = e.currentTarget;
@@ -377,10 +615,8 @@ document.getElementById('btn-copy-email').addEventListener('click', async (e) =>
 });
 
 // =========================================================================
-// 3. PROJECT DOCUMENTATION MODAL
+// 6. PROJECT DOCUMENTATION MODAL
 // =========================================================================
-const projectModal = document.getElementById('project-modal');
-
 function openProjectModal(repoName) {
   const r = REPO_MAP.get(repoName);
   if (!r) return;
@@ -390,7 +626,7 @@ function openProjectModal(repoName) {
 
   document.getElementById('project-modal-body').innerHTML = `
     <img class="doc-hero-img" src="${r.image}" alt="${escapeHtml(r.name)}" />
-    <p style="margin:0;color:var(--ink-soft);font-size:15px">${r.desc[lang]}</p>
+    <p style="margin:0;color:var(--ink-soft);font-size:14.5px;line-height:1.6">${r.desc[lang]}</p>
     <div class="doc-grid">
       <div class="doc-box">
         <h4>${t.docFeatures}</h4>
@@ -409,17 +645,21 @@ function openProjectModal(repoName) {
     </div>
   `;
   projectModal.hidden = false;
+  syncWorldPause();
+  renderPrompt();
 }
 
 function closeProjectModal() {
   projectModal.hidden = true;
+  syncWorldPause();
+  renderPrompt();
 }
 
 document.getElementById('btn-close-project').addEventListener('click', closeProjectModal);
 document.getElementById('project-backdrop').addEventListener('click', closeProjectModal);
 
 // =========================================================================
-// 4. PRIVATE SUPABASE FEEDBACK FORM (WRITE-ONLY)
+// 7. PRIVATE SUPABASE FEEDBACK FORM (WRITE-ONLY)
 // =========================================================================
 const feedbackForm = document.getElementById('feedback-form');
 const feedbackStatus = document.getElementById('fb-status');
@@ -475,9 +715,8 @@ feedbackForm.addEventListener('submit', async (e) => {
 });
 
 // =========================================================================
-// 5. PRIVATE OWNER ADMIN INBOX (NO EMAIL EXPOSED)
+// 8. PRIVATE OWNER ADMIN INBOX (NEVER PREFILL OR EXPOSE ADMIN EMAIL)
 // =========================================================================
-const adminModal = document.getElementById('admin-modal');
 const adminLoginForm = document.getElementById('admin-login-form');
 const adminLoginStatus = document.getElementById('admin-login-status');
 const adminInboxView = document.getElementById('admin-inbox-view');
@@ -490,7 +729,7 @@ async function loadAdminInbox() {
   const { data, error } = await fetchAdminFeedback(100);
   if (error) {
     adminList.innerHTML =
-      '<p class="muted-note" style="color:#fda4af">Gagal membaca feedback. Pastikan policy Owner Read aktif di Supabase.</p>';
+      '<p class="muted-note" style="color:var(--danger)">Gagal membaca feedback. Pastikan policy Owner Read aktif di Supabase.</p>';
     return;
   }
   adminTotal.textContent = String(data.length);
@@ -523,7 +762,7 @@ async function loadAdminInbox() {
             </div>
             <div style="display:flex;align-items:center;gap:10px">
               <span class="fb-stars-view">${stars}</span>
-              <button class="btn-ghost btn-sm" type="button" data-del-fb="${item.id}" style="color:#fda4af">Hapus</button>
+              <button class="btn-outline btn-sm" type="button" data-del-fb="${item.id}" style="color:var(--danger)">Hapus</button>
             </div>
           </div>
           <p class="fb-msg">${escapeHtml(item.message)}</p>
@@ -545,6 +784,8 @@ async function openAdminModal() {
   adminLoginStatus.textContent = '';
   adminLoginStatus.classList.remove('is-error');
   adminModal.hidden = false;
+  syncWorldPause();
+  renderPrompt();
   const session = await getAdminSession();
   if (session) {
     adminLoginForm.hidden = true;
@@ -558,6 +799,8 @@ async function openAdminModal() {
 
 function closeAdminModal() {
   adminModal.hidden = true;
+  syncWorldPause();
+  renderPrompt();
 }
 
 adminLoginForm.addEventListener('submit', async (e) => {
@@ -588,21 +831,23 @@ document.getElementById('btn-admin-logout').addEventListener('click', async () =
   adminLoginForm.hidden = false;
 });
 
+// =========================================================================
+// 9. URL QUERY DEEP LINKS (?quick=1, ?admin, /admin) & INIT
+// =========================================================================
+renderPage();
+
+if (params.get('quick') === '1' || params.has('quick')) {
+  openQuickDrawer();
+}
+
 if (params.has('admin') || location.pathname.replace(/\/+$/, '').endsWith('/admin')) {
   openAdminModal();
 }
 
-addEventListener('keydown', (e) => {
-  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
-    e.preventDefault();
-    adminModal.hidden ? openAdminModal() : closeAdminModal();
-    return;
-  }
-  if (e.key === 'Escape') {
-    if (!adminModal.hidden) closeAdminModal();
-    else if (!projectModal.hidden) closeProjectModal();
-  }
-});
-
-renderPage();
-window.__app = { showcase, selectShowcasePreset, openProjectModal, ALL_REPOS };
+window.__app = {
+  world,
+  openQuickDrawer,
+  closeQuickDrawer,
+  openProjectModal,
+  ALL_REPOS,
+};
