@@ -1,281 +1,222 @@
-// Cinematic TokyoNight Cyberpunk Atmosphere:
-// Physically-based Sky, dual-band neon horizon night dome, fast 3-octave FBM clouds,
-// PMREM sky IBL, and texel-snapped directional shadows.
+// Cosmic Shader & Deep-Space Nebula Environment (theme/cosmic-orbital)
+// Custom GLSL domain-warped nebula sky dome + multi-temperature twinkling starfield + PMREM reflections.
+// Three presets: supernova (Electric Indigo/Cyan), solar (Interstellar Gold/Crimson), aurora (Emerald/Cyan).
 import * as THREE from 'three';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export const U = {
   uTime: { value: 0 },
-  uWind: { value: 0.55 },
-  uNight: { value: 1 },
-  uSunDir: { value: new THREE.Vector3(0.4, 0.5, -0.6) },
+  uWarp: { value: 0 }, // 0 at rest, rises toward 1 during fast scroll flight!
+  uPrimary: { value: new THREE.Color('#6366f1') },
+  uSecondary: { value: new THREE.Color('#38bdf8') },
+  uAccent: { value: new THREE.Color('#c084fc') },
+  uPointer: { value: new THREE.Vector3(0, 0, 0) },
 };
 
 export const PRESETS = {
-  cyber: {
-    skyEl: -10, el: 34, az: 205, sunI: 0.48, sunC: '#8ab4ff',
-    hemiS: '#31447a', hemiG: '#120d24', hemiI: 0.68, envI: 0.52,
-    turb: 3.2, ray: 1.1, mie: 0.0045, mieG: 0.82,
-    fogC: '#0e132c', fogD: 0.0058, exp: 1.08, night: 0.96,
-    cloudLit: '#604596', cloudShade: '#131936', cloudA: 0.58,
+  supernova: {
+    bg: '#030510',
+    nebulaA: '#1d1b4b',
+    nebulaB: '#0c365c',
+    primary: '#6366f1',
+    secondary: '#38bdf8',
+    accent: '#c084fc',
+    keyC: '#a5f3fc',
+    rimC: '#c084fc',
+    hemiS: '#312e81',
+    hemiG: '#050816',
+    fogC: '#040717',
+    exp: 1.08,
   },
-  rain: {
-    skyEl: -18, el: 44, az: 180, sunI: 0.3, sunC: '#38bdf8',
-    hemiS: '#1d375e', hemiG: '#060a16', hemiI: 0.56, envI: 0.42,
-    turb: 2.4, ray: 0.7, mie: 0.003, mieG: 0.8,
-    fogC: '#071022', fogD: 0.0074, exp: 1.14, night: 1.0,
-    cloudLit: '#2b4f78', cloudShade: '#081022', cloudA: 0.68,
+  solar: {
+    bg: '#080409',
+    nebulaA: '#3b1518',
+    nebulaB: '#42250b',
+    primary: '#f59e0b',
+    secondary: '#fb7185',
+    accent: '#fde68a',
+    keyC: '#fde68a',
+    rimC: '#fb7185',
+    hemiS: '#78350f',
+    hemiG: '#0c060a',
+    fogC: '#0c060c',
+    exp: 1.06,
   },
-  dawn: {
-    skyEl: 5.5, el: 10.5, az: 252, sunI: 2.7, sunC: '#ff96b8',
-    hemiS: '#c39cf8', hemiG: '#2c1e42', hemiI: 0.62, envI: 0.72,
-    turb: 5.4, ray: 2.5, mie: 0.008, mieG: 0.86,
-    fogC: '#442854', fogD: 0.0046, exp: 0.88, night: 0.22,
-    cloudLit: '#ffabcc', cloudShade: '#543c75', cloudA: 0.66,
+  aurora: {
+    bg: '#020b0e',
+    nebulaA: '#08333a',
+    nebulaB: '#161b48',
+    primary: '#10b981',
+    secondary: '#22d3ee',
+    accent: '#818cf8',
+    keyC: '#a7f3d0',
+    rimC: '#38bdf8',
+    hemiS: '#065f46',
+    hemiG: '#030912',
+    fogC: '#030c14',
+    exp: 1.08,
   },
 };
 
-const NUM = ['skyEl', 'el', 'az', 'sunI', 'hemiI', 'envI', 'turb', 'ray', 'mie', 'mieG', 'fogD', 'exp', 'night', 'cloudA'];
-const COL = ['sunC', 'hemiS', 'hemiG', 'fogC', 'cloudLit', 'cloudShade'];
+const COL_KEYS = ['bg', 'nebulaA', 'nebulaB', 'primary', 'secondary', 'accent', 'keyC', 'rimC', 'hemiS', 'hemiG', 'fogC'];
 
-export function dirFrom(el, az) {
-  const e = THREE.MathUtils.degToRad(el);
-  const a = THREE.MathUtils.degToRad(az);
-  return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
-}
+function createCosmicDome(radius) {
+  const uniforms = {
+    uTime: U.uTime,
+    uBg: { value: new THREE.Color('#030510') },
+    uNebA: { value: new THREE.Color('#1d1b4b') },
+    uNebB: { value: new THREE.Color('#0c365c') },
+    uAccent: U.uAccent,
+  };
 
-function cloudLayer(height, size) {
-  const g = new THREE.PlaneGeometry(size, size);
-  g.rotateX(Math.PI / 2);
-  const m = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    fog: false,
-    uniforms: {
-      uTime: U.uTime,
-      uWind: U.uWind,
-      uLit: { value: new THREE.Color() },
-      uShade: { value: new THREE.Color() },
-      uA: { value: 0.55 },
-      uScale: { value: 8 / size },
-    },
-    vertexShader: `
-      varying vec3 vW;
-      void main() {
-        vec4 w = modelMatrix * vec4(position, 1.0);
-        vW = w.xyz;
-        gl_Position = projectionMatrix * viewMatrix * w;
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime, uWind, uA, uScale;
-      uniform vec3 uLit, uShade;
-      varying vec3 vW;
-      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(mix(h(i), h(i + vec2(1.0, 0.0)), u.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), u.x), u.y);
-      }
-      float fbm(vec2 p) {
-        float s = 0.0, a = 0.5;
-        for (int i = 0; i < 3; i++) { s += a * n(p); p = p * 2.04 + 13.1; a *= 0.5; }
-        return s;
-      }
-      void main() {
-        vec2 p = vW.xz * uScale + vec2(uTime * (0.005 + uWind * 0.011), uTime * 0.002);
-        float d = fbm(p + vec2(fbm(p * 0.72) * 0.65));
-        float c = smoothstep(0.42, 0.74, d);
-        float fade = 1.0 - smoothstep(0.12, 0.48, length(vW.xz - cameraPosition.xz) * uScale / 8.0);
-        vec3 col = mix(uShade, uLit, clamp(0.36 + (1.0 - c) * 0.58, 0.0, 1.0));
-        gl_FragColor = vec4(col, c * fade * uA);
-      }
-    `,
-  });
-  const mesh = new THREE.Mesh(g, m);
-  mesh.position.y = height;
-  mesh.renderOrder = -1;
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
-function nightDome(radius) {
-  const m = new THREE.ShaderMaterial({
+  const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    transparent: true,
     fog: false,
-    uniforms: { uNight: U.uNight, uTime: U.uTime },
+    uniforms,
     vertexShader: `
-      varying vec3 vD;
+      varying vec3 vDir;
       void main() {
-        vD = normalize(position);
+        vDir = normalize(position);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: `
-      uniform float uNight, uTime;
-      varying vec3 vD;
-      float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      uniform float uTime;
+      uniform vec3 uBg, uNebA, uNebB, uAccent;
+      varying vec3 vDir;
+
+      float hash(vec3 p) {
+        return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
+      }
+
+      float noise(vec3 p) {
+        vec3 i = floor(p);
+        vec3 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+          mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+          f.z
+        );
+      }
+
+      float fbm(vec3 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise(p);
+          p = p * 2.03 + vec3(7.1, 11.3, 5.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+
       void main() {
-        float y = max(vD.y, 0.0);
-        // Deep midnight zenith transitioning into layered TokyoNight indigo & cyber-magenta horizon
-        vec3 col = mix(vec3(0.08, 0.1, 0.24), vec3(0.01, 0.015, 0.045), pow(y, 0.45));
-        // Distant neon city light pollution glow along the horizon
-        float hGlow = pow(1.0 - y, 5.2);
-        col += vec3(0.32, 0.11, 0.42) * hGlow * (0.55 + 0.45 * sin(vD.x * 2.2 + 0.6));
-        col += vec3(0.06, 0.28, 0.46) * pow(1.0 - y, 6.8) * (0.55 - 0.45 * sin(vD.x * 2.2 + 0.6));
-        // Subtle stylized cyberpunk moon halo behind the citadel (-Z horizon)
-        vec3 moonDir = normalize(vec3(0.08, 0.24, -0.96));
-        float mDot = max(dot(vD, moonDir), 0.0);
-        col += vec3(0.68, 0.8, 1.0) * smoothstep(0.9965, 0.9985, mDot) * 1.1;
-        col += vec3(0.28, 0.42, 0.78) * pow(mDot, 28.0) * 0.42;
-        // Crisp twinkling stars above city haze
-        vec3 c = floor(vD * 620.0);
-        float twinkle = 0.65 + 0.35 * sin(uTime * 1.9 + h(c + 3.0) * 6.2831);
-        col += vec3(0.84, 0.9, 1.0) * step(0.9968, h(c)) * smoothstep(0.1, 0.36, y) * (0.4 + 0.6 * h(c + 1.0)) * twinkle;
-        gl_FragColor = vec4(col, uNight);
+        vec3 d = normalize(vDir);
+        // Galactic plane band tilted diagonally across the sky
+        float band = exp(-pow((d.y * 0.82 + d.x * 0.42) * 2.6, 2.0));
+        vec3 q = d * 2.6 + vec3(uTime * 0.008, -uTime * 0.005, 0.0);
+        float n1 = fbm(q);
+        float n2 = fbm(q * 1.8 + vec3(n1 * 1.4));
+
+        vec3 col = uBg;
+        col += uNebA * smoothstep(0.32, 0.82, n1) * (0.45 + 0.85 * band);
+        col += uNebB * smoothstep(0.38, 0.86, n2) * (0.4 + 0.9 * band);
+        col += uAccent * pow(smoothstep(0.56, 0.92, n1 * n2 * 1.85), 2.0) * 0.55 * band;
+
+        // Crisp multi-layer starfield
+        vec3 cell1 = floor(d * 480.0);
+        float s1 = hash(cell1);
+        float tw1 = 0.65 + 0.35 * sin(uTime * 2.4 + s1 * 40.0);
+        col += mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.88, 0.72), hash(cell1 + 4.0)) * step(0.9955, s1) * tw1 * 1.25;
+
+        vec3 cell2 = floor(d * 920.0);
+        float s2 = hash(cell2);
+        col += vec3(0.72, 0.82, 1.0) * step(0.9972, s2) * 0.65;
+
+        gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), m);
-  mesh.renderOrder = -2;
+
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 36, 20), mat);
+  mesh.renderOrder = -5;
   mesh.frustumCulled = false;
-  return mesh;
+  return { mesh, uniforms };
 }
 
-export function createEnvironment(renderer, scene, { preset = 'cyber', scale = 150 } = {}) {
-  const far = scale * 24;
-  const sky = new Sky();
-  sky.scale.setScalar(far * 0.95);
-  sky.renderOrder = -3;
-  sky.frustumCulled = false;
-  scene.add(sky);
-
-  const dome = nightDome(far * 0.9);
-  scene.add(dome);
-
-  const clouds = cloudLayer(scale * 1.85, far * 1.9);
-  scene.add(clouds);
-
-  const sun = new THREE.DirectionalLight(0x8ab4ff, 0.48);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.bias = -0.0003;
-  sun.shadow.normalBias = 0.05;
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = scale * 8;
-  scene.add(sun, sun.target);
-
-  const hemi = new THREE.HemisphereLight(0x31447a, 0x120d24, 0.68);
-  scene.add(hemi);
-  scene.fog = new THREE.FogExp2(0x0e132c, 0.0058);
-
-  const envScene = new THREE.Scene();
-  const envSky = new Sky();
-  envSky.scale.setScalar(far * 0.5);
-  envScene.add(envSky);
-  const envGround = new THREE.Mesh(
-    new THREE.CircleGeometry(far * 0.4, 24),
-    new THREE.MeshBasicMaterial({ color: 0x101833 }),
-  );
-  envGround.rotation.x = -Math.PI / 2;
-  envGround.position.y = -2;
-  envScene.add(envGround);
-
+export function createEnvironment(renderer, scene, { preset = 'supernova' } = {}) {
+  // Subtle metallic reflections on titanium rings & satellite hulls via RoomEnvironment PMREM
   const pmrem = new THREE.PMREMGenerator(renderer);
-  let envRT = null;
+  const envRT = pmrem.fromScene(new RoomEnvironment(), 0.05);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 0.42;
+  pmrem.dispose();
 
-  const cur = structuredClone(PRESETS[preset] || PRESETS.cyber);
-  for (const k of COL) cur[k] = new THREE.Color(cur[k]);
+  const dome = createCosmicDome(900);
+  scene.add(dome.mesh);
+
+  const keyLight = new THREE.DirectionalLight('#a5f3fc', 2.4);
+  keyLight.position.set(18, 26, 22);
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight('#c084fc', 1.8);
+  rimLight.position.set(-24, -10, -18);
+  scene.add(rimLight);
+
+  const hemi = new THREE.HemisphereLight('#312e81', '#050816', 0.85);
+  scene.add(hemi);
+
+  scene.fog = new THREE.FogExp2('#040717', 0.0052);
+
+  const cur = {};
+  const initP = PRESETS[preset] || PRESETS.supernova;
+  for (const k of COL_KEYS) cur[k] = new THREE.Color(initP[k]);
+  cur.exp = initP.exp;
+
   let from = null;
   let to = null;
   let t0 = 0;
-  let dur = 1;
-  let envDirty = true;
-  let ticks = 0;
+  let dur = 1.6;
 
   function apply() {
-    const sd = dirFrom(cur.skyEl, cur.az);
-    for (const s of [sky, envSky]) {
-      const u = s.material.uniforms;
-      u.turbidity.value = cur.turb;
-      u.rayleigh.value = cur.ray;
-      u.mieCoefficient.value = cur.mie;
-      u.mieDirectionalG.value = cur.mieG;
-      u.sunPosition.value.copy(sd);
-    }
-    U.uSunDir.value.copy(dirFrom(cur.el, cur.az));
-    sun.color.copy(cur.sunC);
-    sun.intensity = cur.sunI;
+    dome.uniforms.uBg.value.copy(cur.bg);
+    dome.uniforms.uNebA.value.copy(cur.nebulaA);
+    dome.uniforms.uNebB.value.copy(cur.nebulaB);
+    U.uPrimary.value.copy(cur.primary);
+    U.uSecondary.value.copy(cur.secondary);
+    U.uAccent.value.copy(cur.accent);
+    keyLight.color.copy(cur.keyC);
+    rimLight.color.copy(cur.rimC);
     hemi.color.copy(cur.hemiS);
     hemi.groundColor.copy(cur.hemiG);
-    hemi.intensity = cur.hemiI;
     scene.fog.color.copy(cur.fogC);
-    scene.fog.density = cur.fogD;
     renderer.toneMappingExposure = cur.exp;
-    U.uNight.value = cur.night;
-    scene.environmentIntensity = cur.envI;
-    const cu = clouds.material.uniforms;
-    cu.uLit.value.copy(cur.cloudLit);
-    cu.uShade.value.copy(cur.cloudShade);
-    cu.uA.value = cur.cloudA;
-    envGround.material.color.setRGB(0.09, 0.13, 0.25).multiplyScalar(1.25 - cur.night * 0.35);
-    sky.visible = cur.night < 0.99;
   }
-
-  function regenEnv() {
-    envRT?.dispose();
-    envRT = pmrem.fromScene(envScene, 0, 1, far);
-    scene.environment = envRT.texture;
-  }
-
   apply();
-  regenEnv();
 
   return {
-    sun,
-    hemi,
     current: preset,
-    set(name, seconds = 1.8) {
+    set(name, seconds = 1.6) {
       if (!PRESETS[name] || (name === this.current && !to)) return;
       this.current = name;
-      from = { ...cur };
-      for (const k of COL) from[k] = cur[k].clone();
+      from = { exp: cur.exp };
+      for (const k of COL_KEYS) from[k] = cur[k].clone();
       to = PRESETS[name];
       t0 = performance.now() / 1000;
       dur = Math.max(seconds, 0.001);
-      if (Math.abs(to.az - from.az) > 180) from.az += to.az > from.az ? 360 : -360;
     },
-    update(camera, target) {
+    update(camera) {
       if (to) {
         const k = Math.min((performance.now() / 1000 - t0) / dur, 1);
         const e = k * k * (3 - 2 * k);
-        for (const n of NUM) cur[n] = THREE.MathUtils.lerp(from[n], to[n], e);
-        for (const c of COL) cur[c].copy(from[c]).lerp(new THREE.Color(to[c]), e);
+        for (const c of COL_KEYS) cur[c].copy(from[c]).lerp(new THREE.Color(to[c]), e);
+        cur.exp = THREE.MathUtils.lerp(from.exp, to.exp, e);
         apply();
-        if (++ticks % 6 === 0 || k >= 1) envDirty = true;
         if (k >= 1) to = null;
       }
-      if (envDirty) {
-        regenEnv();
-        envDirty = false;
-      }
-      const half = THREE.MathUtils.clamp(camera.position.distanceTo(target) * 1.1, 24, 90);
-      const sc = sun.shadow.camera;
-      if (Math.abs(sc.right - half) > 0.5) {
-        sc.left = -half;
-        sc.right = half;
-        sc.top = half;
-        sc.bottom = -half;
-        sc.updateProjectionMatrix();
-      }
-      const texel = (2 * half) / sun.shadow.mapSize.x;
-      sun.target.position.set(Math.round(target.x / texel) * texel, 0, Math.round(target.z / texel) * texel);
-      sun.position.copy(sun.target.position).addScaledVector(U.uSunDir.value, scale * 3.5);
-      sun.target.updateMatrixWorld();
-      dome.position.copy(camera.position);
+      dome.mesh.position.copy(camera.position);
     },
   };
 }
