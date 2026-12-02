@@ -1,24 +1,199 @@
-// Ultra-Optimized 60 FPS Procedural Shaders, Baked Water Caustics, InstancedMesh Scenery & Textures
-// Delivers full Mediterranean / Coastal diorama visuals at <120 draw calls & <0.5ms water fragment cost.
+// Ultra-Optimized 60 FPS Procedural Shaders, 4-Season Engine, Day/Sunset/Night Sky,
+// Baked Water Caustics, GPU Falling Weather Particles & InstancedMesh Scenery.
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { canvasTex, rng } from './kit.js';
 
 // =========================================================================
-// 1. PROCEDURAL TERRAIN, ROAD, MARBLE & BUILDING TEXTURES (BAKED ONCE)
+// 0. 4-SEASON & 3-TIME-OF-DAY VISUAL PRESETS
 // =========================================================================
-export function createLushIslandGroundTexture() {
-  return canvasTex(
+export const SEASON_PRESETS = {
+  summer: {
+    id: 'summer',
+    label: { id: '☀ Panas', en: '☀ Summer' },
+    groundStops: ['#96c46e', '#7fb45f', '#73a858', '#d8be8a', '#e8cfa0'],
+    patchHi: 'rgba(184, 220, 118, 0.24)',
+    patchLo: 'rgba(84, 138, 68, 0.20)',
+    bladeHi: 'rgba(202, 234, 138, 0.22)',
+    bladeLo: 'rgba(66, 114, 54, 0.18)',
+    shoreHex: '#e7cc9d',
+    upperCliff: '#d89b6a',
+    lowerCliff: '#b56c44',
+    sandRim: '#edd4a7',
+    treeMain: ['#4d9654', '#6cb057', '#3b7b56', '#e08b3e'],
+    treeHi: ['#65b265', '#86c664', '#4f966a', '#f0a756'],
+    bushColors: ['#5fa052', '#72b45c', '#4c8b4f'],
+    bloomColors: ['#fb7185', '#fbbf24', '#f8fafc', '#c084fc'],
+    palmFrond: '#4d9b52',
+    isletGrass: '#7eb560',
+    oceanShallow: '#2dd4bf',
+    oceanMid: '#0ea5e9',
+    oceanDeep: '#035c91',
+    weatherMode: 0, // Golden floating motes
+    weatherColorA: '#fef3c7',
+    weatherColorB: '#fde68a',
+  },
+  spring: {
+    id: 'spring',
+    label: { id: '🌸 Semi (Sakura)', en: '🌸 Spring' },
+    groundStops: ['#a4d47c', '#88c26b', '#76b45e', '#dfcaa0', '#eedcb8'],
+    patchHi: 'rgba(249, 168, 212, 0.19)',
+    patchLo: 'rgba(104, 178, 92, 0.2)',
+    bladeHi: 'rgba(251, 207, 232, 0.34)',
+    bladeLo: 'rgba(72, 138, 66, 0.18)',
+    shoreHex: '#efe0be',
+    upperCliff: '#d9a47e',
+    lowerCliff: '#b57b5b',
+    sandRim: '#f3e5c7',
+    treeMain: ['#f472b6', '#f9a8d4', '#ec4899', '#65b86e'],
+    treeHi: ['#fbcfe8', '#fce7f3', '#f472b6', '#86efac'],
+    bushColors: ['#68b86a', '#f9a8d4', '#5ca864'],
+    bloomColors: ['#f472b6', '#fbcfe8', '#ffffff', '#e879f9'],
+    palmFrond: '#5cb865',
+    isletGrass: '#88c973',
+    oceanShallow: '#34d399',
+    oceanMid: '#38bdf8',
+    oceanDeep: '#0284c7',
+    weatherMode: 1, // Falling pink sakura petals!
+    weatherColorA: '#fbcfe8',
+    weatherColorB: '#f472b6',
+  },
+  autumn: {
+    id: 'autumn',
+    label: { id: '🍂 Gugur', en: '🍂 Autumn' },
+    groundStops: ['#c9a45c', '#b68e4c', '#a27942', '#d7b57d', '#e5c694'],
+    patchHi: 'rgba(245, 158, 11, 0.24)',
+    patchLo: 'rgba(154, 78, 34, 0.2)',
+    bladeHi: 'rgba(251, 191, 36, 0.28)',
+    bladeLo: 'rgba(146, 64, 14, 0.22)',
+    shoreHex: '#e2c28d',
+    upperCliff: '#c47b47',
+    lowerCliff: '#98532c',
+    sandRim: '#e3c496',
+    treeMain: ['#ea580c', '#dc2626', '#d97706', '#b45309'],
+    treeHi: ['#fb923c', '#f87171', '#fbbf24', '#f59e0b'],
+    bushColors: ['#b45309', '#c2410c', '#a16207'],
+    bloomColors: ['#fbbf24', '#fb923c', '#ef4444', '#fef08a'],
+    palmFrond: '#a18a32',
+    isletGrass: '#b8924d',
+    oceanShallow: '#14b8a6',
+    oceanMid: '#0284c7',
+    oceanDeep: '#0c4a6e',
+    weatherMode: 2, // Fluttering golden/crimson autumn leaves!
+    weatherColorA: '#fb923c',
+    weatherColorB: '#ef4444',
+  },
+  winter: {
+    id: 'winter',
+    label: { id: '❄ Salju', en: '❄ Winter' },
+    groundStops: ['#f4f9ff', '#e4effa', '#d7e7f6', '#c6ddf2', '#d9ecfc'],
+    patchHi: 'rgba(255, 255, 255, 0.45)',
+    patchLo: 'rgba(147, 197, 253, 0.24)',
+    bladeHi: 'rgba(255, 255, 255, 0.48)',
+    bladeLo: 'rgba(186, 230, 253, 0.3)',
+    shoreHex: '#cfe4f7',
+    upperCliff: '#9cb8d1',
+    lowerCliff: '#6b86a1',
+    sandRim: '#dcebf7',
+    treeMain: ['#e2effb', '#336b6e', '#cbdceb', '#477d7f'],
+    treeHi: ['#ffffff', '#e0f2fe', '#f8fafc', '#bae6fd'],
+    bushColors: ['#dceaf7', '#53868b', '#eef6fd'],
+    bloomColors: ['#e0f2fe', '#7dd3fc', '#ffffff', '#c7d2fe'],
+    palmFrond: '#7aa9b0',
+    isletGrass: '#e6f1fc',
+    oceanShallow: '#7dd3fc',
+    oceanMid: '#0369a1',
+    oceanDeep: '#082f49',
+    weatherMode: 3, // Gentle falling 3D snowflakes!
+    weatherColorA: '#ffffff',
+    weatherColorB: '#bae6fd',
+  },
+};
+
+export const TIME_PRESETS = {
+  day: {
+    id: 'day',
+    label: { id: '☀ Siang', en: '☀ Day' },
+    skyTop: '#2563eb',
+    skyMid: '#60a5fa',
+    skyHorizon: '#cfe9ff',
+    fog: '#cfe9ff',
+    hemiSky: '#f0f9ff',
+    hemiGround: '#7ca36b',
+    hemiInt: 1.24,
+    sunColor: '#fffbeb',
+    sunInt: 2.38,
+    rimColor: '#bae6fd',
+    rimInt: 0.55,
+    skyTint: '#e0f2fe',
+    exposure: 1.08,
+    starOpacity: 0.0,
+    isNight: false,
+    oceanMul: 1.04,
+  },
+  sunset: {
+    id: 'sunset',
+    label: { id: '🌅 Senja', en: '🌅 Sunset' },
+    skyTop: '#3b82f6',
+    skyMid: '#93c5fd',
+    skyHorizon: '#f4c49c',
+    fog: '#f4c49c',
+    hemiSky: '#e0f2fe',
+    hemiGround: '#946b46',
+    hemiInt: 1.08,
+    sunColor: '#fff4dc',
+    sunInt: 2.28,
+    rimColor: '#7dd3fc',
+    rimInt: 0.56,
+    skyTint: '#fde6c4',
+    exposure: 1.06,
+    starOpacity: 0.12,
+    isNight: false,
+    oceanMul: 1.0,
+  },
+  night: {
+    id: 'night',
+    label: { id: '🌙 Malam Neon', en: '🌙 Cyber Night' },
+    skyTop: '#030712',
+    skyMid: '#0f172a',
+    skyHorizon: '#1e1b4b',
+    fog: '#17193a',
+    hemiSky: '#6366f1',
+    hemiGround: '#1e1b4b',
+    hemiInt: 0.72,
+    sunColor: '#a5b4fc',
+    sunInt: 0.92,
+    rimColor: '#38bdf8',
+    rimInt: 0.85,
+    skyTint: '#312e81',
+    exposure: 1.12,
+    starOpacity: 1.0,
+    isNight: true,
+    oceanMul: 0.44,
+  },
+};
+
+// =========================================================================
+// 1. PROCEDURAL TERRAIN, ROAD, MARBLE & BUILDING TEXTURES (LAZY-CACHED)
+// =========================================================================
+const groundTextureCache = new Map();
+
+export function getSeasonGroundTexture(seasonKey = 'summer') {
+  const key = seasonKey in SEASON_PRESETS ? seasonKey : 'summer';
+  if (groundTextureCache.has(key)) return groundTextureCache.get(key);
+  const p = SEASON_PRESETS[key];
+
+  const tex = canvasTex(
     1024,
     1024,
     (ctx, w, h) => {
       const baseGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.08, w * 0.5, h * 0.5, w * 0.65);
-      baseGrad.addColorStop(0, '#96c46e');
-      baseGrad.addColorStop(0.55, '#7fb45f');
-      baseGrad.addColorStop(0.84, '#73a858');
-      baseGrad.addColorStop(0.92, '#d8be8a');
-      baseGrad.addColorStop(1, '#e8cfa0');
+      baseGrad.addColorStop(0, p.groundStops[0]);
+      baseGrad.addColorStop(0.55, p.groundStops[1]);
+      baseGrad.addColorStop(0.84, p.groundStops[2]);
+      baseGrad.addColorStop(0.92, p.groundStops[3]);
+      baseGrad.addColorStop(1, p.groundStops[4]);
       ctx.fillStyle = baseGrad;
       ctx.fillRect(0, 0, w, h);
 
@@ -28,36 +203,32 @@ export function createLushIslandGroundTexture() {
         const y = 65 + rand() * (h - 130);
         const r = 18 + rand() * 58;
         const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-        if (rand() > 0.48) {
-          g.addColorStop(0, 'rgba(184, 220, 118, 0.24)');
-          g.addColorStop(1, 'rgba(184, 220, 118, 0)');
-        } else {
-          g.addColorStop(0, 'rgba(84, 138, 68, 0.20)');
-          g.addColorStop(1, 'rgba(84, 138, 68, 0)');
-        }
+        const col = rand() > 0.48 ? p.patchHi : p.patchLo;
+        g.addColorStop(0, col);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      for (let i = 0; i < 4200; i++) {
+      for (let i = 0; i < 4000; i++) {
         const x = 52 + rand() * (w - 104);
         const y = 52 + rand() * (h - 104);
         const len = 3 + rand() * 6;
-        ctx.strokeStyle = rand() > 0.5 ? 'rgba(202, 234, 138, 0.22)' : 'rgba(66, 114, 54, 0.18)';
-        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = rand() > 0.5 ? p.bladeHi : p.bladeLo;
+        ctx.lineWidth = key === 'winter' ? 1.5 : 1.1;
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(x + (rand() - 0.5) * 3, y - len);
         ctx.stroke();
       }
 
-      ctx.strokeStyle = '#e7cc9d';
+      ctx.strokeStyle = p.shoreHex;
       ctx.lineWidth = 54;
       ctx.strokeRect(27, 27, w - 54, h - 54);
 
-      for (let i = 0; i < 1100; i++) {
+      for (let i = 0; i < 1000; i++) {
         const edge = Math.floor(rand() * 4);
         let x;
         let y;
@@ -74,7 +245,7 @@ export function createLushIslandGroundTexture() {
           x = w - rand() * 62;
           y = rand() * h;
         }
-        ctx.fillStyle = rand() > 0.5 ? 'rgba(255, 248, 232, 0.32)' : 'rgba(182, 134, 84, 0.24)';
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(255, 250, 240, 0.34)' : 'rgba(150, 125, 95, 0.22)';
         ctx.beginPath();
         ctx.arc(x, y, 1 + rand() * 2.4, 0, Math.PI * 2);
         ctx.fill();
@@ -82,6 +253,13 @@ export function createLushIslandGroundTexture() {
     },
     { aniso: 4 },
   );
+
+  groundTextureCache.set(key, tex);
+  return tex;
+}
+
+export function createLushIslandGroundTexture() {
+  return getSeasonGroundTexture('summer');
 }
 
 export function createCobbleRoadTexture() {
@@ -330,17 +508,13 @@ export function createStudioWindowTexture() {
 }
 
 // =========================================================================
-// 2. ULTRA-FAST BAKED VORONOI CAUSTICS + FOAM DATA TEXTURE -> 12x FASTER OCEAN!
-//    Precomputes seamless tileable Voronoi caustic webs (R), organic wave/foam
-//    noise (G), and smooth ripple slopes (B/A) ONCE at boot (<10ms).
-//    Fragment shader runs just 3 hardware-mipmapped texture2D() calls!
+// 2. ULTRA-FAST BAKED VORONOI CAUSTICS OCEAN SHADER (DYNAMIC TIME & SEASON!)
 // =========================================================================
 function createBakedWaterLookupTexture() {
   const size = 256;
   const data = new Uint8Array(size * size * 4);
   const rand = rng(909);
 
-  // Seamless periodic Voronoi feature points on a 6x6 torus grid
   const grid = 6;
   const ptsX = new Float32Array(grid * grid);
   const ptsY = new Float32Array(grid * grid);
@@ -352,14 +526,13 @@ function createBakedWaterLookupTexture() {
     }
   }
 
-  // Seamless periodic smooth value-noise grid (8x8)
   const nGrid = 8;
   const nVals = new Float32Array(nGrid * nGrid);
   for (let i = 0; i < nVals.length; i++) nVals[i] = rand();
 
   const samplePeriodicNoise = (u, v, freq) => {
-    const fx = ((u * freq) % freq + freq) % freq;
-    const fy = ((v * freq) % freq + freq) % freq;
+    const fx = (((u * freq) % freq) + freq) % freq;
+    const fy = (((v * freq) % freq) + freq) % freq;
     const x0 = Math.floor(fx);
     const y0 = Math.floor(fy);
     const x1 = (x0 + 1) % freq;
@@ -406,16 +579,13 @@ function createBakedWaterLookupTexture() {
           }
         }
       }
-      // Sharp Voronoi edge web for luminous caustics
       const edge = Math.max(0, Math.min(1, 1 - (d2 - d1) / 0.22));
       const caustic = edge * edge;
 
-      // Multi-octave tileable organic wave/foam noise
       const nA = samplePeriodicNoise(u, v, 8);
       const nB = samplePeriodicNoise(u + 0.37, v + 0.19, 16);
       const foam = nA * 0.65 + nB * 0.35;
 
-      // Smooth ripple slopes (central finite difference of seamless waves)
       const slopeX = Math.sin(u * Math.PI * 4 + v * Math.PI * 2) * 0.5 + Math.cos(u * Math.PI * 6 - v * Math.PI * 4) * 0.35;
       const slopeZ = Math.cos(v * Math.PI * 4 - u * Math.PI * 2) * 0.5 + Math.sin(v * Math.PI * 6 + u * Math.PI * 4) * 0.35;
 
@@ -450,6 +620,7 @@ export function createCrystalOceanMaterial(islandHalf) {
       uDeep: { value: new THREE.Color('#035c91') },
       uSkyTint: { value: new THREE.Color('#fde6c4') },
       uHorizon: { value: new THREE.Color('#f4c49c') },
+      uBright: { value: 1.0 },
     },
     vertexShader: `
       varying vec3 vWorldPos;
@@ -480,11 +651,11 @@ export function createCrystalOceanMaterial(islandHalf) {
       uniform vec3 uDeep;
       uniform vec3 uSkyTint;
       uniform vec3 uHorizon;
+      uniform float uBright;
 
       void main() {
         vec2 p = vWorldPos.xz;
 
-        // Just 3 fast mipmapped GPU texture lookups (0 loops — 12x faster than runtime Voronoi!)
         vec4 s1 = texture2D(uWaterMap, p * 0.042 + vec2(uTime * 0.018, uTime * 0.012));
         vec4 s2 = texture2D(uWaterMap, p * 0.064 + vec2(-uTime * 0.015, uTime * 0.021));
         vec4 sCoast = texture2D(uWaterMap, p * 0.022);
@@ -497,18 +668,16 @@ export function createCrystalOceanMaterial(islandHalf) {
         float dIslet2 = length(p - vec2(-46.0, 22.0)) - 4.6;
         float dAnyShore = min(distShore, min(dIslet1, dIslet2));
 
-        // Layered turquoise -> cerulean -> coastal sapphire water
         float shallowT = 1.0 - smoothstep(-0.5, 11.5, dAnyShore);
         float midT = 1.0 - smoothstep(7.0, 38.0, dAnyShore);
         vec3 col = mix(uDeep, uMidWater, midT);
         col = mix(col, uShallow, shallowT);
+        col *= uBright;
 
-        // Luminous dual-scrolling Voronoi caustic light webs
         float caustics = clamp(s1.r * 0.65 + s2.r * 0.5, 0.0, 1.0);
         float causticFade = (1.0 - smoothstep(4.0, 42.0, dAnyShore)) * (0.35 + shallowT * 0.65);
-        col += vec3(0.45, 0.88, 0.92) * caustics * 0.25 * causticFade;
+        col += vec3(0.45, 0.88, 0.92) * caustics * 0.25 * causticFade * (0.55 + uBright * 0.45);
 
-        // Micro-ripple normal perturbation from baked B/A slope channels
         vec2 slope = (s1.ba + s2.ba - 1.0) * 0.22;
         vec3 N = normalize(vNormal + vec3(slope.x, 0.0, slope.y));
         vec3 V = normalize(cameraPosition - vWorldPos);
@@ -518,9 +687,8 @@ export function createCrystalOceanMaterial(islandHalf) {
         col = mix(col, uSkyTint, clamp(fresnel * 0.44, 0.0, 0.46));
 
         float spec = pow(max(dot(N, H), 0.0), 84.0);
-        col += vec3(1.0, 0.96, 0.86) * spec * 0.68 * (1.0 - smoothstep(25.0, 95.0, length(p)));
+        col += vec3(1.0, 0.96, 0.88) * spec * 0.68 * (1.0 - smoothstep(25.0, 95.0, length(p)));
 
-        // Organic lacy double shoreline surf foam
         float waveLap = sin(uTime * 2.1 + sCoast.g * 5.2) * 0.42;
         float foamEdge = 1.0 - smoothstep(0.0, 1.35, abs(dAnyShore - 0.65 - waveLap));
         float foamInner = 1.0 - smoothstep(-0.4, 0.95, dAnyShore);
@@ -528,9 +696,9 @@ export function createCrystalOceanMaterial(islandHalf) {
         float foamTex = smoothstep(0.32, 0.72, (s1.g + s2.g) * 0.5);
         float foamMask = clamp(foamInner * 0.78 + foamEdge * (0.45 + 0.55 * foamTex) + foamOuter * foamTex * 0.48, 0.0, 0.92);
         foamMask *= step(-1.1, dAnyShore);
-        col = mix(col, vec3(0.99, 0.98, 0.96), foamMask);
+        vec3 foamColor = mix(vec3(0.55, 0.72, 0.95), vec3(0.99, 0.98, 0.96), clamp(uBright, 0.35, 1.0));
+        col = mix(col, foamColor, foamMask);
 
-        // Seamless horizon haze matching sky dome
         float fogFactor = smoothstep(74.0, 165.0, length(p));
         col = mix(col, uHorizon, fogFactor);
 
@@ -541,19 +709,21 @@ export function createCrystalOceanMaterial(islandHalf) {
 }
 
 // =========================================================================
-// 3. GOLDEN-HOUR SKY DOME + SINGLE-DRAW-CALL INSTANCED CLOUDS
+// 3. DYNAMIC SKY DOME (DAY / SUNSET / STARRY NIGHT + MOON) & INSTANCED CLOUDS
 // =========================================================================
-export function createGoldenSkyDome(sunDir) {
+export function createDynamicSkySystem(scene, sunDir) {
   const skyGeo = new THREE.SphereGeometry(225, 24, 16);
+  const skyUniforms = {
+    uTopColor: { value: new THREE.Color('#3b82f6') },
+    uMidColor: { value: new THREE.Color('#93c5fd') },
+    uHorizonColor: { value: new THREE.Color('#f4c49c') },
+    uSunDir: { value: sunDir.clone().normalize() },
+    uSunStrength: { value: 1.0 },
+  };
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: {
-      uTopColor: { value: new THREE.Color('#3b82f6') },
-      uMidColor: { value: new THREE.Color('#93c5fd') },
-      uHorizonColor: { value: new THREE.Color('#f4c49c') },
-      uSunDir: { value: sunDir.clone().normalize() },
-    },
+    uniforms: skyUniforms,
     vertexShader: `
       varying vec3 vWorldDir;
       void main() {
@@ -568,21 +738,78 @@ export function createGoldenSkyDome(sunDir) {
       uniform vec3 uMidColor;
       uniform vec3 uHorizonColor;
       uniform vec3 uSunDir;
+      uniform float uSunStrength;
       void main() {
         float h = clamp(vWorldDir.y, 0.0, 1.0);
         vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.32, h));
         col = mix(col, uTopColor, smoothstep(0.28, 0.85, h));
         float sunAmt = max(dot(normalize(vWorldDir), uSunDir), 0.0);
-        col += vec3(1.0, 0.86, 0.62) * pow(sunAmt, 14.0) * 0.45;
-        col += vec3(1.0, 0.97, 0.88) * smoothstep(0.996, 0.9992, sunAmt) * 0.85;
+        col += vec3(1.0, 0.86, 0.62) * pow(sunAmt, 14.0) * 0.45 * uSunStrength;
+        col += vec3(1.0, 0.97, 0.88) * smoothstep(0.996, 0.9992, sunAmt) * 0.85 * uSunStrength;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
-  return new THREE.Mesh(skyGeo, skyMat);
+  const skyDome = new THREE.Mesh(skyGeo, skyMat);
+  scene.add(skyDome);
+
+  // Twinkling Starfield Sphere for Cyber-Night & Dusk (Single GPU Points Draw Call!)
+  const starCount = 260;
+  const starPos = new Float32Array(starCount * 3);
+  const starSeed = new Float32Array(starCount);
+  const rand = rng(707);
+  for (let i = 0; i < starCount; i++) {
+    const theta = rand() * Math.PI * 2;
+    const phi = Math.acos(0.18 + rand() * 0.8);
+    const r = 195;
+    starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    starPos[i * 3 + 1] = r * Math.cos(phi);
+    starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    starSeed[i] = rand() * 6.28;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  starGeo.setAttribute('aSeed', new THREE.BufferAttribute(starSeed, 1));
+  const starMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uTime: { value: 0 }, uOpacity: { value: 0.12 } },
+    vertexShader: `
+      attribute float aSeed;
+      uniform float uTime;
+      varying float vTwinkle;
+      void main() {
+        vTwinkle = 0.55 + 0.45 * sin(uTime * 2.4 + aSeed);
+        gl_PointSize = 2.4 + vTwinkle * 2.2;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uOpacity;
+      varying float vTwinkle;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        if (d > 0.5) discard;
+        float a = smoothstep(0.5, 0.08, d) * vTwinkle * uOpacity;
+        gl_FragColor = vec4(0.92, 0.96, 1.0, a);
+      }
+    `,
+  });
+  const starField = new THREE.Points(starGeo, starMat);
+  scene.add(starField);
+
+  // Pearlescent Full Moon visible in Cyber-Night Mode
+  const moonMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(6.5, 16, 12),
+    new THREE.MeshBasicMaterial({ color: '#eef2ff' }),
+  );
+  moonMesh.position.set(-72, 74, -108);
+  moonMesh.visible = false;
+  scene.add(moonMesh);
+
+  return { skyDome, skyUniforms, starMat, moonMesh };
 }
 
-// Batches ALL 12 fluffy low-poly clouds (~48 puffs) into 1 single InstancedMesh draw call!
 export function addDriftingClouds(scene) {
   const puffGeo = new THREE.IcosahedronGeometry(1, 1);
   const cloudMat = new THREE.MeshLambertMaterial({
@@ -626,19 +853,17 @@ export function addDriftingClouds(scene) {
   const cloudRing = new THREE.Group();
   cloudRing.add(cloudMesh);
   scene.add(cloudRing);
-  return cloudRing;
+  return { cloudRing, cloudMat };
 }
 
 // =========================================================================
 // 4. INSTANCED COASTAL CLIFFS, ARCHED PALMS, ISLETS, PIER & BOBBING SAILBOAT
-//    Reduces ~210 individual draw calls down to 6 InstancedMesh batches!
 // =========================================================================
 export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
   const rand = rng(512);
   const dummy = new THREE.Object3D();
   const colorTmp = new THREE.Color();
 
-  // ---- 1. All 44 Coastal Cliff Boulders in ONE InstancedMesh draw call!
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   const rockMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
   const rockPalette = ['#c87c52', '#b46a45', '#d89d6f', '#9c7c66'];
@@ -686,7 +911,6 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
   if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
   scene.add(rockInst);
 
-  // ---- 2. All 10 Arched Coastal Palms batched into 3 InstancedMeshes (160 -> 3 draw calls!)
   const palmSpots = [
     [-33.2, -31.8, 1.15, 0.8, true],
     [32.6, -29.8, 1.2, 2.4, true],
@@ -696,8 +920,8 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
     [-33.4, 15.8, 1.0, 0.3, true],
     [18.8, -32.2, 1.08, 1.7, true],
     [-12.5, 31.8, 1.05, -1.4, true],
-    [49.3, -23.5, 1.0, 0.5, false], // Islet 1 palm
-    [-45.7, 22.5, 1.0, 0.5, false], // Islet 2 palm
+    [49.3, -23.5, 1.0, 0.5, false],
+    [-45.7, 22.5, 1.0, 0.5, false],
   ];
 
   const trunkMats = [];
@@ -773,11 +997,8 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
   trunkMats.forEach((m, i) => palmTrunkInst.setMatrixAt(i, m));
   palmTrunkInst.instanceMatrix.needsUpdate = true;
 
-  const palmFrondInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshLambertMaterial({ color: '#4d9b52' }),
-    frondMats.length,
-  );
+  const palmFrondMat = new THREE.MeshLambertMaterial({ color: '#4d9b52' });
+  const palmFrondInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), palmFrondMat, frondMats.length);
   palmFrondInst.castShadow = true;
   frondMats.forEach((m, i) => palmFrondInst.setMatrixAt(i, m));
   palmFrondInst.instanceMatrix.needsUpdate = true;
@@ -792,22 +1013,18 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
 
   scene.add(palmTrunkInst, palmFrondInst, palmNutInst);
 
-  // ---- 3. Two Charming Satellite Ocean Islets (Lighthouse + Beach)
+  const isletGrassMat = new THREE.MeshLambertMaterial({ color: '#7eb560' });
+  const isletSandMat = new THREE.MeshLambertMaterial({ color: '#ebd0a2' });
+
   function addOceanIslet(ix, iz, radius, hasLighthouse = false) {
     const ig = new THREE.Group();
     ig.position.set(ix, -0.65, iz);
 
-    const sandBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.88, radius * 1.12, 0.85, 12),
-      new THREE.MeshLambertMaterial({ color: '#ebd0a2' }),
-    );
+    const sandBase = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius * 1.12, 0.85, 12), isletSandMat);
     sandBase.position.y = 0.2;
     ig.add(sandBase);
 
-    const grassCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.72, radius * 0.86, 0.45, 10),
-      new THREE.MeshLambertMaterial({ color: '#7eb560' }),
-    );
+    const grassCap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.72, radius * 0.86, 0.45, 10), isletGrassMat);
     grassCap.position.y = 0.72;
     ig.add(grassCap);
 
@@ -834,7 +1051,6 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
   addOceanIslet(47.5, -24.0, 4.6, true);
   addOceanIslet(-46.0, 22.0, 4.1, false);
 
-  // ---- 4. Wooden Fishing Pier + Warm Pier Lantern + Bobbing Sailboat (East Shore)
   const pierGroup = new THREE.Group();
   pierGroup.position.set(islandHalf, 0, 14.5);
   const timberMat = new THREE.MeshLambertMaterial({ map: createWoodPlankTexture('#a46c43', '#7c4b29') });
@@ -892,18 +1108,27 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
   boat.add(hull, stripe, mast, mainSail, pennant);
   scene.add(boat);
 
-  return { boat };
+  return { boat, palmFrondMat, isletGrassMat, isletSandMat, rockInst, rockData };
 }
 
 // =========================================================================
-// 5. INSTANCED STREETLAMPS, WILDFLOWER BUSHES & ZERO-CPU GPU SUN MOTES
-//    Reduces ~140 draw calls down to 6 InstancedMeshes + 1 GPU shader Points!
+// 5. INSTANCED STREETLAMPS (+ NIGHT HALOS), SEASONAL BUSHES & 4-SEASON WEATHER GPU PARTICLES
 // =========================================================================
+function createLampHaloTexture() {
+  return canvasTex(64, 64, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+    g.addColorStop(0.45, 'rgba(251, 191, 36, 0.42)');
+    g.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
 export function addStreetlampsAndFlora(scene, addStaticCollider) {
   const dummy = new THREE.Object3D();
   const colorTmp = new THREE.Color();
 
-  // ---- 1. Batched Streetlamps (42 parts -> 3 InstancedMeshes!)
   const ironMat = new THREE.MeshLambertMaterial({ color: '#27272a' });
   const warmGlassMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
 
@@ -922,6 +1147,17 @@ export function addStreetlampsAndFlora(scene, addStaticCollider) {
   const armInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.08, 0.08), ironMat, lampCoords.length);
   const capInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.16, 6), ironMat, lampCoords.length);
   const bulbInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.11, 0.3, 6), warmGlassMat, lampCoords.length);
+
+  // Soft warm streetlamp light pools visible at Dusk/Night (1 draw call, zero PointLights!)
+  const lampHaloMat = new THREE.MeshBasicMaterial({
+    map: createLampHaloTexture(),
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const lampHaloInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.6, 5.6), lampHaloMat, lampCoords.length);
+  lampHaloInst.visible = false;
 
   lampCoords.forEach(([lx, lz], i) => {
     dummy.rotation.set(0, 0, 0);
@@ -943,14 +1179,19 @@ export function addStreetlampsAndFlora(scene, addStaticCollider) {
     dummy.updateMatrix();
     bulbInst.setMatrixAt(i, dummy.matrix);
 
+    dummy.position.set(lx + 0.45, 0.04, lz);
+    dummy.rotation.set(-Math.PI / 2, 0, 0);
+    dummy.updateMatrix();
+    lampHaloInst.setMatrixAt(i, dummy.matrix);
+
     addStaticCollider(lx, lz, 0.34);
   });
-  [poleInst, armInst, capInst, bulbInst].forEach((m) => {
+  [poleInst, armInst, capInst, bulbInst, lampHaloInst].forEach((m) => {
     m.instanceMatrix.needsUpdate = true;
     scene.add(m);
   });
 
-  // ---- 2. Batched Flowering Meadow Bushes (98 parts -> 2 InstancedMeshes!)
+  // ---- Seasonal Flowering Meadow Bushes (InstancedMesh, recolorable on season change!)
   const bushCoords = [
     [-9.5, 4.2, 0.9],
     [-11.4, -2.5, 1.05],
@@ -967,8 +1208,6 @@ export function addStreetlampsAndFlora(scene, addStaticCollider) {
     [-13.2, -26.5, 1.1],
     [14.2, -26.8, 1.0],
   ];
-  const bushColors = ['#5fa052', '#72b45c', '#4c8b4f'];
-  const flowerColors = ['#fb7185', '#fbbf24', '#f8fafc', '#c084fc'];
   const rand = rng(888);
 
   const puffInst = new THREE.InstancedMesh(
@@ -986,6 +1225,9 @@ export function addStreetlampsAndFlora(scene, addStaticCollider) {
 
   let pi = 0;
   let bi = 0;
+  const bushColorIdx = [];
+  const bloomColorIdx = [];
+
   bushCoords.forEach(([bx, bz, sc], idx) => {
     for (let k = 0; k < 3; k++) {
       const s = sc * (k === 1 ? 1.05 : 0.78);
@@ -994,66 +1236,110 @@ export function addStreetlampsAndFlora(scene, addStaticCollider) {
       dummy.scale.setScalar(s);
       dummy.updateMatrix();
       puffInst.setMatrixAt(pi, dummy.matrix);
-      puffInst.setColorAt(pi, colorTmp.set(bushColors[(idx + k) % bushColors.length]));
+      bushColorIdx.push((idx + k) % 3);
       pi++;
     }
-    const fHex = flowerColors[idx % flowerColors.length];
     for (let f = 0; f < 4; f++) {
       dummy.position.set(bx + (rand() - 0.5) * 0.9 * sc, (0.62 + rand() * 0.25) * sc, bz + (rand() - 0.5) * 0.55 * sc);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       bloomInst.setMatrixAt(bi, dummy.matrix);
-      bloomInst.setColorAt(bi, colorTmp.set(fHex));
+      bloomColorIdx.push(idx % 4);
       bi++;
     }
   });
   puffInst.instanceMatrix.needsUpdate = true;
-  if (puffInst.instanceColor) puffInst.instanceColor.needsUpdate = true;
   bloomInst.instanceMatrix.needsUpdate = true;
-  if (bloomInst.instanceColor) bloomInst.instanceColor.needsUpdate = true;
+
+  function applyBushSeason(preset) {
+    bushColorIdx.forEach((ci, i) => puffInst.setColorAt(i, colorTmp.set(preset.bushColors[ci])));
+    bloomColorIdx.forEach((ci, i) => bloomInst.setColorAt(i, colorTmp.set(preset.bloomColors[ci])));
+    if (puffInst.instanceColor) puffInst.instanceColor.needsUpdate = true;
+    if (bloomInst.instanceColor) bloomInst.instanceColor.needsUpdate = true;
+  }
+  applyBushSeason(SEASON_PRESETS.summer);
   scene.add(puffInst, bloomInst);
 
-  // ---- 3. Zero-CPU GPU-Animated Sunlit Dust Motes (No per-frame buffer uploads!)
-  const moteCount = 56;
-  const motePos = new Float32Array(moteCount * 3);
-  const motePhases = new Float32Array(moteCount);
-  for (let i = 0; i < moteCount; i++) {
-    motePos[i * 3] = (rand() - 0.5) * 62;
-    motePos[i * 3 + 1] = 1.2 + rand() * 5.6;
-    motePos[i * 3 + 2] = (rand() - 0.5) * 62;
-    motePhases[i] = rand() * Math.PI * 2;
+  // ---- 4-Season GPU Weather Particle System (ZERO CPU Loop! Motes / Sakura / Leaves / Snow!)
+  const weatherCount = 240;
+  const wPos = new Float32Array(weatherCount * 3);
+  const wPhase = new Float32Array(weatherCount);
+  const wMix = new Float32Array(weatherCount);
+  for (let i = 0; i < weatherCount; i++) {
+    wPos[i * 3] = (rand() - 0.5) * 72;
+    wPos[i * 3 + 1] = rand() * 14.0;
+    wPos[i * 3 + 2] = (rand() - 0.5) * 72;
+    wPhase[i] = rand() * Math.PI * 2;
+    wMix[i] = rand();
   }
-  const moteGeo = new THREE.BufferGeometry();
-  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
-  moteGeo.setAttribute('aPhase', new THREE.BufferAttribute(motePhases, 1));
+  const weatherGeo = new THREE.BufferGeometry();
+  weatherGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+  weatherGeo.setAttribute('aPhase', new THREE.BufferAttribute(wPhase, 1));
+  weatherGeo.setAttribute('aMix', new THREE.BufferAttribute(wMix, 1));
+
   const moteMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uTime: { value: 0 } },
+    uniforms: {
+      uTime: { value: 0 },
+      uMode: { value: 0 }, // 0=motes, 1=sakura, 2=autumn leaves, 3=snowflakes
+      uColorA: { value: new THREE.Color('#fef3c7') },
+      uColorB: { value: new THREE.Color('#fde68a') },
+    },
     vertexShader: `
       attribute float aPhase;
+      attribute float aMix;
       uniform float uTime;
+      uniform float uMode;
+      varying float vMix;
+      varying float vFade;
+
       void main() {
         vec3 p = position;
-        p.y += sin(uTime * 1.1 + aPhase) * 0.35;
-        p.x += cos(uTime * 0.65 + aPhase) * 0.25;
+        vMix = aMix;
+        if (uMode < 0.5) {
+          // Summer: gentle floating sunlit motes (hide 2/3 so subtle & classy)
+          p.y = 1.2 + mod(p.y, 5.2) + sin(uTime * 1.1 + aPhase) * 0.35;
+          p.x += cos(uTime * 0.65 + aPhase) * 0.35;
+          vFade = step(0.68, aMix) * 0.78;
+        } else {
+          // Spring Sakura (1), Autumn Leaves (2), Winter Snow (3): graceful falling wrap!
+          float fallSpd = uMode > 2.5 ? 2.15 : (uMode > 1.5 ? 1.85 : 1.35);
+          float swayAmt = uMode > 2.5 ? 0.65 : 1.45;
+          p.y = mod(p.y - uTime * (fallSpd + aMix * 0.65), 14.0) + 0.35;
+          p.x += sin(uTime * (0.9 + aMix * 0.5) + aPhase) * swayAmt;
+          p.z += cos(uTime * (0.7 + aMix * 0.4) + aPhase * 1.3) * swayAmt;
+          vFade = smoothstep(0.35, 1.5, p.y) * 0.92;
+        }
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        gl_PointSize = clamp(85.0 / -mv.z, 2.0, 6.5);
+        float baseSz = uMode < 0.5 ? 82.0 : (uMode > 2.5 ? 112.0 : 128.0);
+        gl_PointSize = clamp(baseSz / max(-mv.z, 2.0), 2.5, 9.5);
         gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: `
+      uniform vec3 uColorA;
+      uniform vec3 uColorB;
+      uniform float uMode;
+      varying float vMix;
+      varying float vFade;
       void main() {
-        float d = length(gl_PointCoord - 0.5);
+        if (vFade < 0.02) discard;
+        vec2 uv = gl_PointCoord - 0.5;
+        // Slightly oval petal/leaf silhouette for Spring & Autumn, crisp soft circle for Snow/Motes
+        vec2 shape = (uMode > 0.5 && uMode < 2.5) ? vec2(uv.x * 1.45, uv.y) : uv;
+        float d = length(shape);
         if (d > 0.5) discard;
-        float a = smoothstep(0.5, 0.1, d) * 0.78;
-        gl_FragColor = vec4(1.0, 0.96, 0.78, a);
+        float a = smoothstep(0.5, 0.14, d) * vFade;
+        vec3 col = mix(uColorA, uColorB, vMix);
+        gl_FragColor = vec4(col, a);
       }
     `,
   });
-  const motes = new THREE.Points(moteGeo, moteMat);
+  const motes = new THREE.Points(weatherGeo, moteMat);
+  motes.frustumCulled = false;
   scene.add(motes);
 
-  return { motes, moteMat };
+  return { motes, moteMat, applyBushSeason, lampHaloInst };
 }
