@@ -713,3 +713,144 @@ export const ALL_REPOS = [
     ...DOC_TEMPLATES.foundation,
   },
 ];
+
+// Curated "+62 Meme Museum" Easter-Egg Exhibition inside the 3D Island Playground
+export const MEME_GALLERY = [
+  {
+    id: 'yare-yare',
+    code: 'KOLEKSI #01 · COWBOY EDITION',
+    shortLabel: 'YARE YARE...',
+    image: './images/memes/meme-1-yare-yare.jpg',
+    aspect: 1024 / 1014,
+    hero: true,
+    title: {
+      id: 'Yare Yare... Cowboy Mawarnya Satu',
+      en: 'Yare Yare... Rose Cowboy Edition',
+    },
+    caption: {
+      id: 'POV ketika bug di production tiba-tiba sembuh sendiri pas di-share screen ke Tech Lead: "Yare yare... padahal tadi error 500."',
+      en: 'POV when a critical production bug magically disappears the exact second you share your screen with the Tech Lead: "Yare yare..."',
+    },
+    tag: 'JoJo × +62 Classic',
+  },
+  {
+    id: 'bergizi-hd',
+    code: 'KOLEKSI #02 · ULTRA-HD REMASTER',
+    shortLabel: 'MATI BERGIZI',
+    image: './images/memes/meme-3-bergizi-hd.jpg',
+    aspect: 896 / 1200,
+    hero: true,
+    title: {
+      id: 'Petuah Bijak Keadaan Bergizi (HD Remaster)',
+      en: 'Words of Wisdom: Nutritionally Blessed (HD Remaster)',
+    },
+    caption: {
+      id: '“Barang siapa yang begadang fix bug sampai subuh lalu ketiduran di depan VS Code, maka sesungguhnya ia tidur dalam keadaan commit bersih.” (Foto ke-3 versi HD jernih!)',
+      en: 'Restored crystal-clear HD edition of the legendary satirical quote card — peak Indonesian WhatsApp & TikTok wisdom.',
+    },
+    tag: 'Quote Bijak +62 · HD',
+  },
+  {
+    id: 'lukisan-kuda',
+    code: 'KOLEKSI #03 · LUKISAN KLASIK ABAD 19',
+    shortLabel: 'PANGLIMA KUDA',
+    image: './images/memes/meme-2-lukisan-kuda.jpg',
+    aspect: 1024 / 901,
+    hero: true,
+    title: {
+      id: 'Panglima Kuda Putih Menembus Pegunungan',
+      en: 'White-Turbaned Cavalry Commander Oil Painting',
+    },
+    caption: {
+      id: 'Potret khidmat developer yang berani jalankan `git push --force origin main` di hari Jumat pukul 16:59 WIB tanpa gemetar sedikit pun.',
+      en: 'Solemn 19th-century oil portrait of a developer pushing straight to `main` on Friday at 4:59 PM without flinching.',
+    },
+    tag: 'Mahakarya Kanvas',
+  },
+  {
+    id: 'yntkts',
+    code: 'KOLEKSI #04 · ARSIP LEGENDA',
+    shortLabel: 'YNTKTS',
+    image: './images/memes/meme-4-yntkts.jpg',
+    aspect: 996 / 560,
+    hero: false,
+    title: {
+      id: 'Ya Ndak Tau Kok Tanya Saya (YNTKTS)',
+      en: 'Ya Ndak Tau Kok Tanya Saya (YNTKTS)',
+    },
+    caption: {
+      id: 'Jawaban paling jujur sedunia saat ditanya kenapa kode sendiri 6 bulan lalu pakai angka ajaib `setTimeout(..., 337)`.',
+      en: 'The most honest answer on earth when asked why your own code from 6 months ago has a magic `setTimeout(..., 337)`.',
+    },
+    tag: 'Reaksi Wajib Dev',
+  },
+  {
+    id: 'santai-kanda',
+    code: 'KOLEKSI #05 · MODE TENANG',
+    shortLabel: 'SANTAI KANDA',
+    image: './images/memes/meme-5-bahlil.jpg',
+    aspect: 948 / 996,
+    hero: false,
+    title: {
+      id: 'Santai Dulu Kanda... Server Aman!',
+      en: 'Relax First Bro... Server Is Fine!',
+    },
+    caption: {
+      id: 'Ketika CPU database tembus 99% pas demo aplikasi di depan penguji, tapi wajah tetap tenang meyakinkan: "Santai dulu kanda, itu fitur warm-up."',
+      en: 'When database CPU hits 99% during a live demo in front of examiners, yet you stay effortlessly composed.',
+    },
+    tag: 'Tipis-Tipis Saja',
+  },
+  {
+    id: 'jogedin-aja',
+    code: 'KOLEKSI #06 · SELEBRASI DEPLOY',
+    shortLabel: 'JOGEDIN AJA',
+    image: './images/memes/meme-6-jogedin.jpg',
+    aspect: 612 / 996,
+    hero: false,
+    title: {
+      id: 'Horeee.. Jogedin Aja!',
+      en: 'Hooray.. Just Dance It Off!',
+    },
+    caption: {
+      id: 'Selebrasi otomatis satu ruangan begitu `npm run build` hijau tanpa satu pun error TypeScript setelah 4 jam debugging.',
+      en: 'Mandatory victory dance the moment `npm run build` turns green with zero TypeScript errors after 4 hours of debugging.',
+    },
+    tag: 'Build Sukses ✓',
+  },
+  {
+    id: 'uh-kaget',
+    code: 'KOLEKSI #07 · PANIK DETIK KE-0.1',
+    shortLabel: 'UH KAGET !',
+    image: './images/memes/meme-7-uh-kaget.jpg',
+    aspect: 996 / 996,
+    hero: false,
+    title: {
+      id: 'Uh Kaget ! (Lupa Klausa WHERE)',
+      en: 'Whoa Startled! (Forgot the WHERE Clause)',
+    },
+    caption: {
+      id: 'Detik-detik jantung copot pas sadar baru saja mengetik `DELETE FROM users;` di terminal database dan lupa nulis `WHERE id = ...`.',
+      en: 'That heart-stopping microsecond right after running `DELETE FROM users;` and realizing you forgot the `WHERE` clause.',
+    },
+    tag: 'SQL Horror Story',
+  },
+  {
+    id: 'selamat-berjuang',
+    code: 'KOLEKSI #08 · PENUTUP PENUH SEMANGAT',
+    shortLabel: 'SUKSES !',
+    image: './images/memes/meme-8-sukses.jpg',
+    aspect: 562 / 996,
+    hero: false,
+    title: {
+      id: 'Selamat Berjuang! Sukses ....',
+      en: 'Good Luck & Great Success!',
+    },
+    caption: {
+      id: 'Pesan penyemangat buat sesama pejuang koding yang lagi nugas malam ini — semoga semua PR langsung di-approve tanpa revisi!',
+      en: 'Warm encouragement to every fellow developer shipping code tonight — may all your pull requests be approved on the first review!',
+    },
+    tag: 'Penyemangat Ngoding',
+  },
+];
+
