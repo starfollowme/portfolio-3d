@@ -17,6 +17,7 @@ const DRIVE_LIMIT = 33.2;
 export const ZONE_WARPS = {
   spawn: { x: 0.4, z: 4.2, heading: 0.18, label: { id: 'Spawn Plaza', en: 'Spawn Plaza' } },
   projects: { x: 0.4, z: -8.6, heading: 0.0, label: { id: 'Galeri Proyek', en: 'Projects Gallery' } },
+  memes: { x: -20.95, z: -12.95, heading: 0.36, label: { id: 'Museum Meme +62', en: '+62 Meme Museum' } },
   skills: { x: 21.4, z: 2.0, heading: -Math.PI * 0.48, label: { id: 'Taman Keahlian', en: 'Skills Park' } },
   about: { x: -19.2, z: 2.5, heading: Math.PI * 0.48, label: { id: 'Hub Tentang & SMKN 11', en: 'About & Studio Hub' } },
   archive: { x: -7.6, z: 22.6, heading: Math.PI, label: { id: 'Garasi 22 Repo', en: '22-Repo Garage' } },
@@ -460,6 +461,7 @@ export function createMiniWorld(
   canvas,
   {
     featuredProjects = [],
+    memeGallery = [],
     reducedMotion = false,
     onTelemetry = () => {},
     onPadChange = () => {},
@@ -544,11 +546,19 @@ export function createMiniWorld(
     return tex;
   }
 
+  function loadExactTexture(url) {
+    const tex = texLoader.load(url);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    return tex;
+  }
+
   // ---- Interactive Registry
   const interactivePads = [];
   const clickableMeshes = [];
   const staticColliders = [];
   const projectWarpMap = new Map();
+  const memeWarpMap = new Map();
 
   function addStaticCollider(x, z, r) {
     staticColliders.push({ x, z, r });
@@ -663,6 +673,7 @@ export function createMiniWorld(
     }
   }
   addRoadStrip(0.4, -14.8, 5.2, 16.4, 0, 'PROJECTS ↑', 0.4, -7.8);
+  addRoadStrip(-14.2, -8.8, 4.2, 15.8, 0.72, 'MEME +62 ↖', -12.6, -7.4);
   addRoadStrip(15.2, 1.4, 4.8, 15.6, Math.PI / 2, 'SKILLS →', 12.2, 1.4);
   addRoadStrip(-14.8, 1.4, 4.8, 15.6, -Math.PI / 2, '← ABOUT', -11.8, 1.4);
   addRoadStrip(0.2, 14.8, 5.0, 14.2, 0, '22 REPOS ↓', 0.2, 11.2);
@@ -733,14 +744,14 @@ export function createMiniWorld(
   const signpost = new THREE.Group();
   signpost.position.set(-6.4, 0, 2.2);
   const woodMat = new THREE.MeshStandardMaterial({ color: '#7c4d32', roughness: 0.85 });
-  const postPole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 3.7, 12), woodMat);
-  postPole.position.y = 1.85;
+  const postPole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 4.02, 12), woodMat);
+  postPole.position.y = 2.01;
   postPole.castShadow = true;
   postPole.receiveShadow = true;
   signpost.add(postPole);
 
   const postCap = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), letterFrontMat);
-  postCap.position.y = 3.75;
+  postCap.position.y = 4.06;
   signpost.add(postCap);
 
   const postBase = new THREE.Mesh(
@@ -753,10 +764,11 @@ export function createMiniWorld(
   signpost.add(postBase);
 
   const signSpecs = [
-    { text: 'PROJECTS ↑', y: 3.22, rotY: 0.16, color: '#2563eb', warp: 'projects', tip: 'Warp ke Galeri Proyek' },
-    { text: 'SKILLS →', y: 2.62, rotY: -0.2, color: '#10b981', warp: 'skills', tip: 'Warp ke Taman Skills' },
-    { text: '← ABOUT', y: 2.02, rotY: 0.28, color: '#f59e0b', warp: 'about', tip: 'Warp ke Studio Tentang' },
-    { text: '22 REPOS ↓', y: 1.42, rotY: -0.08, color: '#8b5cf6', warp: 'archive', tip: 'Warp ke Garasi 22 Repo' },
+    { text: 'MEME +62 ↖', y: 3.56, rotY: 0.36, color: '#e11d48', warp: 'memes', tip: 'Warp ke Museum Meme +62' },
+    { text: 'PROJECTS ↑', y: 3.0, rotY: 0.14, color: '#2563eb', warp: 'projects', tip: 'Warp ke Galeri Proyek' },
+    { text: 'SKILLS →', y: 2.44, rotY: -0.2, color: '#10b981', warp: 'skills', tip: 'Warp ke Taman Skills' },
+    { text: '← ABOUT', y: 1.88, rotY: 0.28, color: '#f59e0b', warp: 'about', tip: 'Warp ke Studio Tentang' },
+    { text: '22 REPOS ↓', y: 1.32, rotY: -0.08, color: '#8b5cf6', warp: 'archive', tip: 'Warp ke Garasi 22 Repo' },
   ];
   signSpecs.forEach((sp) => {
     const holder = new THREE.Group();
@@ -1474,6 +1486,303 @@ export function createMiniWorld(
   addStaticCollider(7.6, 17.4, 1.85);
 
   // =========================================================================
+  // 8B. NORTH-WEST ZONE — "MUSEUM MEME +62" OPEN-AIR GOLD GALLERY PAVILION
+  // =========================================================================
+  const museumOriginX = -23.8;
+  const museumOriginZ = -20.2;
+  const museumRotY = 0.36; // Faces South-East directly toward isometric camera & golden sun!
+
+  const memeMuseumPad = createInteractivePad({
+    id: 'zone-memes',
+    zone: 'memes',
+    x: ZONE_WARPS.memes.x,
+    z: ZONE_WARPS.memes.z,
+    w: 4.3,
+    d: 2.15,
+    radius: 3.1,
+    color: '#e11d48',
+    title: 'MEME +62',
+    sub: 'ENTER · MUSEUM HD',
+    type: 'meme',
+    payload: 'bergizi-hd',
+    label: { id: 'Museum Meme +62 (8 Koleksi HD)', en: '+62 Meme Museum (8 HD Exhibits)' },
+    sublabel: { id: 'Lihat 8 Meme HD', en: 'View 8 HD Memes' },
+  });
+
+  const museumGroup = new THREE.Group();
+  museumGroup.position.set(museumOriginX, 0, museumOriginZ);
+  museumGroup.rotation.y = museumRotY;
+
+  const marbleMat = new THREE.MeshStandardMaterial({ color: '#fffaf2', roughness: 0.42, metalness: 0.05 });
+  const antiqueGoldMat = new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.24, metalness: 0.78 });
+  const brightGoldMat = new THREE.MeshStandardMaterial({ color: '#fde047', roughness: 0.2, metalness: 0.84 });
+  const velvetRedMat = new THREE.MeshStandardMaterial({ color: '#be123c', roughness: 0.72, metalness: 0.06 });
+  const velvetDarkMat = new THREE.MeshStandardMaterial({ color: '#3b0712', roughness: 0.65 });
+
+  // Grand Marble Exhibition Terrace + Gold Trim + Red Velvet Carpet Runner
+  const terraceBase = new THREE.Mesh(new RoundedBoxGeometry(20.6, 0.18, 12.6, 3, 0.06), marbleMat);
+  terraceBase.position.set(0.3, 0.08, 0.7);
+  terraceBase.receiveShadow = true;
+  museumGroup.add(terraceBase);
+
+  const carpetRunner = new THREE.Mesh(
+    new PlaneGeometryCompat(3.5, 10.8),
+    velvetRedMat,
+  );
+  function PlaneGeometryCompat(w, d) {
+    return new THREE.BoxGeometry(w, 0.04, d);
+  }
+  carpetRunner.position.set(0, 0.18, 1.85);
+  carpetRunner.receiveShadow = true;
+  museumGroup.add(carpetRunner);
+
+  for (const trimX of [-1.82, 1.82]) {
+    const carpetGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.045, 10.8), antiqueGoldMat);
+    carpetGoldTrim.position.set(trimX, 0.185, 1.85);
+    museumGroup.add(carpetGoldTrim);
+  }
+
+  // Classical Museum Marquee Archway Crown above the 3 Hero Masterpieces
+  for (const colX of [-5.25, 5.25]) {
+    const colBase = new THREE.Mesh(new RoundedBoxGeometry(0.86, 0.42, 0.86, 2, 0.06), marbleMat);
+    colBase.position.set(colX, 0.32, -2.15);
+    colBase.castShadow = true;
+    museumGroup.add(colBase);
+
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.55, 16), marbleMat);
+    pillar.position.set(colX, 2.68, -2.15);
+    pillar.castShadow = true;
+    museumGroup.add(pillar);
+
+    const goldRing = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16), antiqueGoldMat);
+    goldRing.position.set(colX, 4.92, -2.15);
+    museumGroup.add(goldRing);
+  }
+
+  const archBeam = new THREE.Mesh(new RoundedBoxGeometry(11.6, 0.4, 0.62, 3, 0.08), marbleMat);
+  archBeam.position.set(0, 5.18, -2.15);
+  archBeam.castShadow = true;
+  museumGroup.add(archBeam);
+
+  const museumMarquee = new THREE.Mesh(
+    new RoundedBoxGeometry(7.6, 0.88, 0.26, 2, 0.06),
+    [
+      antiqueGoldMat,
+      antiqueGoldMat,
+      antiqueGoldMat,
+      antiqueGoldMat,
+      new THREE.MeshBasicMaterial({
+        map: createSignPlankTexture('★ MUSEUM MEME +62 ★', '#18181b', '#fde047'),
+        toneMapped: false,
+      }),
+      antiqueGoldMat,
+    ],
+  );
+  museumMarquee.position.set(0, 5.76, -1.95);
+  museumMarquee.castShadow = true;
+  museumMarquee.userData.pad = memeMuseumPad;
+  museumMarquee.userData.hoverTitle = 'Buka Galeri Museum Meme +62 (HD)';
+  clickableMeshes.push(museumMarquee);
+  museumGroup.add(museumMarquee);
+
+  const museumCrown = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), brightGoldMat);
+  museumCrown.position.set(0, 6.52, -1.95);
+  museumCrown.castShadow = true;
+  museumGroup.add(museumCrown);
+  animatedOrnaments.push({ mesh: museumCrown, baseY: 6.52, phase: 0.8, spin: 1.5 });
+
+  // Red Velvet Rope Stanchions guarding the 3 Hero Masterpieces
+  const stanchionXs = [-4.2, -1.5, 1.5, 4.2];
+  stanchionXs.forEach((sx, idx) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.92, 10), antiqueGoldMat);
+    post.position.set(sx, 0.62, -0.45);
+    post.castShadow = true;
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.08, 12), antiqueGoldMat);
+    foot.position.set(sx, 0.2, -0.45);
+    const ballTop = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 10), brightGoldMat);
+    ballTop.position.set(sx, 1.12, -0.45);
+    museumGroup.add(post, foot, ballTop);
+
+    if (idx < stanchionXs.length - 1) {
+      const nextX = stanchionXs[idx + 1];
+      const span = nextX - sx;
+      const ropeCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx, 1.02, -0.45),
+        new THREE.Vector3((sx + nextX) * 0.5, 0.78, -0.38),
+        new THREE.Vector3(nextX, 1.02, -0.45),
+      ]);
+      const ropeGeo = new THREE.TubeGeometry(ropeCurve, 14, 0.038, 8, false);
+      const ropeMesh = new THREE.Mesh(ropeGeo, velvetRedMat);
+      ropeMesh.castShadow = true;
+      if (Math.abs(span) > 0.1) museumGroup.add(ropeMesh);
+    }
+  });
+
+  // Semicircular 8-Slot Museum Layout (3 Hero Pedestal Frames + 5 Flanking Wing Easels — zero overlap!)
+  const memeFrameSlots = [
+    // 0: Left Hero — Jokowi Cowboy "YARE YARE..."
+    { lx: -3.45, lz: -1.65, rotY: 0.2, maxDim: 2.72, hero: true },
+    // 1: Center Grand Masterpiece — Restored HD Photo 3 ("Mati dalam keadaan bergizi")
+    { lx: 0.0, lz: -2.05, rotY: 0.0, maxDim: 3.22, hero: true },
+    // 2: Right Hero — Jokowi Horseback Oil Painting
+    { lx: 3.45, lz: -1.65, rotY: -0.2, maxDim: 2.82, hero: true },
+    // 3: Left Wing Inner — YNTKTS
+    { lx: -6.55, lz: -0.45, rotY: 0.36, maxDim: 2.38, hero: false },
+    // 4: Left Wing Outer — Bahlil "SANTAI DULU KANDA..."
+    { lx: -8.65, lz: 2.35, rotY: 0.56, maxDim: 2.15, hero: false },
+    // 5: Right Wing Inner — Prabowo "HOREEE.. JOGEDIN AJA"
+    { lx: 6.15, lz: -0.65, rotY: -0.36, maxDim: 2.38, hero: false },
+    // 6: Right Wing Middle — Jokowi "UH KAGET !"
+    { lx: 7.95, lz: 1.85, rotY: -0.52, maxDim: 2.12, hero: false },
+    // 7: Right Wing Outer — Jokowi "Selamat berjuang! Sukses ...."
+    { lx: 9.25, lz: 4.55, rotY: -0.66, maxDim: 2.22, hero: false },
+  ];
+
+  const mCos = Math.cos(museumRotY);
+  const mSin = Math.sin(museumRotY);
+  const toWorldCoords = (lx, lz) => ({
+    wx: museumOriginX + lx * mCos + lz * mSin,
+    wz: museumOriginZ - lx * mSin + lz * mCos,
+  });
+
+  memeGallery.slice(0, 8).forEach((meme, idx) => {
+    const slot = memeFrameSlots[idx];
+    if (!slot) return;
+
+    const aspect = meme.aspect || 1;
+    let artW;
+    let artH;
+    if (aspect >= 1) {
+      artW = slot.maxDim;
+      artH = slot.maxDim / aspect;
+    } else {
+      artH = slot.maxDim;
+      artW = slot.maxDim * aspect;
+    }
+
+    const holder = new THREE.Group();
+    holder.position.set(slot.lx, 0.17, slot.lz);
+    holder.rotation.y = slot.rotY;
+
+    const frameBorder = slot.hero ? 0.34 : 0.24;
+    const outerW = artW + frameBorder * 2;
+    const outerH = artH + frameBorder * 2;
+    const liftY = slot.hero ? 1.05 : 0.92;
+
+    if (slot.hero) {
+      // Sculpted Marble Pedestal + Brass Risers
+      const ped = new THREE.Mesh(
+        new RoundedBoxGeometry(Math.max(1.6, outerW * 0.68), 0.68, 0.82, 3, 0.07),
+        marbleMat,
+      );
+      ped.position.y = 0.34;
+      ped.castShadow = true;
+      ped.receiveShadow = true;
+      holder.add(ped);
+
+      for (const rx of [-outerW * 0.24, outerW * 0.24]) {
+        const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.5, 10), antiqueGoldMat);
+        riser.position.set(rx, 0.85, 0);
+        holder.add(riser);
+      }
+    } else {
+      // Sculpted Gallery A-Frame Easel Legs
+      for (const lxLeg of [-outerW * 0.32, outerW * 0.32]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, liftY + outerH * 0.85, 8), woodMat);
+        leg.position.set(lxLeg, (liftY + outerH * 0.7) * 0.5, -0.08);
+        leg.rotation.z = lxLeg < 0 ? -0.05 : 0.05;
+        leg.castShadow = true;
+        holder.add(leg);
+      }
+      const backLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, liftY + outerH * 0.72, 8), woodMat);
+      backLeg.position.set(0, (liftY + outerH * 0.58) * 0.5, -0.48);
+      backLeg.rotation.x = 0.24;
+      backLeg.castShadow = true;
+      holder.add(backLeg);
+    }
+
+    // Outer Ornate Gold Frame + Inner Gold Lip + Crimson Velvet Matboard
+    const goldFrame = new THREE.Mesh(
+      new RoundedBoxGeometry(outerW, outerH, slot.hero ? 0.26 : 0.18, 3, 0.06),
+      antiqueGoldMat,
+    );
+    goldFrame.position.set(0, liftY + outerH * 0.5, 0);
+    goldFrame.castShadow = true;
+    goldFrame.receiveShadow = true;
+    holder.add(goldFrame);
+
+    const velvetMatBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(artW + 0.12, artH + 0.12, 0.05),
+      velvetDarkMat,
+    );
+    velvetMatBoard.position.set(0, liftY + outerH * 0.5, slot.hero ? 0.12 : 0.08);
+    holder.add(velvetMatBoard);
+
+    const canvasMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(artW, artH),
+      new THREE.MeshBasicMaterial({
+        map: loadExactTexture(meme.image),
+        toneMapped: false,
+      }),
+    );
+    canvasMesh.position.set(0, liftY + outerH * 0.5, slot.hero ? 0.155 : 0.112);
+    holder.add(canvasMesh);
+
+    // Brass Museum Plaque under each frame
+    const plaqueW = Math.min(outerW * 0.92, 2.45);
+    const plaqueMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(plaqueW, 0.42),
+      new THREE.MeshBasicMaterial({
+        map: createSignPlankTexture(meme.shortLabel, '#18181b', '#fde047'),
+        toneMapped: false,
+      }),
+    );
+    plaqueMesh.position.set(0, liftY - 0.24, slot.hero ? 0.43 : 0.12);
+    holder.add(plaqueMesh);
+
+    // Overhead Gallery Lamp on Hero Frames
+    if (slot.hero) {
+      const lampArm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.48), antiqueGoldMat);
+      lampArm.position.set(0, liftY + outerH + 0.12, 0.2);
+      const lampHood = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.14, 0.24, 2, 0.04), brightGoldMat);
+      lampHood.position.set(0, liftY + outerH + 0.1, 0.45);
+      lampHood.rotation.x = 0.35;
+      holder.add(lampArm, lampHood);
+    }
+
+    const triggerMemePad = {
+      type: 'meme',
+      payload: meme.id,
+      label: meme.title,
+    };
+    const hoverLabel = `🖼 Klik Lihat HD: ${meme.title.id}`;
+    [canvasMesh, goldFrame, plaqueMesh].forEach((m) => {
+      m.userData.pad = triggerMemePad;
+      m.userData.hoverGroup = holder;
+      m.userData.hoverTitle = hoverLabel;
+      clickableMeshes.push(m);
+    });
+
+    museumGroup.add(holder);
+
+    // Register static collider & per-meme warp coordinates in front of the frame!
+    const { wx, wz } = toWorldCoords(slot.lx, slot.lz);
+    addStaticCollider(wx, wz, slot.hero ? 1.15 : 0.85);
+
+    const totalRotY = museumRotY + slot.rotY;
+    const standDist = slot.hero ? 4.3 : 3.6;
+    const warpX = THREE.MathUtils.clamp(wx + Math.sin(totalRotY) * standDist, -DRIVE_LIMIT + 1.5, DRIVE_LIMIT - 1.5);
+    const warpZ = THREE.MathUtils.clamp(wz + Math.cos(totalRotY) * standDist, -DRIVE_LIMIT + 1.5, DRIVE_LIMIT - 1.5);
+    memeWarpMap.set(meme.id, {
+      x: warpX,
+      z: warpZ,
+      heading: totalRotY,
+    });
+  });
+
+  scene.add(museumGroup);
+
+  // =========================================================================
   // 9. STYLIZED LOW-POLY TREES, ROCKS & ISLAND SHORELINE BOLLARDS
   // =========================================================================
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#8a583b', roughness: 0.88 });
@@ -1524,8 +1833,9 @@ export function createMiniWorld(
     [13.4, -4.6, 1.1, 0],
     [14.2, 6.2, 1.0, 1],
     [11.8, 8.8, 0.88, 3],
-    [-16.2, -13.5, 1.2, 2],
-    [-16.8, -22.5, 1.05, 0],
+    [-13.6, -12.6, 0.98, 2],
+    [-19.5, -28.6, 1.15, 0],
+    [-29.2, -26.8, 1.15, 2],
     [16.6, -14.2, 1.15, 1],
     [16.8, -23.5, 1.0, 3],
     [-6.5, -29.8, 1.25, 0],
@@ -1534,7 +1844,7 @@ export function createMiniWorld(
     [32.2, -6.4, 1.25, 0],
     [32.5, 7.6, 1.15, 3],
     [22.8, 12.6, 1.0, 2],
-    [-22.5, -7.8, 1.15, 3],
+    [-28.8, -9.8, 1.1, 3],
     [-31.8, -4.8, 1.25, 0],
     [-31.6, 8.2, 1.1, 1],
     [-21.2, 10.6, 0.95, 2],
@@ -1549,7 +1859,7 @@ export function createMiniWorld(
   const rockSpots = [
     [-10.2, 6.8, 0.72],
     [12.4, -7.2, 0.65],
-    [-16.4, -8.5, 0.85],
+    [-18.8, -7.2, 0.75],
     [18.2, 9.2, 0.78],
     [-20.8, 19.4, 0.8],
     [14.6, 18.8, 0.7],
@@ -2143,6 +2453,15 @@ export function createMiniWorld(
     }
   }
 
+  function warpToMeme(memeId) {
+    const dest = memeWarpMap.get(memeId);
+    if (dest) {
+      startWarp(dest.x, dest.z, dest.heading);
+    } else {
+      warpToZone('memes');
+    }
+  }
+
   function triggerActivePad() {
     if (activePad) onTriggerPad(activePad);
   }
@@ -2287,6 +2606,7 @@ export function createMiniWorld(
   window.addEventListener('resize', resize);
 
   function computeZoneKey(x, z) {
+    if (x < -14.2 && z < -8.5) return 'memes';
     if (z < -6.8) return 'projects';
     if (x > 13.5) return 'skills';
     if (x < -12.8) return 'about';
@@ -2933,6 +3253,7 @@ export function createMiniWorld(
     honkHorn,
     warpToZone,
     warpToProject,
+    warpToMeme,
     triggerActivePad,
     dispose() {
       cancelAnimationFrame(rafId);
