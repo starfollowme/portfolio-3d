@@ -621,6 +621,18 @@ export function createCrystalOceanMaterial(islandHalf) {
       uSkyTint: { value: new THREE.Color('#fde6c4') },
       uHorizon: { value: new THREE.Color('#f4c49c') },
       uBright: { value: 1.0 },
+      uIslets: {
+        value: [
+          new THREE.Vector4(68.5, -34.0, 6.2, 0),
+          new THREE.Vector4(-66.5, 32.0, 5.5, 0),
+          new THREE.Vector4(0, 0, 0, 0),
+          new THREE.Vector4(0, 0, 0, 0),
+          new THREE.Vector4(0, 0, 0, 0),
+          new THREE.Vector4(0, 0, 0, 0),
+          new THREE.Vector4(0, 0, 0, 0),
+          new THREE.Vector4(0, 0, 0, 0),
+        ],
+      },
     },
     vertexShader: `
       varying vec3 vWorldPos;
@@ -652,6 +664,7 @@ export function createCrystalOceanMaterial(islandHalf) {
       uniform vec3 uSkyTint;
       uniform vec3 uHorizon;
       uniform float uBright;
+      uniform vec4 uIslets[8];
 
       void main() {
         vec2 p = vWorldPos.xz;
@@ -664,9 +677,12 @@ export function createCrystalOceanMaterial(islandHalf) {
         vec2 q = abs(p) - vec2(uIslandHalf - 4.2);
         float distShore = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 4.2 + coastNoise;
 
-        float dIslet1 = length(p - vec2(68.5, -34.0)) - 6.2;
-        float dIslet2 = length(p - vec2(-66.5, 32.0)) - 5.5;
-        float dAnyShore = min(distShore, min(dIslet1, dIslet2));
+        float dIslets = 999.0;
+        for (int i = 0; i < 8; i++) {
+          vec4 il = uIslets[i];
+          if (il.z > 0.0) dIslets = min(dIslets, length(p - il.xy) - il.z + coastNoise * 0.45);
+        }
+        float dAnyShore = min(distShore, dIslets);
 
         float shallowT = 1.0 - smoothstep(-0.5, 11.5, dAnyShore);
         float midT = 1.0 - smoothstep(7.0, 38.0, dAnyShore);
@@ -686,8 +702,9 @@ export function createCrystalOceanMaterial(islandHalf) {
         float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
         col = mix(col, uSkyTint, clamp(fresnel * 0.44, 0.0, 0.46));
 
+        float camDist = length(vWorldPos - cameraPosition);
         float spec = pow(max(dot(N, H), 0.0), 84.0);
-        col += vec3(1.0, 0.96, 0.88) * spec * 0.68 * (1.0 - smoothstep(25.0, 95.0, length(p)));
+        col += vec3(1.0, 0.96, 0.88) * spec * 0.68 * (1.0 - smoothstep(35.0, 110.0, camDist));
 
         float waveLap = sin(uTime * 2.1 + sCoast.g * 5.2) * 0.42;
         float foamEdge = 1.0 - smoothstep(0.0, 1.35, abs(dAnyShore - 0.65 - waveLap));
@@ -699,7 +716,7 @@ export function createCrystalOceanMaterial(islandHalf) {
         vec3 foamColor = mix(vec3(0.55, 0.72, 0.95), vec3(0.99, 0.98, 0.96), clamp(uBright, 0.35, 1.0));
         col = mix(col, foamColor, foamMask);
 
-        float fogFactor = smoothstep(112.0, 245.0, length(p));
+        float fogFactor = smoothstep(135.0, 295.0, camDist);
         col = mix(col, uHorizon, fogFactor);
 
         gl_FragColor = vec4(col, 1.0);
@@ -728,7 +745,7 @@ export function createDynamicSkySystem(scene, sunDir) {
       varying vec3 vWorldDir;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldDir = normalize(wp.xyz);
+        vWorldDir = normalize(position);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
@@ -807,7 +824,7 @@ export function createDynamicSkySystem(scene, sunDir) {
   moonMesh.visible = false;
   scene.add(moonMesh);
 
-  return { skyDome, skyUniforms, starMat, moonMesh };
+  return { skyDome, skyUniforms, starMat, starField, moonMesh };
 }
 
 export function addDriftingClouds(scene) {
