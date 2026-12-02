@@ -8,7 +8,20 @@
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%232563eb' stroke='%23fffaf4' stroke-width='4'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23fffaf4' font-family='sans-serif' font-weight='800' font-size='26'>MI</text></svg>" />
   <title>Muhammad Irham Bachtiar (@starfollowme) — 3D Island Playground Portfolio</title>
   <meta name="description"
-    content="Portofolio 3D interaktif Muhammad Irham Bachtiar (@starfollowme) — Kendarai mini cyber-rover melintasi pulau 3D, 22 repositori GitHub, Laravel, Next.js, TypeScript, Flutter, dan Kotlin." />
+    content="Portofolio 3D interaktif Muhammad Irham Bachtiar (@starfollowme) — Kendarai mini cyber-rover melintasi pulau 3D 4 musim, mode malam neon, 22 repositori GitHub, Laravel, Next.js, TypeScript, Flutter, dan Kotlin." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://portfolio-3d-swart-beta.vercel.app/" />
+  <meta property="og:title" content="Muhammad Irham Bachtiar (@starfollowme) — 3D Island Playground Portfolio" />
+  <meta property="og:description"
+    content="Kendarai Cyber-Rover RGB melintasi pulau 3D 4 musim & mode malam neon — jelajahi 22 repositori Laravel, Next.js, Flutter & Kotlin milik Muhammad Irham Bachtiar." />
+  <meta property="og:image" content="https://portfolio-3d-swart-beta.vercel.app/og-preview.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Muhammad Irham Bachtiar — 3D Island Portfolio" />
+  <meta name="twitter:description"
+    content="Drivable 3D Island Portfolio with 4 seasons, Cyber Night RGB, 22 GitHub Repos, and instant HRD Quick View." />
+  <meta name="twitter:image" content="https://portfolio-3d-swart-beta.vercel.app/og-preview.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -23,10 +36,43 @@
   <!-- Floating 3D Hover Tooltip -->
   <div id="world-tooltip" class="world-tooltip" hidden></div>
 
-  <!-- Goal Celebration Banner -->
+  <!-- Goal & Achievement Celebration Banners -->
   <div id="goal-toast" class="goal-toast" hidden role="status">
     <strong>GOOOAL!!</strong>
     <span id="goal-score-text">Nice shot! Skor: 1</span>
+  </div>
+
+  <div id="achieve-toast" class="achieve-toast" hidden role="status">
+    <span id="achieve-toast-ico" class="achieve-toast-ico">🏆</span>
+    <div class="achieve-toast-copy">
+      <strong id="achieve-toast-title">Pencapaian Terbuka!</strong>
+      <span id="achieve-toast-sub">Striker SMKN 11</span>
+    </div>
+  </div>
+
+  <!-- Camera Shutter Flash Overlay (Photo Mode PNG Capture) -->
+  <div id="shutter-flash" class="shutter-flash" aria-hidden="true"></div>
+
+  <!-- Cinematic Drone Photo Mode Minimal Floating Bar -->
+  <div id="photo-mode-bar" class="photo-mode-bar" hidden role="toolbar" aria-label="Drone Photo Mode">
+    <div class="photo-quick-group" role="group" aria-label="Waktu">
+      <button type="button" class="photo-chip" data-time="day" title="Siang">☀</button>
+      <button type="button" class="photo-chip is-active" data-time="sunset" title="Senja">🌅</button>
+      <button type="button" class="photo-chip" data-time="night" title="Malam Neon">🌙</button>
+    </div>
+    <div class="photo-quick-group" role="group" aria-label="Musim">
+      <button type="button" class="photo-chip is-active" data-season="summer" title="Musim Panas">☀</button>
+      <button type="button" class="photo-chip" data-season="spring" title="Musim Semi Sakura">🌸</button>
+      <button type="button" class="photo-chip" data-season="autumn" title="Musim Gugur">🍂</button>
+      <button type="button" class="photo-chip" data-season="winter" title="Musim Salju">❄</button>
+    </div>
+    <button id="btn-photo-snap" class="photo-snap-btn" type="button">
+      <span>📸</span>
+      <span data-i18n="photoSnapBtn">Simpan PNG</span>
+    </button>
+    <button id="btn-photo-exit" class="photo-exit-btn" type="button">
+      <span data-i18n="photoExitBtn">Keluar (ESC)</span>
+    </button>
   </div>
 
   <!-- =========================================================
@@ -72,8 +118,15 @@
         </button>
       </nav>
 
-      <!-- Right Controls: Quick Mode, Feedback, SFX, Lang, Admin -->
+      <!-- Right Controls: Studio (Musim/Waktu/Skin/Stars), Quick Mode, Feedback, SFX, Lang, Admin -->
       <div class="hud-actions">
+        <button id="btn-world-studio" class="hud-btn btn-studio" type="button" aria-expanded="false"
+          title="Ganti Musim, Siang/Malam, Skin Mobil, RGB, Foto & Misi">
+          <span class="studio-ico" id="hud-season-ico" aria-hidden="true">🎨</span>
+          <span class="studio-label" data-i18n="studioBtn">Studio</span>
+          <em class="star-pill" id="hud-star-count">★ 0/8</em>
+        </button>
+
         <button id="btn-quick-mode" class="btn-quick" type="button">
           <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />
@@ -114,6 +167,83 @@
         </button>
       </div>
     </header>
+
+    <!-- Live Floating World Studio Customizer (4 Seasons, Day/Sunset/Night, Skins, RGB, BGM, Drone Photo, Achievements) -->
+    <section id="world-studio-popover" class="studio-popover" hidden aria-label="World Studio Customizer">
+      <div class="studio-head">
+        <div>
+          <strong data-i18n="studioTitle">Studio Pulau 3D</strong>
+          <small data-i18n="studioSub">Ubah musim, waktu &amp; gaya mobil real-time</small>
+        </div>
+        <button id="btn-close-studio" class="studio-close" type="button" aria-label="Tutup Studio">✕</button>
+      </div>
+
+      <div class="studio-section">
+        <span class="studio-sec-label" data-i18n="secTimeLabel">WAKTU &amp; PENCAHAYAAN</span>
+        <div class="studio-grid-3" id="studio-time-grid">
+          <button type="button" class="studio-pill" data-time="day">☀ Siang</button>
+          <button type="button" class="studio-pill is-active" data-time="sunset">🌅 Senja</button>
+          <button type="button" class="studio-pill" data-time="night">🌙 Malam</button>
+        </div>
+      </div>
+
+      <div class="studio-section">
+        <span class="studio-sec-label" data-i18n="secSeasonLabel">GANTI MUSIM BEBAS</span>
+        <div class="studio-grid-2" id="studio-season-grid">
+          <button type="button" class="studio-pill is-active" data-season="summer">☀ Panas</button>
+          <button type="button" class="studio-pill" data-season="spring">🌸 Semi Sakura</button>
+          <button type="button" class="studio-pill" data-season="autumn">🍂 Gugur</button>
+          <button type="button" class="studio-pill" data-season="winter">❄ Salju</button>
+        </div>
+      </div>
+
+      <div class="studio-section">
+        <span class="studio-sec-label" data-i18n="secSkinLabel">SKIN CYBER-ROVER</span>
+        <div class="studio-grid-2" id="studio-skin-grid">
+          <button type="button" class="studio-pill is-active" data-skin="cobalt">
+            <i class="swatch" style="background:#2563eb"></i>Cobalt Cyber
+          </button>
+          <button type="button" class="studio-pill" data-skin="stealth">
+            <i class="swatch" style="background:#18181b;border-color:#00f5ff"></i>Stealth Matte
+          </button>
+          <button type="button" class="studio-pill" data-skin="jdm">
+            <i class="swatch" style="background:#f8fafc;border-color:#ef4444"></i>Putih Racing
+          </button>
+          <button type="button" class="studio-pill" data-skin="sultan">
+            <i class="swatch" style="background:#eab308"></i>Emas Sultan
+          </button>
+        </div>
+      </div>
+
+      <div class="studio-section">
+        <span class="studio-sec-label" data-i18n="secRgbLabel">POLA NEON RGB</span>
+        <div class="studio-grid-2" id="studio-rgb-grid">
+          <button type="button" class="studio-pill is-active" data-rgb="rainbow">🌈 Pelangi</button>
+          <button type="button" class="studio-pill" data-rgb="cyber">⚡ Cyber Neon</button>
+          <button type="button" class="studio-pill" data-rgb="merahputih">🇮🇩 Merah-Putih</button>
+          <button type="button" class="studio-pill" data-rgb="off">🔵 Statis</button>
+        </div>
+      </div>
+
+      <div class="studio-section studio-tools-row">
+        <button id="btn-toggle-bgm" class="studio-action-btn" type="button" aria-pressed="false">
+          <span>🎵</span>
+          <span id="bgm-label">BGM Lo-Fi: OFF</span>
+        </button>
+        <button id="btn-enter-photo" class="studio-action-btn is-accent" type="button">
+          <span>📸</span>
+          <span data-i18n="photoModeBtn">Mode Foto 360°</span>
+        </button>
+      </div>
+
+      <div class="studio-section">
+        <div class="studio-ach-head">
+          <span class="studio-sec-label" data-i18n="secAchLabel">MISI &amp; LENCANA PULAU</span>
+          <span id="studio-ach-progress" class="ach-count">0 / 6</span>
+        </div>
+        <div id="studio-ach-list" class="studio-ach-list"></div>
+      </div>
+    </section>
 
     <!-- Proximity Zone Interactive Prompt (pops when parked on a glowing 3D pad) -->
     <button id="proximity-prompt" class="proximity-prompt" type="button" hidden>
@@ -264,16 +394,25 @@
             </div>
             <p id="hero-lead" class="qv-lead"></p>
             <div class="qv-ctas">
-              <a href="https://github.com/starfollowme" target="_blank" rel="noopener noreferrer" class="btn-primary">
+              <button type="button" class="btn-primary" id="btn-download-cv">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span data-i18n="downloadCvBtn">Download CV (PDF)</span>
+              </button>
+              <a href="https://github.com/starfollowme" target="_blank" rel="noopener noreferrer" class="btn-outline">
                 <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path
                     d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.38-3.88-1.38-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.12 3.06.74.81 1.18 1.84 1.18 3.1 0 4.43-2.7 5.4-5.27 5.68.42.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z" />
                 </svg>
                 <span>GitHub @starfollowme</span>
               </a>
-              <a href="mailto:irhammuhamad124@gmail.com" class="btn-outline">Email: irhammuhamad124@gmail.com ↗</a>
+              <a href="mailto:irhammuhamad124@gmail.com" class="btn-outline">Email ↗</a>
               <button type="button" class="btn-outline" id="btn-qv-drive" data-i18n="ctaDriveWorld">Jelajahi Pulau 3D →</button>
             </div>
+            <div id="gh-live-badge" class="gh-live-badge" hidden></div>
           </div>
           <div id="hero-stats" class="qv-kpis"></div>
         </section>
@@ -441,6 +580,17 @@
                   </div>
                   <a href="https://github.com/starfollowme?tab=repositories" target="_blank" rel="noopener noreferrer"
                     class="btn-outline btn-sm">Buka GitHub ↗</a>
+                </div>
+
+                <div class="channel-box">
+                  <div>
+                    <span class="channel-label" data-i18n="cvChannelLabel">RESUME &amp; BAGIKAN</span>
+                    <strong data-i18n="cvChannelTitle">CV ATS 1 Halaman &amp; Link Portofolio</strong>
+                  </div>
+                  <div class="channel-btns">
+                    <button id="btn-contact-cv" class="btn-primary btn-sm" type="button" data-i18n="downloadCvBtn">Download CV (PDF)</button>
+                    <button id="btn-copy-portfolio" class="btn-outline btn-sm" type="button" data-i18n="copyLinkBtn">Salin Link</button>
+                  </div>
                 </div>
 
                 <div class="channel-box">

@@ -17,6 +17,17 @@ import {
   isSupabaseConfigured,
   submitFeedback,
 } from './lib/supabase.js';
+import {
+  isBgmEnabled,
+  isSfxEnabled,
+  playSfx,
+  setSfxEnabled,
+  toggleBgm,
+  unlockAudio,
+  updateEngineSound,
+} from './lib/audio.js';
+import { fetchLiveGitHubStats, formatRelativeDate } from './lib/github.js';
+import { openPrintableCV } from './lib/cvExport.js';
 
 const params = new URLSearchParams(location.search);
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -26,71 +37,15 @@ let lang = params.get('lang') === 'en' ? 'en' : 'id';
 let currentCat = 'all';
 let currentPad = null;
 let activeZoneKey = 'spawn';
-let sfxEnabled = true;
 let goalsCount = 0;
 let goalTimer = 0;
+let achieveTimer = 0;
+let starsCollected = 0;
+let photoModeActive = false;
+let liveGithubStats = null;
+const visitedZones = new Set();
 
-// =========================================================================
-// 0. LIGHTWEIGHT PROCEDURAL WEB AUDIO SYNTHESIZER (ZERO EXTERNAL MP3s)
-// =========================================================================
-let audioCtx = null;
-function ensureAudio() {
-  if (!sfxEnabled) return null;
-  if (!audioCtx) {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (Ctx) audioCtx = new Ctx();
-  }
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
-  }
-  return audioCtx;
-}
-
-function playTone(freq, endFreq, dur, type = 'sine', gainPeak = 0.08, delay = 0) {
-  const ctx = ensureAudio();
-  if (!ctx) return;
-  const t0 = ctx.currentTime + delay;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, t0);
-  if (endFreq !== freq) {
-    osc.frequency.exponentialRampToValueAtTime(Math.max(endFreq, 20), t0 + dur);
-  }
-  gain.gain.setValueAtTime(0.0001, t0);
-  gain.gain.linearRampToValueAtTime(gainPeak, t0 + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(t0);
-  osc.stop(t0 + dur + 0.02);
-}
-
-function playSfx(kind) {
-  if (!sfxEnabled) return;
-  if (kind === 'horn') {
-    playTone(440, 445, 0.11, 'triangle', 0.11, 0);
-    playTone(554, 560, 0.14, 'triangle', 0.11, 0.12);
-  } else if (kind === 'brick') {
-    playTone(210 + Math.random() * 90, 85, 0.09, 'triangle', 0.08, 0);
-  } else if (kind === 'kick') {
-    playTone(150, 55, 0.14, 'sine', 0.12, 0);
-  } else if (kind === 'goal') {
-    playTone(523.25, 523.25, 0.14, 'triangle', 0.1, 0);
-    playTone(659.25, 659.25, 0.14, 'triangle', 0.1, 0.11);
-    playTone(783.99, 783.99, 0.28, 'triangle', 0.12, 0.22);
-  } else if (kind === 'jump' || kind === 'boost') {
-    playTone(180, 480, 0.2, 'sine', 0.06, 0);
-  } else if (kind === 'warp') {
-    playTone(300, 660, 0.22, 'sine', 0.065, 0);
-  } else if (kind === 'padEnter' || kind === 'clickDrive') {
-    playTone(620, 740, 0.08, 'sine', 0.045, 0);
-  } else if (kind === 'open') {
-    playTone(520, 780, 0.11, 'triangle', 0.06, 0);
-  } else if (kind === 'reset') {
-    playTone(480, 260, 0.16, 'sine', 0.06, 0);
-  }
-}
+const ensureAudio = unlockAudio;
 
 const UI_TEXT = {
   id: {
@@ -172,6 +127,21 @@ const UI_TEXT = {
       'Sudut hiburan di Barat-Laut pulau 3D — klik lukisan berbingkai emas di pulau atau pilih di bawah untuk melihat versi HD penuh.',
     btnMemeViewHd: 'Lihat HD',
     btnMemeWarp3d: 'Ke Bingkai 3D →',
+    studioBtn: 'Studio',
+    studioTitle: 'Studio Pulau 3D',
+    studioSub: 'Ubah musim, waktu & gaya mobil real-time',
+    secTimeLabel: 'WAKTU & PENCAHAYAAN',
+    secSeasonLabel: 'GANTI MUSIM BEBAS',
+    secSkinLabel: 'SKIN CYBER-ROVER',
+    secRgbLabel: 'POLA NEON RGB',
+    photoModeBtn: 'Mode Foto 360°',
+    photoSnapBtn: 'Simpan PNG',
+    photoExitBtn: 'Keluar (ESC)',
+    secAchLabel: 'MISI & LENCANA PULAU',
+    downloadCvBtn: 'Download CV (PDF)',
+    cvChannelLabel: 'RESUME & BAGIKAN',
+    cvChannelTitle: 'CV ATS 1 Halaman & Link Portofolio',
+    copyLinkBtn: 'Salin Link',
   },
   en: {
     warpProjects: 'Projects',
@@ -251,6 +221,21 @@ const UI_TEXT = {
       'Open-air gold-framed meme pavilion on the North-West shore — click any 3D painting in the world or inspect the full HD collection below.',
     btnMemeViewHd: 'Open HD',
     btnMemeWarp3d: 'Warp to 3D Frame →',
+    studioBtn: 'Studio',
+    studioTitle: '3D Island Studio',
+    studioSub: 'Switch season, time, car skin & RGB live',
+    secTimeLabel: 'TIME & LIGHTING',
+    secSeasonLabel: 'FREE 4-SEASON SWITCH',
+    secSkinLabel: 'CYBER-ROVER SKIN',
+    secRgbLabel: 'RGB NEON PATTERN',
+    photoModeBtn: '360° Photo Mode',
+    photoSnapBtn: 'Save PNG',
+    photoExitBtn: 'Exit (ESC)',
+    secAchLabel: 'ISLAND MISSIONS & BADGES',
+    downloadCvBtn: 'Download CV (PDF)',
+    cvChannelLabel: 'RESUME & SHARE',
+    cvChannelTitle: '1-Page ATS Resume & Portfolio Link',
+    copyLinkBtn: 'Copy Link',
   },
 };
 
@@ -290,7 +275,113 @@ const mmCar = document.getElementById('mm-car');
 const tooltipEl = document.getElementById('world-tooltip');
 const goalToast = document.getElementById('goal-toast');
 const goalScoreText = document.getElementById('goal-score-text');
+const achieveToast = document.getElementById('achieve-toast');
+const achieveToastIco = document.getElementById('achieve-toast-ico');
+const achieveToastTitle = document.getElementById('achieve-toast-title');
+const achieveToastSub = document.getElementById('achieve-toast-sub');
+const studioBtn = document.getElementById('btn-world-studio');
+const studioPopover = document.getElementById('world-studio-popover');
+const hudSeasonIco = document.getElementById('hud-season-ico');
+const hudStarCount = document.getElementById('hud-star-count');
+const photoModeBar = document.getElementById('photo-mode-bar');
+const shutterFlash = document.getElementById('shutter-flash');
 const warpButtons = [...document.querySelectorAll('#hud-warps [data-warp]')];
+
+// =========================================================================
+// 1B. ACHIEVEMENTS & MINI-GAME PROGRESS ENGINE (6 UNLOCKABLE BADGES)
+// =========================================================================
+const ACHIEVEMENTS = [
+  {
+    id: 'striker',
+    ico: '⚽',
+    title: { id: 'Striker SMKN 11', en: 'SMKN 11 Striker' },
+    desc: { id: 'Cetak 1 gol bola raksasa', en: 'Score 1 giant soccer goal' },
+    unlocked: false,
+  },
+  {
+    id: 'stackbreaker',
+    ico: '🧱',
+    title: { id: 'Penghancur Stack', en: 'Stack Breaker' },
+    desc: { id: 'Tabrak menara blok keahlian', en: 'Smash the tech stack brick wall' },
+    unlocked: false,
+  },
+  {
+    id: 'memecurator',
+    ico: '🖼',
+    title: { id: 'Kurator Meme +62', en: '+62 Meme Curator' },
+    desc: { id: 'Kunjungi Museum Meme +62', en: 'Visit the +62 Meme Museum' },
+    unlocked: false,
+  },
+  {
+    id: 'speedster',
+    ico: '⚡',
+    title: { id: 'Speed Demon 100+', en: '100+ KM/H Speedster' },
+    desc: { id: 'Tembus 100 KM/H pakai Turbo', en: 'Hit 100 KM/H with Turbo boost' },
+    unlocked: false,
+  },
+  {
+    id: 'starhunter',
+    ico: '⭐',
+    title: { id: 'Pemburu 8 Bintang', en: '8-Star Collector' },
+    desc: { id: 'Kumpulkan semua 8 bintang emas', en: 'Collect all 8 golden GitHub stars' },
+    unlocked: false,
+  },
+  {
+    id: 'explorer',
+    ico: '🏆',
+    title: { id: 'Jelajah 100% Pulau', en: '100% Island Explorer' },
+    desc: { id: 'Kunjungi seluruh 6 zona pulau', en: 'Visit all 6 zones across the island' },
+    unlocked: false,
+  },
+];
+
+function showAchievementToast(ico, titleText, subText) {
+  if (!achieveToast) return;
+  achieveToastIco.textContent = ico;
+  achieveToastTitle.textContent = titleText;
+  achieveToastSub.textContent = subText;
+  achieveToast.hidden = false;
+  clearTimeout(achieveTimer);
+  achieveTimer = setTimeout(() => {
+    achieveToast.hidden = true;
+  }, 3400);
+}
+
+function renderAchievementsList() {
+  const listEl = document.getElementById('studio-ach-list');
+  const progEl = document.getElementById('studio-ach-progress');
+  if (!listEl) return;
+  const doneCount = ACHIEVEMENTS.filter((a) => a.unlocked).length;
+  if (progEl) progEl.textContent = `${doneCount} / ${ACHIEVEMENTS.length}`;
+
+  listEl.innerHTML = ACHIEVEMENTS.map((a) => {
+    let statusTxt = a.unlocked ? '✓' : '—';
+    if (!a.unlocked && a.id === 'starhunter') statusTxt = `${starsCollected}/8`;
+    if (!a.unlocked && a.id === 'explorer') statusTxt = `${visitedZones.size}/6`;
+    return `
+      <div class="ach-row ${a.unlocked ? 'is-unlocked' : ''}">
+        <span class="ach-ico" aria-hidden="true">${a.ico}</span>
+        <div class="ach-text">
+          <strong>${a.title[lang]}</strong>
+          <small>${a.desc[lang]}</small>
+        </div>
+        <span class="ach-status">${statusTxt}</span>
+      </div>`;
+  }).join('');
+}
+
+function unlockAchievement(id) {
+  const item = ACHIEVEMENTS.find((a) => a.id === id);
+  if (!item || item.unlocked) return;
+  item.unlocked = true;
+  playSfx('achievement');
+  renderAchievementsList();
+  showAchievementToast(
+    item.ico,
+    lang === 'id' ? 'Lencana Terbuka!' : 'Badge Unlocked!',
+    item.title[lang],
+  );
+}
 
 const ZONE_TO_DRAWER = {
   projects: 'qv-projects',
@@ -351,6 +442,17 @@ world = createMiniWorld(worldCanvas, {
     const zInfo = ZONE_WARPS[zone] || ZONE_WARPS.spawn;
     hudZone.textContent = zInfo.label[lang];
 
+    // Smooth RPM-tracked Web Audio engine purr (silent when idle/paused/photo mode)
+    updateEngineSound(kmh, !isAnyOverlayOpen() && !photoModeActive);
+
+    // Track visited exploration zones for Achievements
+    if (zone && zone !== 'spawn' && !visitedZones.has(zone)) {
+      visitedZones.add(zone);
+      if (zone === 'memes') unlockAchievement('memecurator');
+      if (visitedZones.size >= 6) unlockAchievement('explorer');
+      else renderAchievementsList();
+    }
+
     warpButtons.forEach((b) => {
       b.classList.toggle('is-active', b.dataset.warp === zone);
     });
@@ -359,8 +461,8 @@ world = createMiniWorld(worldCanvas, {
     if (mmCar) {
       const mx = 50 + (x / ISLAND_HALF) * 42;
       const mz = 50 + (z / ISLAND_HALF) * 42;
-      mmCar.style.left = `${ Math.max(8, Math.min(92, mx)) }%`;
-      mmCar.style.top = `${ Math.max(8, Math.min(92, mz)) }%`;
+      mmCar.style.left = `${Math.max(8, Math.min(92, mx))}%`;
+      mmCar.style.top = `${Math.max(8, Math.min(92, mz))}%`;
     }
   },
   onPadChange(pad) {
@@ -369,7 +471,7 @@ world = createMiniWorld(worldCanvas, {
   },
   onTriggerPad: handleTriggerPad,
   onHoverChange(title, clientX, clientY) {
-    if (!title || isAnyOverlayOpen()) {
+    if (!title || isAnyOverlayOpen() || photoModeActive) {
       tooltipEl.hidden = true;
       return;
     }
@@ -381,6 +483,7 @@ world = createMiniWorld(worldCanvas, {
   onSoundEvent: playSfx,
   onGoalScored() {
     goalsCount++;
+    unlockAchievement('striker');
     goalScoreText.textContent =
       lang === 'id' ? `Tendangan mantap! Skor: ${goalsCount}` : `Great shot! Score: ${goalsCount}`;
     goalToast.hidden = false;
@@ -388,6 +491,26 @@ world = createMiniWorld(worldCanvas, {
     goalTimer = setTimeout(() => {
       goalToast.hidden = true;
     }, 3200);
+  },
+  onStarCollected({ count, total }) {
+    starsCollected = count;
+    if (hudStarCount) hudStarCount.textContent = `★ ${count}/${total}`;
+    renderAchievementsList();
+    if (count >= total) {
+      unlockAchievement('starhunter');
+    } else {
+      showAchievementToast(
+        '⭐',
+        lang === 'id' ? `Bintang GitHub ${count}/${total}!` : `GitHub Star ${count}/${total}!`,
+        lang === 'id' ? 'Kumpulkan semua 8 bintang di pulau' : 'Collect all 8 golden stars across the island',
+      );
+    }
+  },
+  onBrickHit() {
+    unlockAchievement('stackbreaker');
+  },
+  onSpeedPeak() {
+    unlockAchievement('speedster');
   },
 });
 
@@ -440,7 +563,9 @@ addEventListener('keydown', (e) => {
   }
 
   if (e.key === 'Escape') {
-    if (!adminModal.hidden) closeAdminModal();
+    if (photoModeActive) setPhotoModeUI(false);
+    else if (studioPopover && !studioPopover.hidden) setStudioOpen(false);
+    else if (!adminModal.hidden) closeAdminModal();
     else if (!memeModal.hidden) closeMemeModal();
     else if (!projectModal.hidden) closeProjectModal();
     else if (!quickDrawer.hidden) closeQuickDrawer();
@@ -486,6 +611,14 @@ addEventListener('keydown', (e) => {
     world.resetCamera();
     return;
   }
+
+  if (e.code === 'KeyP') {
+    e.preventDefault();
+    setPhotoModeUI(!photoModeActive);
+    return;
+  }
+
+  if (photoModeActive) return;
 
   // Instant 1-6 Number Key Zone Warps for effortless laptop navigation!
   const digitZones = {
@@ -652,12 +785,169 @@ const btnSfx = document.getElementById('btn-sfx');
 const icoSfxOn = document.getElementById('ico-sfx-on');
 const icoSfxOff = document.getElementById('ico-sfx-off');
 btnSfx.addEventListener('click', () => {
-  sfxEnabled = !sfxEnabled;
-  btnSfx.setAttribute('aria-pressed', String(sfxEnabled));
-  icoSfxOn.hidden = !sfxEnabled;
-  icoSfxOff.hidden = sfxEnabled;
-  if (sfxEnabled) playSfx('padEnter');
+  const next = !isSfxEnabled();
+  setSfxEnabled(next);
+  btnSfx.setAttribute('aria-pressed', String(next));
+  icoSfxOn.hidden = !next;
+  icoSfxOff.hidden = next;
+  if (next) playSfx('padEnter');
 });
+
+// =========================================================================
+// 3B. WORLD STUDIO CUSTOMIZER (4 SEASONS, DAY/NIGHT, CAR SKINS, RGB, BGM, PHOTO MODE)
+// =========================================================================
+const SEASON_ICONS = { summer: '☀', spring: '🌸', autumn: '🍂', winter: '❄' };
+const RGB_CSS_GRADIENTS = {
+  rainbow: 'linear-gradient(90deg, #00f5ff, #3b82f6, #a855f7, #ec4899, #f59e0b, #10b981, #00f5ff)',
+  cyber: 'linear-gradient(90deg, #00f5ff, #0ea5e9, #8b5cf6, #ec4899, #00f5ff)',
+  merahputih: 'linear-gradient(90deg, #ef4444, #dc2626, #ffffff, #f8fafc, #ef4444)',
+  off: 'linear-gradient(90deg, #38bdf8, #2563eb, #38bdf8)',
+};
+
+function setStudioOpen(open) {
+  if (!studioPopover || !studioBtn) return;
+  studioPopover.hidden = !open;
+  studioBtn.setAttribute('aria-expanded', String(open));
+  if (open) renderAchievementsList();
+}
+
+function applySeasonSelection(seasonKey, silent = false) {
+  world.setSeason(seasonKey);
+  const active = world.getSeason();
+  if (hudSeasonIco) hudSeasonIco.textContent = SEASON_ICONS[active] || '🎨';
+  document.querySelectorAll('[data-season]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.season === active);
+  });
+  if (!silent) playSfx('padEnter');
+}
+
+function applyTimeSelection(timeKey, silent = false) {
+  world.setTimeOfDay(timeKey);
+  const active = world.getTimeOfDay();
+  document.querySelectorAll('[data-time]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.time === active);
+  });
+  if (!silent) playSfx('padEnter');
+}
+
+function applySkinSelection(skinKey, silent = false) {
+  world.setCarSkin(skinKey);
+  const active = world.getCarSkin();
+  document.querySelectorAll('[data-skin]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.skin === active);
+  });
+  if (!silent) playSfx('padEnter');
+}
+
+function applyRgbSelection(rgbKey, silent = false) {
+  world.setRgbMode(rgbKey);
+  const active = world.getRgbMode();
+  document.documentElement.style.setProperty('--rgb-gradient', RGB_CSS_GRADIENTS[active] || RGB_CSS_GRADIENTS.rainbow);
+  document.querySelectorAll('[data-rgb]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.rgb === active);
+  });
+  if (!silent) playSfx('padEnter');
+}
+
+function setPhotoModeUI(active) {
+  photoModeActive = Boolean(active);
+  if (photoModeActive) {
+    setStudioOpen(false);
+    tooltipEl.hidden = true;
+    promptBtn.hidden = true;
+    updateEngineSound(0, false);
+  }
+  document.body.classList.toggle('is-photo-mode', photoModeActive);
+  if (photoModeBar) photoModeBar.hidden = !photoModeActive;
+  world.setPhotoMode(photoModeActive);
+  if (!photoModeActive) renderPrompt();
+}
+
+function capturePhotoPng() {
+  ensureAudio();
+  playSfx('shutter');
+  if (shutterFlash) {
+    shutterFlash.classList.add('is-flashing');
+    setTimeout(() => shutterFlash.classList.remove('is-flashing'), 140);
+  }
+  try {
+    const dataUrl = world.captureScreenshot();
+    const link = document.createElement('a');
+    link.download = `irham-3d-island-${world.getSeason()}-${world.getTimeOfDay()}.png`;
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } catch {
+    // Fallback silent if browser blocks programmatic download
+  }
+}
+
+if (studioBtn) {
+  studioBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    ensureAudio();
+    setStudioOpen(studioPopover.hidden);
+  });
+}
+document.getElementById('btn-close-studio')?.addEventListener('click', () => setStudioOpen(false));
+
+document.addEventListener('pointerdown', (e) => {
+  if (
+    studioPopover &&
+    !studioPopover.hidden &&
+    !studioPopover.contains(e.target) &&
+    !studioBtn?.contains(e.target)
+  ) {
+    setStudioOpen(false);
+  }
+});
+
+document.querySelectorAll('[data-time]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    applyTimeSelection(btn.dataset.time);
+  });
+});
+
+document.querySelectorAll('[data-season]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    applySeasonSelection(btn.dataset.season);
+  });
+});
+
+document.querySelectorAll('[data-skin]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    applySkinSelection(btn.dataset.skin);
+  });
+});
+
+document.querySelectorAll('[data-rgb]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    applyRgbSelection(btn.dataset.rgb);
+  });
+});
+
+const btnToggleBgm = document.getElementById('btn-toggle-bgm');
+const bgmLabelEl = document.getElementById('bgm-label');
+if (btnToggleBgm) {
+  btnToggleBgm.addEventListener('click', () => {
+    const on = toggleBgm();
+    btnToggleBgm.setAttribute('aria-pressed', String(on));
+    if (bgmLabelEl) bgmLabelEl.textContent = on ? 'BGM Lo-Fi: ON' : 'BGM Lo-Fi: OFF';
+  });
+}
+
+document.getElementById('btn-enter-photo')?.addEventListener('click', () => {
+  ensureAudio();
+  playSfx('open');
+  setPhotoModeUI(true);
+});
+document.getElementById('btn-photo-exit')?.addEventListener('click', () => setPhotoModeUI(false));
+document.getElementById('btn-photo-snap')?.addEventListener('click', capturePhotoPng);
 
 // Top Bar Brand Home, Feedback Direct Button & Smart Zone Warp Pills
 document.getElementById('btn-brand-home').addEventListener('click', () => {
@@ -734,6 +1024,33 @@ document.querySelectorAll('#drawer-tabs button').forEach((btn) => {
 // =========================================================================
 // 5. RENDER QUICK VIEW CONTENT (ID / EN SYNCED)
 // =========================================================================
+function renderHeroStats() {
+  const statsData = PROFILE.stats.map((s, idx) => {
+    if (idx === 0 && liveGithubStats?.publicRepos) {
+      return { ...s, value: String(liveGithubStats.publicRepos) };
+    }
+    return s;
+  });
+  document.getElementById('hero-stats').innerHTML = statsData
+    .map(
+      (s) => `
+      <div class="kpi-box">
+        <strong>${s.value}</strong>
+        <span>${s.label[lang]}</span>
+      </div>`,
+    )
+    .join('');
+
+  const badgeEl = document.getElementById('gh-live-badge');
+  if (badgeEl && liveGithubStats?.isLive) {
+    const lastPush = formatRelativeDate(liveGithubStats.latestPushAt, lang);
+    const repoTxt = liveGithubStats.latestRepoName ? ` · ${escapeHtml(liveGithubStats.latestRepoName)}` : '';
+    const pushTxt = lastPush ? ` (${lastPush})` : '';
+    badgeEl.innerHTML = `<span class="gh-live-dot" aria-hidden="true"></span><span>GitHub Live · ${liveGithubStats.publicRepos} Repo · ★ ${liveGithubStats.totalStars}${repoTxt}${pushTxt}</span>`;
+    badgeEl.hidden = false;
+  }
+}
+
 function renderPage() {
   const t = UI_TEXT[lang];
   document.documentElement.lang = lang;
@@ -750,15 +1067,7 @@ function renderPage() {
       ? 'Merancang sistem aplikasi utuh dari skema database &amp; REST API <strong>Laravel</strong> hingga web modern <strong>Next.js / TypeScript</strong> dan aplikasi mobile <strong>Flutter &amp; Kotlin</strong>.'
       : 'Engineering end-to-end software from relational schemas &amp; <strong>Laravel</strong> REST APIs to modern <strong>Next.js / TypeScript</strong> web UIs and <strong>Flutter &amp; Kotlin</strong> mobile apps.';
 
-  document.getElementById('hero-stats').innerHTML = PROFILE.stats
-    .map(
-      (s) => `
-      <div class="kpi-box">
-        <strong>${s.value}</strong>
-        <span>${s.label[lang]}</span>
-      </div>`,
-    )
-    .join('');
+  renderHeroStats();
 
   document.getElementById('about-text').textContent = PROFILE.about[lang];
 
@@ -844,6 +1153,7 @@ function renderPage() {
 
   renderArchiveTable();
   renderMemeGallery();
+  renderAchievementsList();
   if (!memeModal.hidden) renderActiveMemeSlide();
   renderPrompt();
 }
@@ -956,6 +1266,36 @@ document.getElementById('btn-copy-email').addEventListener('click', async (e) =>
   }
 });
 
+// Download ATS-Friendly 1-Page CV (PDF) & Copy Portfolio Link for HRD
+function triggerCvDownload() {
+  ensureAudio();
+  playSfx('open');
+  openPrintableCV({
+    profile: PROFILE,
+    featuredProjects: FEATURED_PROJECTS,
+    skillGroups: SKILL_GROUPS,
+    timeline: TIMELINE,
+    lang,
+    liveStats: liveGithubStats,
+  });
+}
+document.getElementById('btn-download-cv')?.addEventListener('click', triggerCvDownload);
+document.getElementById('btn-contact-cv')?.addEventListener('click', triggerCvDownload);
+
+document.getElementById('btn-copy-portfolio')?.addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  const shareUrl = 'https://portfolio-3d-swart-beta.vercel.app/';
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    btn.textContent = UI_TEXT[lang].copiedBtn;
+    setTimeout(() => {
+      btn.textContent = UI_TEXT[lang].copyLinkBtn;
+    }, 1800);
+  } catch {
+    prompt('Link Portofolio:', shareUrl);
+  }
+});
+
 // =========================================================================
 // 6. PROJECT DOCUMENTATION MODAL
 // =========================================================================
@@ -1044,6 +1384,7 @@ function renderActiveMemeSlide() {
 }
 
 function openMemeModal(idOrIdx = 'bergizi-hd') {
+  unlockAchievement('memecurator');
   if (typeof idOrIdx === 'number') {
     currentMemeIndex = ((idOrIdx % MEME_GALLERY.length) + MEME_GALLERY.length) % MEME_GALLERY.length;
   } else {
@@ -1254,12 +1595,44 @@ document.getElementById('btn-admin-logout').addEventListener('click', async () =
 });
 
 // =========================================================================
-// 9. URL QUERY DEEP LINKS (?quick=1, ?zone=..., ?admin, /admin) & INIT
+// 9. LIVE GITHUB SYNC, URL QUERY DEEP LINKS & INIT
 // =========================================================================
 renderPage();
+renderAchievementsList();
+
+fetchLiveGitHubStats('starfollowme').then((stats) => {
+  if (stats) {
+    liveGithubStats = stats;
+    renderHeroStats();
+  }
+});
+
+if (params.has('season')) {
+  applySeasonSelection(params.get('season'), true);
+}
+
+if (params.has('time')) {
+  applyTimeSelection(params.get('time'), true);
+}
+
+if (params.has('skin')) {
+  applySkinSelection(params.get('skin'), true);
+}
+
+if (params.has('rgb')) {
+  applyRgbSelection(params.get('rgb'), true);
+}
 
 if (params.has('zone')) {
   world.warpToZone(params.get('zone'), true);
+}
+
+if (params.get('studio') === '1') {
+  setStudioOpen(true);
+}
+
+if (params.get('photo') === '1') {
+  setPhotoModeUI(true);
 }
 
 if (params.has('meme')) {
@@ -1281,6 +1654,13 @@ window.__app = {
   openProjectModal,
   openMemeModal,
   closeMemeModal,
+  applySeasonSelection,
+  applyTimeSelection,
+  applySkinSelection,
+  applyRgbSelection,
+  setStudioOpen,
+  setPhotoModeUI,
+  capturePhotoPng,
   ALL_REPOS,
   MEME_GALLERY,
 };
