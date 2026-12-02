@@ -345,9 +345,21 @@ function createSoccerBallTexture() {
 function createContactShadowTexture() {
   return canvasTex(128, 128, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h / 2, 6, w / 2, h / 2, w / 2);
-    g.addColorStop(0, 'rgba(92, 42, 18, 0.48)');
-    g.addColorStop(0.65, 'rgba(92, 42, 18, 0.22)');
-    g.addColorStop(1, 'rgba(92, 42, 18, 0)');
+    g.addColorStop(0, 'rgba(20, 12, 28, 0.44)');
+    g.addColorStop(0.65, 'rgba(20, 12, 28, 0.2)');
+    g.addColorStop(1, 'rgba(20, 12, 28, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function createRgbUnderglowTexture() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 8, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    g.addColorStop(0.45, 'rgba(255, 255, 255, 0.55)');
+    g.addColorStop(0.8, 'rgba(255, 255, 255, 0.14)');
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
   });
@@ -458,12 +470,18 @@ export function createMiniWorld(
     return tex;
   }
 
-  // ---- Interactive Registry
+  // ---- Interactive & Animated RGB Prism Registry
   const interactivePads = [];
   const clickableMeshes = [];
   const staticColliders = [];
   const projectWarpMap = new Map();
   const memeWarpMap = new Map();
+  const rgbCycleTargets = []; // { mat, phase, speed, sat, light, emissive }
+
+  function registerRgb(mat, phase = 0, speed = 0.12, sat = 0.92, light = 0.56, emissive = false) {
+    rgbCycleTargets.push({ mat, phase, speed, sat, light, emissive });
+    return mat;
+  }
 
   function addStaticCollider(x, z, r) {
     staticColliders.push({ x, z, r });
@@ -515,24 +533,28 @@ export function createMiniWorld(
   const { boat: coastalSailboat } = addCoastalDioramaDetails(scene, ISLAND_HALF, addStaticCollider);
   const { motes: sunMotes, moteMat } = addStreetlampsAndFlora(scene, addStaticCollider);
 
-  // Click-to-Drive Waypoint Target Ripple Ring
+  // Click-to-Drive Waypoint Target Ripple Ring (Animated RGB Prism!)
   const waypointGroup = new THREE.Group();
   waypointGroup.visible = false;
-  const wpRingMat = new THREE.MeshBasicMaterial({
-    color: '#2563eb',
-    transparent: true,
-    opacity: 0.85,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const wpRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 32), wpRingMat);
+  const wpRingMat = registerRgb(
+    new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    0.15,
+    0.25,
+    0.95,
+    0.58,
+  );
+  const wpRing = new THREE.Mesh(new THREE.RingGeometry(0.58, 0.86, 32), wpRingMat);
   wpRing.rotation.x = -Math.PI / 2;
   wpRing.position.y = 0.04;
-  const wpPin = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.24, 0),
-    new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
-  );
-  wpPin.position.y = 0.75;
+  const wpPinMat = registerRgb(new THREE.MeshBasicMaterial({ color: '#38bdf8' }), 0.35, 0.25, 0.95, 0.62);
+  const wpPin = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), wpPinMat);
+  wpPin.position.y = 0.78;
   waypointGroup.add(wpRing, wpPin);
   scene.add(waypointGroup);
 
@@ -642,7 +664,7 @@ export function createMiniWorld(
   nameGroup.position.set(-0.2, 0.28, -2.05);
   nameGroup.rotation.y = 0.06;
 
-  // Sculpted Travertine Monument Plinth + Brass Trim beneath "IRHAM"
+  // Sculpted Travertine Monument Plinth + Animated RGB Prism Light Trim beneath "IRHAM"
   const namePlinth = new THREE.Mesh(
     new RoundedBoxGeometry(totalNameW + 1.5, 0.34, 1.68, 3, 0.08),
     new THREE.MeshStandardMaterial({ color: '#f6ede0', roughness: 0.48 }),
@@ -650,10 +672,20 @@ export function createMiniWorld(
   namePlinth.position.set(0, -0.1, 0.32);
   namePlinth.castShadow = true;
   namePlinth.receiveShadow = true;
-  const nameBrassLine = new THREE.Mesh(
-    new THREE.BoxGeometry(totalNameW + 1.54, 0.055, 1.72),
-    new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.28, metalness: 0.72 }),
+  const nameRgbMat = registerRgb(
+    new THREE.MeshStandardMaterial({
+      color: '#38bdf8',
+      emissive: '#38bdf8',
+      emissiveIntensity: 1.35,
+      roughness: 0.22,
+    }),
+    0.0,
+    0.1,
+    0.95,
+    0.58,
+    true,
   );
+  const nameBrassLine = new THREE.Mesh(new THREE.BoxGeometry(totalNameW + 1.56, 0.08, 1.74), nameRgbMat);
   nameBrassLine.position.set(0, 0.04, 0.32);
   nameGroup.add(namePlinth, nameBrassLine);
   scene.add(nameGroup);
@@ -864,6 +896,11 @@ export function createMiniWorld(
     group.add(beacon);
 
     scene.add(group);
+
+    // Register glowing floor pad ring & floating crystal beacon for smooth RGB prism pulse
+    const padPhase = (interactivePads.length * 0.13) % 1;
+    registerRgb(ringMat, padPhase, 0.09, 0.92, 0.58);
+    registerRgb(beacon.material, padPhase + 0.08, 0.09, 0.92, 0.56, true);
 
     const padObj = {
       id,
@@ -1109,13 +1146,20 @@ export function createMiniWorld(
     clickableMeshes.push(col);
     tg.add(col);
 
-    // Glowing Energy Collar Rings crowning the Monument Column
-    const glowMat = new THREE.MeshStandardMaterial({
-      color: tc.color,
-      emissive: tc.color,
-      emissiveIntensity: 1.4,
-      roughness: 0.2,
-    });
+    // Glowing RGB Prism Energy Collar Rings crowning the Monument Column
+    const glowMat = registerRgb(
+      new THREE.MeshStandardMaterial({
+        color: tc.color,
+        emissive: tc.color,
+        emissiveIntensity: 1.45,
+        roughness: 0.2,
+      }),
+      i * 0.22,
+      0.11,
+      0.95,
+      0.56,
+      true,
+    );
     const capRing = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.08, 10, 24), glowMat);
     capRing.rotation.x = Math.PI / 2;
     capRing.position.y = 0.58 + tc.h;
@@ -1473,8 +1517,15 @@ export function createMiniWorld(
   gRoof.position.y = 3.72;
   gRoof.castShadow = true;
   const gNeonBar = new THREE.Mesh(
-    new THREE.BoxGeometry(6.4, 0.1, 0.12),
-    new THREE.MeshStandardMaterial({ color: '#a78bfa', emissive: '#8b5cf6', emissiveIntensity: 1.5 }),
+    new THREE.BoxGeometry(6.4, 0.12, 0.14),
+    registerRgb(
+      new THREE.MeshStandardMaterial({ color: '#a78bfa', emissive: '#8b5cf6', emissiveIntensity: 1.6 }),
+      0.65,
+      0.13,
+      0.95,
+      0.58,
+      true,
+    ),
   );
   gNeonBar.position.set(0, 3.55, 2.48);
   garage.add(gRoof, gNeonBar);
@@ -2379,20 +2430,22 @@ export function createMiniWorld(
   spareHub.position.set(0, 0.88, 1.42);
   chassisGroup.add(spareWheel, spareHub);
 
-  // Roof-Mounted 4-Pod Glowing Off-Road LED Lightbar!
+  // Roof-Mounted 4-Pod Animated RGB Off-Road LED Lightbar!
   const lightbarHousing = new THREE.Mesh(new RoundedBoxGeometry(1.12, 0.12, 0.14, 2, 0.03), darkMetalMat);
   lightbarHousing.position.set(0, 1.61, -0.3);
   chassisGroup.add(lightbarHousing);
-  const ledPodMat = new THREE.MeshStandardMaterial({
-    color: '#fef9c3',
-    emissive: '#fef08a',
-    emissiveIntensity: 2.0,
-  });
-  for (const lx of [-0.39, -0.13, 0.13, 0.39]) {
-    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.06), ledPodMat);
+  [-0.39, -0.13, 0.13, 0.39].forEach((lx, idx) => {
+    const podMat = registerRgb(
+      new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+      idx * 0.16,
+      0.24,
+      0.96,
+      0.64,
+    );
+    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.06), podMat);
     pod.position.set(lx, 1.61, -0.36);
     chassisGroup.add(pod);
-  }
+  });
 
   const rearBumper = new THREE.Mesh(new RoundedBoxGeometry(1.74, 0.22, 0.2, 2, 0.06), darkMetalMat);
   rearBumper.position.set(0, 0.48, 1.38);
@@ -2481,13 +2534,19 @@ export function createMiniWorld(
     chassisGroup.add(tl);
   }
 
-  // Horn Expanding Sonic Ring above Roof
-  const hornRingMat = new THREE.MeshBasicMaterial({
-    color: '#fde047',
-    transparent: true,
-    opacity: 0,
-    side: THREE.DoubleSide,
-  });
+  // Horn Expanding RGB Sonic Ring above Roof
+  const hornRingMat = registerRgb(
+    new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+    }),
+    0.2,
+    0.4,
+    0.98,
+    0.62,
+  );
   const hornRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.52, 32), hornRingMat);
   hornRing.rotation.x = -Math.PI / 2;
   hornRing.position.set(0, 1.9, 0);
@@ -2495,8 +2554,20 @@ export function createMiniWorld(
   let hornAnim = 0;
 
   const turboFlames = [];
-  const outerFlameMat = new THREE.MeshBasicMaterial({ color: '#f97316', transparent: true, opacity: 0.88 });
-  const innerFlameMat = new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.95 });
+  const outerFlameMat = registerRgb(
+    new THREE.MeshBasicMaterial({ color: '#ec4899', transparent: true, opacity: 0.9 }),
+    0.0,
+    0.55,
+    0.98,
+    0.56,
+  );
+  const innerFlameMat = registerRgb(
+    new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.96 }),
+    0.35,
+    0.55,
+    0.98,
+    0.72,
+  );
 
   for (const ex of [-0.34, 0.34]) {
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.28, 10), darkMetalMat);
@@ -2520,7 +2591,33 @@ export function createMiniWorld(
 
   const tireMat = new THREE.MeshStandardMaterial({ color: '#1b1f29', roughness: 0.82 });
   const rimMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.25, metalness: 0.65 });
-  const hubMat = new THREE.MeshStandardMaterial({ color: '#3b82f6', roughness: 0.28, metalness: 0.5 });
+  const hubMat = registerRgb(
+    new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#38bdf8', emissiveIntensity: 1.15, roughness: 0.22, metalness: 0.45 }),
+    0.1,
+    0.18,
+    0.95,
+    0.56,
+    true,
+  );
+
+  // Vivid Animated RGB Neon Underglow Halo under the Cyber-Rover!
+  const carRgbGlowMat = registerRgb(
+    new THREE.MeshBasicMaterial({
+      map: createRgbUnderglowTexture(),
+      color: '#00f5ff',
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    }),
+    0.0,
+    0.16,
+    0.98,
+    0.58,
+  );
+  const carRgbGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 4.7), carRgbGlowMat);
+  carRgbGlow.rotation.x = -Math.PI / 2;
+  carRgbGlow.position.set(0, 0.042, 0);
+  carRoot.add(carRgbGlow);
 
   const wheelRadius = 0.41;
   const wheels = [];
@@ -2647,6 +2744,34 @@ export function createMiniWorld(
     brake: false,
   };
 
+  // Easy Camera-Relative Steering (default for effortless laptop & mobile control!) + 360° Analog Joystick
+  let driveMode = 'easy'; // 'easy' (screen-directional WASD/arrows) | 'classic' (tank steering)
+  const joyInput = { x: 0, y: 0, active: false };
+
+  function setJoystick(nx, ny) {
+    const mag = Math.hypot(nx, ny);
+    if (mag < 0.06) {
+      joyInput.x = 0;
+      joyInput.y = 0;
+      joyInput.active = false;
+      return;
+    }
+    const clampMag = Math.min(1, mag);
+    joyInput.x = (nx / mag) * clampMag;
+    joyInput.y = (ny / mag) * clampMag;
+    joyInput.active = true;
+    autoDriveTarget = null;
+    waypointGroup.visible = false;
+  }
+
+  function setDriveMode(mode) {
+    driveMode = mode === 'classic' ? 'classic' : 'easy';
+  }
+
+  function getDriveMode() {
+    return driveMode;
+  }
+
   let paused = false;
   let activePad = null;
   let currentZoneKey = 'spawn';
@@ -2693,6 +2818,9 @@ export function createMiniWorld(
     Object.keys(controls).forEach((k) => {
       controls[k] = false;
     });
+    joyInput.x = 0;
+    joyInput.y = 0;
+    joyInput.active = false;
   }
 
   function setPaused(val) {
@@ -2799,10 +2927,14 @@ export function createMiniWorld(
     if (activePad) onTriggerPad(activePad);
   }
 
-  // ---- Drag-to-Orbit + Scroll-Zoom + Click-able 3D Objects + Click-to-Drive Ground
+  // ---- Drag-to-Orbit + 2-Finger Pinch-Zoom (Mobile!) + Scroll-Zoom + Click-able 3D Objects + Click-to-Drive Ground
   const raycaster = new THREE.Raycaster();
   const ptrNdc = new THREE.Vector2();
+  const activeTouches = new Map();
+  let pinchStartDist = 0;
+  let pinchStartCamDist = camDist;
   let isDraggingOrbit = false;
+  let orbitPointerId = null;
   let dragMoved = 0;
   let downX = 0;
   let downY = 0;
@@ -2826,10 +2958,22 @@ export function createMiniWorld(
 
   canvas.addEventListener('pointerdown', (e) => {
     if (paused || e.button !== 0) return;
-    isDraggingOrbit = true;
-    dragMoved = 0;
-    downX = lastPtrX = e.clientX;
-    downY = lastPtrY = e.clientY;
+    activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activeTouches.size === 2) {
+      const pts = [...activeTouches.values()];
+      pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      pinchStartCamDist = camDist;
+      isDraggingOrbit = false;
+      dragMoved = 99; // Suppress click-to-drive on pinch gesture
+      return;
+    }
+    if (activeTouches.size === 1) {
+      isDraggingOrbit = true;
+      orbitPointerId = e.pointerId;
+      dragMoved = 0;
+      downX = lastPtrX = e.clientX;
+      downY = lastPtrY = e.clientY;
+    }
   });
 
   let lastHoverCast = 0;
@@ -2842,7 +2986,18 @@ export function createMiniWorld(
         return;
       }
 
-      if (isDraggingOrbit) {
+      if (activeTouches.has(e.pointerId)) {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activeTouches.size === 2 && pinchStartDist > 10) {
+          const pts = [...activeTouches.values()];
+          const curDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          const ratio = pinchStartDist / Math.max(curDist, 10);
+          camDist = THREE.MathUtils.clamp(pinchStartCamDist * ratio, 12.2, 33.0);
+          return;
+        }
+      }
+
+      if (isDraggingOrbit && e.pointerId === orbitPointerId) {
         const dx = e.clientX - lastPtrX;
         const dy = e.clientY - lastPtrY;
         lastPtrX = e.clientX;
@@ -2857,8 +3012,8 @@ export function createMiniWorld(
         }
       }
 
-      // Skip expensive hover raycasting while driving fast or within 50ms throttle window!
-      if (Math.abs(car.speed) > 3.5) {
+      // Skip hover raycasting on touch pointers, while driving fast, or within 50ms throttle window!
+      if (e.pointerType === 'touch' || Math.abs(car.speed) > 3.5) {
         if (hoveredGroup) {
           hoveredGroup.scale.setScalar(1);
           hoveredGroup = null;
@@ -2891,12 +3046,15 @@ export function createMiniWorld(
     { passive: true },
   );
 
-  window.addEventListener('pointerup', (e) => {
-    if (!isDraggingOrbit) return;
+  function handlePointerRelease(e) {
+    activeTouches.delete(e.pointerId);
+    if (e.pointerId !== orbitPointerId) return;
+    const wasDragging = isDraggingOrbit;
     isDraggingOrbit = false;
-    if (paused) return;
+    orbitPointerId = null;
+    if (!wasDragging || paused) return;
 
-    if (Math.hypot(e.clientX - downX, e.clientY - downY) <= 8 && dragMoved <= 10) {
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) <= 10 && dragMoved <= 12) {
       // 1. Check clickable 3D billboard / signpost / pad / building first
       const hitObj = getInteractiveHit(e.clientX, e.clientY);
       if (hitObj) {
@@ -2924,7 +3082,9 @@ export function createMiniWorld(
         onSoundEvent('clickDrive');
       }
     }
-  });
+  }
+  window.addEventListener('pointerup', handlePointerRelease);
+  window.addEventListener('pointercancel', handlePointerRelease);
 
   canvas.addEventListener('dblclick', () => {
     if (!paused) resetCamera();
@@ -3007,23 +3167,65 @@ export function createMiniWorld(
       return;
     }
 
-    let fwd = paused ? 0 : (controls.forward ? 1 : 0) - (controls.backward ? 1 : 0);
-    let turnIn = paused ? 0 : (controls.left ? 1 : 0) - (controls.right ? 1 : 0);
+    let fwd = 0;
+    let turnIn = 0;
+    let directVectorActive = false;
 
-    // Click-to-Drive Autopilot Steering when no manual keys are held!
-    if (!paused && fwd === 0 && turnIn === 0 && autoDriveTarget) {
-      const dx = autoDriveTarget.x - car.x;
-      const dz = autoDriveTarget.z - car.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 1.35) {
-        autoDriveTarget = null;
-        waypointGroup.visible = false;
+    if (!paused) {
+      // Compute combined screen-relative direction from 360° Joystick OR Easy-Mode WASD/Arrows!
+      let vecX = 0;
+      let vecY = 0;
+      if (joyInput.active) {
+        vecX = joyInput.x;
+        vecY = joyInput.y;
+        directVectorActive = true;
+      } else if (driveMode === 'easy') {
+        const kx = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
+        const ky = (controls.backward ? 1 : 0) - (controls.forward ? 1 : 0);
+        if (kx !== 0 || ky !== 0) {
+          const km = Math.hypot(kx, ky);
+          vecX = kx / km;
+          vecY = ky / km;
+          directVectorActive = true;
+        }
       } else {
-        // Desired heading where (-sin(h), -cos(h)) points along (dx, dz)
-        const desiredHeading = Math.atan2(-dx, -dz);
+        // Classic car-relative tank controls (W/S throttle, A/D steer)
+        fwd = (controls.forward ? 1 : 0) - (controls.backward ? 1 : 0);
+        turnIn = (controls.left ? 1 : 0) - (controls.right ? 1 : 0);
+      }
+
+      if (directVectorActive) {
+        const mag = Math.min(1, Math.hypot(vecX, vecY));
+        // Project screen-space vector (vecX right, -vecY up) onto world XZ using camera azimuth (camYaw)!
+        const sinY = Math.sin(camYaw);
+        const cosY = Math.cos(camYaw);
+        const wx = cosY * vecX - sinY * -vecY;
+        const wz = -sinY * vecX - cosY * -vecY;
+        const desiredHeading = Math.atan2(-wx, -wz);
         const diff = shortAngleDist(car.heading, desiredHeading);
-        turnIn = THREE.MathUtils.clamp(diff * 1.85, -1, 1);
-        fwd = Math.abs(diff) > 1.75 && car.speed < 2 ? 0.55 : dist < 4.0 ? 0.65 : 1.0;
+
+        // Ultra-responsive arcade turning even from standstill — zero confusing reverse-steer!
+        const maxTurnStep = (controls.brake ? 6.2 : 4.8) * dt;
+        car.heading += THREE.MathUtils.clamp(diff, -maxTurnStep, maxTurnStep);
+        turnIn = THREE.MathUtils.clamp(diff * 1.15, -1, 1);
+        fwd = mag * (Math.abs(diff) > 2.15 ? 0.38 : 1.0);
+      } else if (fwd === 0 && turnIn === 0 && autoDriveTarget) {
+        // Click / Tap-to-Drive Autopilot Steering!
+        const dx = autoDriveTarget.x - car.x;
+        const dz = autoDriveTarget.z - car.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 1.35) {
+          autoDriveTarget = null;
+          waypointGroup.visible = false;
+        } else {
+          const desiredHeading = Math.atan2(-dx, -dz);
+          const diff = shortAngleDist(car.heading, desiredHeading);
+          const maxTurnStep = 4.5 * dt;
+          car.heading += THREE.MathUtils.clamp(diff, -maxTurnStep, maxTurnStep);
+          turnIn = THREE.MathUtils.clamp(diff * 1.25, -1, 1);
+          fwd = Math.abs(diff) > 1.85 ? 0.45 : dist < 4.2 ? 0.65 : 1.0;
+          directVectorActive = true;
+        }
       }
     }
 
@@ -3031,7 +3233,7 @@ export function createMiniWorld(
     const handbraking = !paused && controls.brake;
 
     const maxSpeed = boosting ? 29.0 : 18.0;
-    const accel = boosting ? 36.5 : 22.0;
+    const accel = boosting ? 36.5 : 22.5;
 
     let accelFeel = 0;
     if (fwd > 0) {
@@ -3041,7 +3243,7 @@ export function createMiniWorld(
       car.speed -= (car.speed > 0.5 ? 29.0 : 14.5) * dt;
       accelFeel = -1.1;
     } else {
-      car.speed *= Math.exp(-3.4 * dt);
+      car.speed *= Math.exp(-4.2 * dt);
       if (Math.abs(car.speed) < 0.08) car.speed = 0;
     }
 
@@ -3055,7 +3257,8 @@ export function createMiniWorld(
     const targetSteer = turnIn * 0.56;
     car.steer = THREE.MathUtils.lerp(car.steer, targetSteer, 1 - Math.exp(-12 * dt));
 
-    if (Math.abs(car.speed) > 0.15) {
+    // Only apply classic wheel-speed turning when NOT using direct camera-relative arcade steering
+    if (!directVectorActive && Math.abs(car.speed) > 0.15) {
       const dirSign = car.speed >= 0 ? 1 : -1;
       const speedFactor = Math.min(Math.abs(car.speed) / 5.2, 1.0);
       const driftBoost = handbraking ? 1.48 : 1.0;
@@ -3199,6 +3402,8 @@ export function createMiniWorld(
       car.dustTimer = boosting ? 0.032 : 0.068;
       const rightX = Math.cos(car.heading);
       const rightZ = -Math.sin(car.heading);
+      const rgbTrailColors = ['#38bdf8', '#a855f7', '#ec4899', '#f59e0b', '#10b981'];
+      const trailHex = boosting ? rgbTrailColors[Math.floor(now * 12) % rgbTrailColors.length] : '#f7dec2';
       for (const side of [-0.85, 0.85]) {
         const rx = car.x - dirX * 1.15 + rightX * side;
         const rz = car.z - dirZ * 1.15 + rightZ * side;
@@ -3209,9 +3414,9 @@ export function createMiniWorld(
           -dirX * 1.6 + (Math.random() - 0.5) * 1.1,
           0.9 + Math.random() * 0.7,
           -dirZ * 1.6 + (Math.random() - 0.5) * 1.1,
-          boosting ? '#fed7aa' : '#f7dec2',
-          boosting ? 0.5 : 0.36,
-          boosting ? 0.42 : 0.55,
+          trailHex,
+          boosting ? 0.52 : 0.36,
+          boosting ? 0.44 : 0.55,
         );
       }
     }
@@ -3613,6 +3818,17 @@ export function createMiniWorld(
 
       // Smoothly rotate single-draw-call cloud ring across the sky dome!
       cloudRing.rotation.y += dt * 0.012;
+
+      // Smooth 60 FPS RGB Prism Spectrum Cycle across Car Underglow, LEDs & World Accents!
+      for (let i = 0; i < rgbCycleTargets.length; i++) {
+        const t = rgbCycleTargets[i];
+        const hue = (now * t.speed + t.phase) % 1;
+        t.mat.color.setHSL(hue, t.sat, t.light);
+        if (t.emissive && t.mat.emissive) {
+          t.mat.emissive.setHSL(hue, t.sat, t.light * 0.92);
+        }
+      }
+      carRgbGlowMat.opacity = boosting ? 0.88 : 0.54 + Math.sin(now * 3.4) * 0.1;
     }
 
     telemetryTimer += dt;
@@ -3652,6 +3868,9 @@ export function createMiniWorld(
     camera,
     renderer,
     setControl,
+    setJoystick,
+    setDriveMode,
+    getDriveMode,
     clearControls,
     setPaused,
     resetWorld,
