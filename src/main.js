@@ -3,6 +3,7 @@ import { createMiniWorld, ISLAND_HALF, ZONE_WARPS } from './three/miniWorld.js';
 import {
   ALL_REPOS,
   FEATURED_PROJECTS,
+  MEME_GALLERY,
   PROFILE,
   SKILL_GROUPS,
   TIMELINE,
@@ -84,6 +85,8 @@ function playSfx(kind) {
     playTone(300, 660, 0.22, 'sine', 0.065, 0);
   } else if (kind === 'padEnter' || kind === 'clickDrive') {
     playTone(620, 740, 0.08, 'sine', 0.045, 0);
+  } else if (kind === 'open') {
+    playTone(520, 780, 0.11, 'triangle', 0.06, 0);
   } else if (kind === 'reset') {
     playTone(480, 260, 0.16, 'sine', 0.06, 0);
   }
@@ -92,6 +95,7 @@ function playSfx(kind) {
 const UI_TEXT = {
   id: {
     warpProjects: 'Proyek',
+    warpMemes: 'Meme +62',
     warpSkills: 'Skills',
     warpAbout: 'Tentang',
     warpArchive: '22 Repo',
@@ -113,6 +117,7 @@ const UI_TEXT = {
     navSkills: 'Keahlian',
     navJourney: 'Perjalanan',
     navArchive: '22 Repo',
+    navMemes: 'Meme +62',
     navContact: 'Kontak & Feedback',
     sec01Eyebrow: '01 / STUDI KASUS PILIHAN',
     sec01Title: 'Proyek Unggulan Web & Mobile',
@@ -158,9 +163,16 @@ const UI_TEXT = {
     openGithub: 'Buka Repositori GitHub ↗',
     filterAll: 'Semua (22)',
     promptHint: 'Tekan ENTER atau Klik untuk Buka',
+    secMemeEyebrow: 'EASTER EGG · POJOK SANTAI DEVELOPER',
+    secMemeTitle: 'Museum Meme +62 (Koleksi HD)',
+    secMemeSub:
+      'Sudut hiburan di Barat-Laut pulau 3D — klik lukisan berbingkai emas di pulau atau pilih di bawah untuk melihat versi HD penuh.',
+    btnMemeViewHd: 'Lihat HD',
+    btnMemeWarp3d: 'Ke Bingkai 3D →',
   },
   en: {
     warpProjects: 'Projects',
+    warpMemes: 'Meme +62',
     warpSkills: 'Skills',
     warpAbout: 'About',
     warpArchive: '22 Repos',
@@ -182,6 +194,7 @@ const UI_TEXT = {
     navSkills: 'Skills',
     navJourney: 'Journey',
     navArchive: '22 Repos',
+    navMemes: 'Meme +62',
     navContact: 'Contact & Feedback',
     sec01Eyebrow: '01 / SELECTED CASE STUDIES',
     sec01Title: 'Featured Web & Mobile Builds',
@@ -226,6 +239,12 @@ const UI_TEXT = {
     openGithub: 'Open GitHub Repository ↗',
     filterAll: 'All (22)',
     promptHint: 'Press ENTER or Click to Open',
+    secMemeEyebrow: 'EASTER EGG · DEVELOPER LOUNGE',
+    secMemeTitle: '+62 Meme Museum (HD Collection)',
+    secMemeSub:
+      'Open-air gold-framed meme pavilion on the North-West shore — click any 3D painting in the world or inspect the full HD collection below.',
+    btnMemeViewHd: 'Open HD',
+    btnMemeWarp3d: 'Warp to 3D Frame →',
   },
 };
 
@@ -253,6 +272,7 @@ function escapeHtml(str) {
 const quickDrawer = document.getElementById('quick-drawer');
 const drawerScroll = document.getElementById('drawer-scroll');
 const projectModal = document.getElementById('project-modal');
+const memeModal = document.getElementById('meme-modal');
 const adminModal = document.getElementById('admin-modal');
 const promptBtn = document.getElementById('proximity-prompt');
 const promptTitle = document.getElementById('prompt-title');
@@ -268,6 +288,7 @@ const warpButtons = [...document.querySelectorAll('#hud-warps [data-warp]')];
 
 const ZONE_TO_DRAWER = {
   projects: 'qv-projects',
+  memes: 'qv-memes',
   skills: 'qv-skills',
   about: 'qv-skills',
   archive: 'qv-archive',
@@ -275,9 +296,10 @@ const ZONE_TO_DRAWER = {
 };
 
 let world = null;
+let currentMemeIndex = 1; // Defaults to restored HD Photo 3 ('bergizi-hd')
 
 function isAnyOverlayOpen() {
-  return !quickDrawer.hidden || !projectModal.hidden || !adminModal.hidden;
+  return !quickDrawer.hidden || !projectModal.hidden || !memeModal.hidden || !adminModal.hidden;
 }
 
 function syncWorldPause() {
@@ -300,6 +322,8 @@ function handleTriggerPad(pad) {
   if (!pad) return;
   if (pad.type === 'project') {
     openProjectModal(pad.payload);
+  } else if (pad.type === 'meme') {
+    openMemeModal(pad.payload);
   } else if (pad.type === 'drawer') {
     openQuickDrawer(ZONE_TO_DRAWER[pad.payload] || 'qv-projects');
   }
@@ -311,6 +335,7 @@ function handleTriggerPad(pad) {
 const worldCanvas = document.getElementById('world-gl');
 world = createMiniWorld(worldCanvas, {
   featuredProjects: FEATURED_PROJECTS,
+  memeGallery: MEME_GALLERY,
   reducedMotion: REDUCED,
   onTelemetry({ kmh, boosting, zone, x, z }) {
     hudSpeed.textContent = String(kmh);
@@ -410,8 +435,20 @@ addEventListener('keydown', (e) => {
 
   if (e.key === 'Escape') {
     if (!adminModal.hidden) closeAdminModal();
+    else if (!memeModal.hidden) closeMemeModal();
     else if (!projectModal.hidden) closeProjectModal();
     else if (!quickDrawer.hidden) closeQuickDrawer();
+    return;
+  }
+
+  if (!memeModal.hidden) {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepMeme(-1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepMeme(1);
+    }
     return;
   }
 
@@ -544,7 +581,11 @@ warpButtons.forEach((btn) => {
       jumpDrawerSection(targetSec);
     } else if (activeZoneKey === z) {
       // Already parked in this zone — second click immediately opens its full view!
-      openQuickDrawer(targetSec);
+      if (z === 'memes') {
+        openMemeModal('bergizi-hd');
+      } else {
+        openQuickDrawer(targetSec);
+      }
     } else {
       world.warpToZone(z);
     }
@@ -702,7 +743,42 @@ function renderPage() {
   document.getElementById('archive-search').placeholder = t.searchPlaceholder;
 
   renderArchiveTable();
+  renderMemeGallery();
+  if (!memeModal.hidden) renderActiveMemeSlide();
   renderPrompt();
+}
+
+function renderMemeGallery() {
+  const t = UI_TEXT[lang];
+  const grid = document.getElementById('meme-qv-grid');
+  if (!grid) return;
+  grid.innerHTML = MEME_GALLERY.map(
+    (m) => `
+      <article class="meme-qv-card">
+        <div class="meme-qv-media" data-open-meme="${m.id}" title="${escapeHtml(m.title[lang])}">
+          <img src="${m.image}" alt="${escapeHtml(m.title[lang])}" loading="lazy" />
+        </div>
+        <div class="meme-qv-body">
+          <span class="chip chip-warm" style="align-self:flex-start">${escapeHtml(m.tag)}</span>
+          <h4>${escapeHtml(m.title[lang])}</h4>
+          <p>${escapeHtml(m.caption[lang])}</p>
+          <div class="meme-qv-actions">
+            <button class="btn-primary btn-sm" type="button" data-open-meme="${m.id}">${t.btnMemeViewHd}</button>
+            <button class="btn-outline btn-sm" type="button" data-warp-meme="${m.id}">${t.btnMemeWarp3d}</button>
+          </div>
+        </div>
+      </article>`,
+  ).join('');
+
+  grid.querySelectorAll('[data-open-meme]').forEach((el) => {
+    el.addEventListener('click', () => openMemeModal(el.dataset.openMeme));
+  });
+  grid.querySelectorAll('[data-warp-meme]').forEach((el) => {
+    el.addEventListener('click', () => {
+      closeQuickDrawer();
+      world.warpToMeme(el.dataset.warpMeme);
+    });
+  });
 }
 
 function renderArchiveTable() {
@@ -823,6 +899,85 @@ function closeProjectModal() {
 
 document.getElementById('btn-close-project').addEventListener('click', closeProjectModal);
 document.getElementById('project-backdrop').addEventListener('click', closeProjectModal);
+
+// =========================================================================
+// 6B. MUSEUM MEME +62 FULL-HD EXHIBITION LIGHTBOX MODAL
+// =========================================================================
+const memeThumbStrip = document.getElementById('meme-thumb-strip');
+
+function renderMemeThumbs() {
+  if (!memeThumbStrip) return;
+  memeThumbStrip.innerHTML = MEME_GALLERY.map(
+    (m, i) => `
+      <button
+        type="button"
+        class="meme-thumb-btn"
+        role="tab"
+        aria-selected="${i === currentMemeIndex}"
+        data-meme-idx="${i}"
+        title="${escapeHtml(m.title[lang])}"
+      >
+        <img src="${m.image}" alt="${escapeHtml(m.shortLabel)}" loading="lazy" />
+      </button>`,
+  ).join('');
+  memeThumbStrip.querySelectorAll('[data-meme-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentMemeIndex = Number(btn.dataset.memeIdx);
+      playSfx('padEnter');
+      renderActiveMemeSlide();
+    });
+  });
+}
+
+function renderActiveMemeSlide() {
+  const m = MEME_GALLERY[currentMemeIndex] || MEME_GALLERY[0];
+  if (!m) return;
+  document.getElementById('meme-modal-code').textContent = m.code;
+  document.getElementById('meme-modal-title').textContent = m.title[lang];
+  const imgEl = document.getElementById('meme-modal-img');
+  imgEl.src = m.image;
+  imgEl.alt = m.title[lang];
+  document.getElementById('meme-modal-tag').textContent = m.tag;
+  document.getElementById('meme-modal-counter').textContent = `${currentMemeIndex + 1} / ${MEME_GALLERY.length}`;
+  document.getElementById('meme-modal-caption').textContent = m.caption[lang];
+  renderMemeThumbs();
+}
+
+function openMemeModal(idOrIdx = 'bergizi-hd') {
+  if (typeof idOrIdx === 'number') {
+    currentMemeIndex = ((idOrIdx % MEME_GALLERY.length) + MEME_GALLERY.length) % MEME_GALLERY.length;
+  } else {
+    const found = MEME_GALLERY.findIndex((m) => m.id === idOrIdx);
+    currentMemeIndex = found >= 0 ? found : 1;
+  }
+  renderActiveMemeSlide();
+  memeModal.hidden = false;
+  syncWorldPause();
+  renderPrompt();
+}
+
+function closeMemeModal() {
+  memeModal.hidden = true;
+  syncWorldPause();
+  renderPrompt();
+}
+
+function stepMeme(delta) {
+  currentMemeIndex = (currentMemeIndex + delta + MEME_GALLERY.length) % MEME_GALLERY.length;
+  playSfx('padEnter');
+  renderActiveMemeSlide();
+}
+
+document.getElementById('btn-close-meme').addEventListener('click', closeMemeModal);
+document.getElementById('meme-backdrop').addEventListener('click', closeMemeModal);
+document.getElementById('btn-meme-prev').addEventListener('click', () => stepMeme(-1));
+document.getElementById('btn-meme-next').addEventListener('click', () => stepMeme(1));
+document.getElementById('btn-meme-warp3d').addEventListener('click', () => {
+  const m = MEME_GALLERY[currentMemeIndex];
+  closeMemeModal();
+  closeQuickDrawer();
+  if (m) world.warpToMeme(m.id);
+});
 
 // =========================================================================
 // 7. PRIVATE SUPABASE FEEDBACK FORM (WRITE-ONLY)
@@ -1007,6 +1162,10 @@ if (params.has('zone')) {
   world.warpToZone(params.get('zone'), true);
 }
 
+if (params.has('meme')) {
+  openMemeModal(params.get('meme'));
+}
+
 if (params.get('quick') === '1' || params.has('quick')) {
   openQuickDrawer();
 }
@@ -1020,5 +1179,8 @@ window.__app = {
   openQuickDrawer,
   closeQuickDrawer,
   openProjectModal,
+  openMemeModal,
+  closeMemeModal,
   ALL_REPOS,
+  MEME_GALLERY,
 };

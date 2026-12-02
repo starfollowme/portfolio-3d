@@ -50,6 +50,10 @@
           <span class="zone-dot" style="--dot:#38bdf8"></span>
           <span data-i18n="warpProjects">Proyek</span>
         </button>
+        <button type="button" class="warp-pill" data-warp="memes">
+          <span class="zone-dot" style="--dot:#f43f5e"></span>
+          <span data-i18n="warpMemes">Meme +62</span>
+        </button>
         <button type="button" class="warp-pill" data-warp="skills">
           <span class="zone-dot" style="--dot:#10b981"></span>
           <span data-i18n="warpSkills">Skills</span>
@@ -126,6 +130,7 @@
       <div class="speed-cluster">
         <!-- Live Island Mini-Map Radar -->
         <div class="minimap" id="minimap" title="Klik zona di atas untuk warp cepat">
+          <span class="mm-dot mm-nw" title="Museum Meme +62"></span>
           <span class="mm-dot mm-n" title="Projects"></span>
           <span class="mm-dot mm-e" title="Skills"></span>
           <span class="mm-dot mm-w" title="About"></span>
@@ -222,6 +227,7 @@
           <button type="button" data-jump="qv-skills" aria-selected="false" data-i18n="navSkills">Keahlian</button>
           <button type="button" data-jump="qv-journey" aria-selected="false" data-i18n="navJourney">Perjalanan</button>
           <button type="button" data-jump="qv-archive" aria-selected="false" data-i18n="navArchive">22 Repo</button>
+          <button type="button" data-jump="qv-memes" aria-selected="false" data-i18n="navMemes">Meme +62</button>
           <button type="button" data-jump="qv-contact" aria-selected="false" data-i18n="navContact">Kontak &amp; Feedback</button>
         </nav>
 
@@ -390,6 +396,18 @@
           </div>
         </section>
 
+        <!-- 4B. Easter-Egg: Museum Meme +62 HD Exhibition -->
+        <section id="qv-memes" class="qv-section">
+          <div class="qv-sec-head">
+            <div>
+              <p class="eyebrow" data-i18n="secMemeEyebrow">EASTER EGG · POJOK SANTAI DEVELOPER</p>
+              <h3 class="sec-title" data-i18n="secMemeTitle">Museum Meme +62 (Koleksi HD)</h3>
+            </div>
+            <p class="sec-sub" data-i18n="secMemeSub"></p>
+          </div>
+          <div id="meme-qv-grid" class="meme-qv-grid"></div>
+        </section>
+
         <!-- 5. Contact & Private Supabase Feedback -->
         <section id="qv-contact" class="qv-section">
           <div class="contact-grid">
@@ -501,6 +519,45 @@
         <button id="btn-close-project" class="icon-close" type="button" aria-label="Close">✕</button>
       </header>
       <div id="project-modal-body" class="modal-body"></div>
+    </section>
+  </div>
+
+  <!-- =========================================================
+       MUSEUM MEME +62 FULL-HD EXHIBITION LIGHTBOX MODAL
+       ========================================================= -->
+  <div id="meme-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="meme-modal-title">
+    <div class="modal-backdrop" id="meme-backdrop"></div>
+    <section class="modal-panel meme-modal-panel">
+      <header class="modal-header meme-modal-header">
+        <div>
+          <p class="eyebrow meme-eyebrow" id="meme-modal-code">KOLEKSI #02 · ULTRA-HD REMASTER</p>
+          <h2 id="meme-modal-title">Museum Meme +62</h2>
+        </div>
+        <div class="meme-header-actions">
+          <button id="btn-meme-warp3d" class="btn-outline btn-sm" type="button" data-i18n="btnMemeWarp3d">Lihat di Pulau 3D →</button>
+          <button id="btn-close-meme" class="icon-close" type="button" aria-label="Close">✕</button>
+        </div>
+      </header>
+
+      <div class="modal-body meme-modal-body">
+        <div class="meme-stage">
+          <button id="btn-meme-prev" class="meme-nav-btn meme-nav-prev" type="button" aria-label="Previous meme">‹</button>
+          <figure class="meme-figure">
+            <img id="meme-modal-img" class="meme-stage-img" src="./images/memes/meme-3-bergizi-hd.jpg" alt="Meme +62 HD" />
+          </figure>
+          <button id="btn-meme-next" class="meme-nav-btn meme-nav-next" type="button" aria-label="Next meme">›</button>
+        </div>
+
+        <div class="meme-plaque-card">
+          <div class="meme-plaque-top">
+            <span id="meme-modal-tag" class="chip chip-warm">Quote Bijak +62 · HD</span>
+            <span id="meme-modal-counter" class="muted-mono">2 / 8</span>
+          </div>
+          <p id="meme-modal-caption" class="meme-plaque-text"></p>
+        </div>
+
+        <div id="meme-thumb-strip" class="meme-thumbs" role="tablist" aria-label="Pilih koleksi meme"></div>
+      </div>
     </section>
   </div>
 
