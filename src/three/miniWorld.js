@@ -18,14 +18,69 @@ import {
   createCorrugatedShutterTexture,
   createCourtStoneTexture,
   createCrystalOceanMaterial,
-  createGoldenSkyDome,
-  createLushIslandGroundTexture,
+  createDynamicSkySystem,
   createMarbleTileTexture,
   createRoofShingleTexture,
   createStripedAwningTexture,
   createStudioWindowTexture,
   createWoodPlankTexture,
+  getSeasonGroundTexture,
+  SEASON_PRESETS,
+  TIME_PRESETS,
 } from './worldVisuals.js';
+
+export const CAR_SKINS = {
+  cobalt: {
+    id: 'cobalt',
+    label: { id: 'Cobalt Cyber', en: 'Cobalt Cyber' },
+    swatch: '#2563eb',
+    body: '#2563eb',
+    dark: '#1d4ed8',
+    stripe: '#fffaf4',
+    cage: '#181c26',
+    rim: '#f8fafc',
+    metal: 0.36,
+    rough: 0.2,
+  },
+  stealth: {
+    id: 'stealth',
+    label: { id: 'Stealth Matte', en: 'Stealth Matte' },
+    swatch: '#18181b',
+    body: '#18181b',
+    dark: '#09090b',
+    stripe: '#00f5ff',
+    cage: '#27272a',
+    rim: '#38bdf8',
+    metal: 0.28,
+    rough: 0.56,
+  },
+  jdm: {
+    id: 'jdm',
+    label: { id: 'Putih Racing', en: 'Racing White' },
+    swatch: '#f8fafc',
+    body: '#f8fafc',
+    dark: '#dc2626',
+    stripe: '#ef4444',
+    cage: '#18181b',
+    rim: '#fbbf24',
+    metal: 0.24,
+    rough: 0.16,
+  },
+  sultan: {
+    id: 'sultan',
+    label: { id: 'Emas Sultan', en: '24K Gold' },
+    swatch: '#eab308',
+    body: '#eab308',
+    dark: '#b45309',
+    stripe: '#18181b',
+    cage: '#1c1917',
+    rim: '#fef08a',
+    metal: 0.88,
+    rough: 0.16,
+  },
+};
+
+export { SEASON_PRESETS, TIME_PRESETS };
 
 export const ISLAND_HALF = 35.5;
 const DRIVE_LIMIT = 33.2;
@@ -365,6 +420,57 @@ function createRgbUnderglowTexture() {
   });
 }
 
+function createHeadlightBeamTexture() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    // Tip of ConeGeometry is at UV y=0 (top of canvas), open far end is at y=h (bottom)
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(254, 249, 195, 0.72)');
+    g.addColorStop(0.28, 'rgba(254, 240, 138, 0.34)');
+    g.addColorStop(0.7, 'rgba(254, 240, 138, 0.08)');
+    g.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function createHeadlightPoolTexture() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    // Tapered soft road illumination pool: bright near bumper (bottom y=h), fading forward (top y=0)
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.85, 6, w * 0.5, h * 0.62, w * 0.52);
+    g.addColorStop(0, 'rgba(254, 249, 195, 0.82)');
+    g.addColorStop(0.45, 'rgba(254, 240, 138, 0.35)');
+    g.addColorStop(0.85, 'rgba(254, 240, 138, 0.06)');
+    g.addColorStop(1, 'rgba(254, 240, 138, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+
+function createStarGeometry() {
+  const shape = new THREE.Shape();
+  const spikes = 5;
+  const outerR = 0.52;
+  const innerR = 0.23;
+  for (let i = 0; i < spikes * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = (i * Math.PI) / spikes - Math.PI / 2;
+    const x = Math.cos(a) * r;
+    const y = -Math.sin(a) * r;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.16,
+    bevelEnabled: true,
+    bevelThickness: 0.05,
+    bevelSize: 0.04,
+    bevelSegments: 2,
+  });
+  geo.center();
+  return geo;
+}
+
 // =========================================================================
 // MAIN MINI-WORLD ENGINE FACTORY
 // =========================================================================
@@ -380,6 +486,9 @@ export function createMiniWorld(
     onHoverChange = () => {},
     onSoundEvent = () => {},
     onGoalScored = () => {},
+    onStarCollected = () => {},
+    onBrickHit = () => {},
+    onSpeedPeak = () => {},
   } = {},
 ) {
   const renderer = new THREE.WebGLRenderer({
@@ -389,6 +498,8 @@ export function createMiniWorld(
   });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -411,11 +522,10 @@ export function createMiniWorld(
 
   const camera = new THREE.PerspectiveCamera(37, 1, 0.5, 320);
 
-  // ---- Golden-Hour Mediterranean Lighting & Car-Centered 1024 Fast Shadow Map
+  // ---- Dynamic Day / Sunset / Cyber-Night Sky, Stars, Moon & Clouds
   const sunDirVec = new THREE.Vector3(24, 34, 18);
-  const skyDome = createGoldenSkyDome(sunDirVec);
-  scene.add(skyDome);
-  const cloudRing = addDriftingClouds(scene);
+  const { skyDome, skyUniforms, starMat, moonMesh } = createDynamicSkySystem(scene, sunDirVec);
+  const { cloudRing, cloudMat } = addDriftingClouds(scene);
 
   const hemiLight = new THREE.HemisphereLight('#e0f2fe', '#946b46', 1.08);
   scene.add(hemiLight);
@@ -521,7 +631,7 @@ export function createMiniWorld(
 
   // Main Drivable Lush Meadow & Coastal Sand Top Surface (Click-to-Drive raycast target!)
   const groundMat = new THREE.MeshLambertMaterial({
-    map: createLushIslandGroundTexture(),
+    map: getSeasonGroundTexture('summer'),
   });
   const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(ISLAND_HALF * 2, ISLAND_HALF * 2), groundMat);
   groundMesh.rotation.x = -Math.PI / 2;
@@ -530,8 +640,15 @@ export function createMiniWorld(
   scene.add(groundMesh);
 
   // Organic Shoreline Boulders, Arched Palms, Ocean Lighthouse Islet, Pier & Bobbing Sailboat!
-  const { boat: coastalSailboat } = addCoastalDioramaDetails(scene, ISLAND_HALF, addStaticCollider);
-  const { motes: sunMotes, moteMat } = addStreetlampsAndFlora(scene, addStaticCollider);
+  const {
+    boat: coastalSailboat,
+    palmFrondMat,
+    isletGrassMat,
+    isletSandMat,
+    rockInst,
+    rockData,
+  } = addCoastalDioramaDetails(scene, ISLAND_HALF, addStaticCollider);
+  const { motes: sunMotes, moteMat, applyBushSeason, lampHaloInst } = addStreetlampsAndFlora(scene, addStaticCollider);
 
   // Click-to-Drive Waypoint Target Ripple Ring (Animated RGB Prism!)
   const waypointGroup = new THREE.Group();
@@ -2064,8 +2181,8 @@ export function createMiniWorld(
     [0.2, 28.5, 1.2, 0],
   ];
 
-  const mainHexes = ['#4d9654', '#6cb057', '#3b7b56', '#e08b3e'];
-  const hiHexes = ['#65b265', '#86c664', '#4f966a', '#f0a756'];
+  const mainHexes = SEASON_PRESETS.summer.treeMain;
+  const hiHexes = SEASON_PRESETS.summer.treeHi;
   const tDummy = new THREE.Object3D();
   const tColor = new THREE.Color();
 
@@ -2082,38 +2199,39 @@ export function createMiniWorld(
     tDummy.updateMatrix();
     trunkMatrices.push(tDummy.matrix.clone());
 
-    const hexMain = mainHexes[style % mainHexes.length];
-    const hexHi = hiHexes[style % hiHexes.length];
+    const cIdx = style % mainHexes.length;
+    const hexMain = mainHexes[cIdx];
+    const hexHi = hiHexes[cIdx];
     const kind = style % 3;
 
     if (kind === 0) {
       // 3-Tier Scalloped Ghibli Pine Tree
       const tiers = [
-        [1.95, 1.36, 1.65, 0.0, hexMain],
-        [2.88, 1.06, 1.5, 0.4, hexHi],
-        [3.72, 0.68, 1.25, 0.8, hexMain],
+        [1.95, 1.36, 1.65, 0.0, hexMain, false],
+        [2.88, 1.06, 1.5, 0.4, hexHi, true],
+        [3.72, 0.68, 1.25, 0.8, hexMain, false],
       ];
-      tiers.forEach(([ty, tr, th, ry, hex]) => {
+      tiers.forEach(([ty, tr, th, ry, hex, isHi]) => {
         tDummy.position.set(x, ty * sc, z);
         tDummy.rotation.set(0, ry, 0);
         tDummy.scale.set(tr * sc, th * sc, tr * sc);
         tDummy.updateMatrix();
-        coneItems.push({ mat: tDummy.matrix.clone(), hex });
+        coneItems.push({ mat: tDummy.matrix.clone(), hex, cIdx, isHi });
       });
     } else if (kind === 1) {
       // Lush 4-Puff Sunlit Oak Canopy
       const puffs = [
-        [0, 2.38, 0, 1.05, hexMain],
-        [-0.65, 2.02, 0.35, 0.74, hexHi],
-        [0.64, 2.08, -0.25, 0.72, hexMain],
-        [0.12, 2.88, 0.22, 0.68, hexHi],
+        [0, 2.38, 0, 1.05, hexMain, false],
+        [-0.65, 2.02, 0.35, 0.74, hexHi, true],
+        [0.64, 2.08, -0.25, 0.72, hexMain, false],
+        [0.12, 2.88, 0.22, 0.68, hexHi, true],
       ];
-      puffs.forEach(([px, py, pz, pr, hex]) => {
+      puffs.forEach(([px, py, pz, pr, hex, isHi]) => {
         tDummy.position.set(x + px * sc, py * sc, z + pz * sc);
         tDummy.rotation.set(0, 0, 0);
         tDummy.scale.setScalar(pr * sc);
         tDummy.updateMatrix();
-        puffItems.push({ mat: tDummy.matrix.clone(), hex });
+        puffItems.push({ mat: tDummy.matrix.clone(), hex, cIdx, isHi });
       });
     } else {
       // Tall Sculpted Mediterranean Cypress Tree
@@ -2121,17 +2239,17 @@ export function createMiniWorld(
       tDummy.rotation.set(0, 0, 0);
       tDummy.scale.set(0.76 * sc, 1.1 * sc, 0.76 * sc);
       tDummy.updateMatrix();
-      puffItems.push({ mat: tDummy.matrix.clone(), hex: hexMain });
+      puffItems.push({ mat: tDummy.matrix.clone(), hex: hexMain, cIdx, isHi: false });
 
       tDummy.position.set(x, 2.95 * sc, z);
       tDummy.scale.set(0.57 * sc, 0.9 * sc, 0.57 * sc);
       tDummy.updateMatrix();
-      puffItems.push({ mat: tDummy.matrix.clone(), hex: hexHi });
+      puffItems.push({ mat: tDummy.matrix.clone(), hex: hexHi, cIdx, isHi: true });
 
       tDummy.position.set(x, 3.95 * sc, z);
       tDummy.scale.set(0.45 * sc, 1.15 * sc, 0.45 * sc);
       tDummy.updateMatrix();
-      coneItems.push({ mat: tDummy.matrix.clone(), hex: hexMain });
+      coneItems.push({ mat: tDummy.matrix.clone(), hex: hexMain, cIdx, isHi: false });
     }
   });
 
@@ -2522,6 +2640,37 @@ export function createMiniWorld(
     chassisGroup.add(hl);
   }
 
+  // Soft Additive Night Headlight Cones + Road Light Pool (Zero Extra GPU Lights!)
+  const headlightBeams = new THREE.Group();
+  const beamTex = createHeadlightBeamTexture();
+  const beamConeMat = new THREE.MeshBasicMaterial({
+    map: beamTex,
+    transparent: true,
+    opacity: 0.28,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  for (const hx of [-0.52, 0.52]) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.78, 4.4, 14, 1, true), beamConeMat);
+    cone.rotation.x = Math.PI / 2 + 0.07;
+    cone.position.set(hx, 0.56, -3.55);
+    headlightBeams.add(cone);
+  }
+  const beamFloorMat = new THREE.MeshBasicMaterial({
+    map: createHeadlightPoolTexture(),
+    transparent: true,
+    opacity: 0.55,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const beamFloor = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6.2), beamFloorMat);
+  beamFloor.rotation.x = -Math.PI / 2;
+  beamFloor.position.set(0, 0.055, -4.3);
+  headlightBeams.add(beamFloor);
+  headlightBeams.visible = false;
+  chassisGroup.add(headlightBeams);
+
   const brakeLightMat = new THREE.MeshStandardMaterial({
     color: '#ef4444',
     emissive: '#ef4444',
@@ -2668,6 +2817,204 @@ export function createMiniWorld(
   scene.add(carContactShadow);
 
   scene.add(carRoot);
+
+  // =========================================================================
+  // 11B. 8 COLLECTIBLE SPINNING GOLDEN GITHUB STARS MINI-GAME!
+  // =========================================================================
+  const starGeo = createStarGeometry();
+  const starGoldMat = new THREE.MeshStandardMaterial({
+    color: '#fde047',
+    emissive: '#f59e0b',
+    emissiveIntensity: 0.95,
+    metalness: 0.72,
+    roughness: 0.2,
+  });
+  const starHaloGeo = new THREE.RingGeometry(0.55, 0.76, 20);
+  const starHaloMat = registerRgb(
+    new THREE.MeshBasicMaterial({
+      color: '#fde047',
+      transparent: true,
+      opacity: 0.58,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    0.45,
+    0.16,
+    0.96,
+    0.6,
+  );
+
+  const starCoords = [
+    { id: 'ramp-nw', x: -7.2, y: 2.05, z: -7.2 },
+    { id: 'ramp-se', x: 12.2, y: 2.05, z: 8.8 },
+    { id: 'projects', x: 0.4, y: 1.35, z: -17.5 },
+    { id: 'memes', x: -22.2, y: 1.35, z: -15.6 },
+    { id: 'skills', x: 25.6, y: 1.35, z: 2.0 },
+    { id: 'about', x: -20.5, y: 1.35, z: -1.8 },
+    { id: 'archive', x: -7.6, y: 1.35, z: 26.4 },
+    { id: 'contact', x: 7.6, y: 1.35, z: 26.4 },
+  ];
+
+  const starCollectibles = starCoords.map((sc, idx) => {
+    const grp = new THREE.Group();
+    grp.position.set(sc.x, sc.y, sc.z);
+    const mesh = new THREE.Mesh(starGeo, starGoldMat);
+    const halo = new THREE.Mesh(starHaloGeo, starHaloMat);
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = -sc.y + 0.06;
+    grp.add(mesh, halo);
+    scene.add(grp);
+    return { ...sc, group: grp, mesh, halo, collected: false, phase: idx * 0.85 };
+  });
+
+  function getCollectedStars() {
+    return starCollectibles.filter((s) => s.collected).length;
+  }
+
+  // =========================================================================
+  // 11C. DYNAMIC WORLD CUSTOMIZER: 4 SEASONS, DAY/SUNSET/NIGHT, CAR SKINS, RGB & PHOTO MODE
+  // =========================================================================
+  let currentSeason = 'summer';
+  let currentTime = 'sunset';
+  let currentCarSkin = 'cobalt';
+  let currentRgbMode = 'rainbow';
+  let photoMode = false;
+  let brickHitNotified = false;
+  let speedPeakNotified = false;
+  const rockSeasonTmp = new THREE.Color();
+  const winterRocks = ['#9cb8d1', '#7f9cb8', '#c3d8eb', '#88a1b8'];
+  const merahCol = new THREE.Color('#ef4444');
+  const putihCol = new THREE.Color('#ffffff');
+  const tmpRgbCol = new THREE.Color();
+
+  function setSeason(seasonKey) {
+    const key = seasonKey in SEASON_PRESETS ? seasonKey : 'summer';
+    currentSeason = key;
+    const p = SEASON_PRESETS[key];
+
+    groundMat.map = getSeasonGroundTexture(key);
+    groundMat.needsUpdate = true;
+
+    upperCliff.material.color.set(p.upperCliff);
+    lowerCliff.material.color.set(p.lowerCliff);
+    sandRim.material.color.set(p.sandRim);
+    palmFrondMat.color.set(p.palmFrond);
+    isletGrassMat.color.set(p.isletGrass);
+    isletSandMat.color.set(p.sandRim);
+    hedgeMat.color.set(p.bushColors[0]);
+    urnLeafMat.color.set(p.treeMain[0]);
+    meadowRockInst.material.color.set(key === 'winter' ? '#b3cce0' : '#d8a484');
+
+    rockData.forEach((d, i) => {
+      rockInst.setColorAt(i, rockSeasonTmp.set(key === 'winter' ? winterRocks[i % winterRocks.length] : d.hex));
+    });
+    if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
+
+    coneItems.forEach((d, i) => {
+      const hex = d.isHi ? p.treeHi[d.cIdx] : p.treeMain[d.cIdx];
+      treeConeInst.setColorAt(i, tColor.set(hex));
+    });
+    if (treeConeInst.instanceColor) treeConeInst.instanceColor.needsUpdate = true;
+
+    puffItems.forEach((d, i) => {
+      const hex = d.isHi ? p.treeHi[d.cIdx] : p.treeMain[d.cIdx];
+      treePuffInst.setColorAt(i, tColor.set(hex));
+    });
+    if (treePuffInst.instanceColor) treePuffInst.instanceColor.needsUpdate = true;
+
+    applyBushSeason(p);
+
+    oceanMat.uniforms.uShallow.value.set(p.oceanShallow);
+    oceanMat.uniforms.uMidWater.value.set(p.oceanMid);
+    oceanMat.uniforms.uDeep.value.set(p.oceanDeep);
+
+    moteMat.uniforms.uMode.value = p.weatherMode;
+    moteMat.uniforms.uColorA.value.set(p.weatherColorA);
+    moteMat.uniforms.uColorB.value.set(p.weatherColorB);
+    if (paused) renderer.render(scene, camera);
+  }
+
+  function setTimeOfDay(timeKey) {
+    const key = timeKey in TIME_PRESETS ? timeKey : 'sunset';
+    currentTime = key;
+    const tp = TIME_PRESETS[key];
+
+    skyUniforms.uTopColor.value.set(tp.skyTop);
+    skyUniforms.uMidColor.value.set(tp.skyMid);
+    skyUniforms.uHorizonColor.value.set(tp.skyHorizon);
+    skyUniforms.uSunStrength.value = tp.isNight ? 0.0 : key === 'day' ? 0.85 : 1.0;
+
+    starMat.uniforms.uOpacity.value = tp.starOpacity;
+    moonMesh.visible = tp.isNight;
+
+    scene.background.set(tp.fog);
+    scene.fog.color.set(tp.fog);
+
+    hemiLight.color.set(tp.hemiSky);
+    hemiLight.groundColor.set(tp.hemiGround);
+    hemiLight.intensity = tp.hemiInt;
+
+    sunLight.color.set(tp.sunColor);
+    sunLight.intensity = tp.sunInt;
+
+    rimFill.color.set(tp.rimColor);
+    rimFill.intensity = tp.rimInt;
+
+    renderer.toneMappingExposure = tp.exposure;
+    scene.environmentIntensity = tp.isNight ? 0.28 : 0.44;
+
+    oceanMat.uniforms.uSkyTint.value.set(tp.skyTint);
+    oceanMat.uniforms.uHorizon.value.set(tp.fog);
+    oceanMat.uniforms.uBright.value = tp.oceanMul;
+
+    cloudMat.color.set(tp.isNight ? '#312e81' : '#fffbf5');
+    cloudMat.emissive.set(tp.isNight ? '#1e1b4b' : '#ffedd5');
+    cloudMat.emissiveIntensity = tp.isNight ? 0.36 : 0.22;
+
+    lampHaloInst.visible = tp.isNight || key === 'sunset';
+    lampHaloInst.material.opacity = tp.isNight ? 0.88 : 0.28;
+
+    headlightBeams.visible = tp.isNight;
+    headlightMat.emissiveIntensity = tp.isNight ? 3.2 : 1.8;
+    carRgbGlow.scale.setScalar(tp.isNight ? 1.34 : 1.0);
+    renderer.shadowMap.needsUpdate = true;
+    if (paused) renderer.render(scene, camera);
+  }
+
+  function setCarSkin(skinKey) {
+    const key = skinKey in CAR_SKINS ? skinKey : 'cobalt';
+    currentCarSkin = key;
+    const sk = CAR_SKINS[key];
+    cobaltCarMat.color.set(sk.body);
+    cobaltCarMat.metalness = sk.metal;
+    cobaltCarMat.roughness = sk.rough;
+    cobaltDarkMat.color.set(sk.dark);
+    stripeWhiteMat.color.set(sk.stripe);
+    rollCageMat.color.set(sk.cage);
+    rimMat.color.set(sk.rim);
+    spareHub.material.color.set(sk.rim);
+    if (paused) renderer.render(scene, camera);
+  }
+
+  function setRgbMode(modeKey) {
+    const allowed = ['rainbow', 'cyber', 'merahputih', 'off'];
+    currentRgbMode = allowed.includes(modeKey) ? modeKey : 'rainbow';
+    if (paused) renderer.render(scene, camera);
+  }
+
+  function setPhotoMode(active) {
+    photoMode = Boolean(active);
+    if (photoMode) {
+      clearControls();
+      autoDriveTarget = null;
+      waypointGroup.visible = false;
+    }
+  }
+
+  function captureScreenshot() {
+    renderer.render(scene, camera);
+    return canvas.toDataURL('image/png');
+  }
 
   // =========================================================================
   // 12. SINGLE-DRAW-CALL INSTANCED PARTICLE POOL (96 -> 1 DRAW CALL!)
@@ -2856,6 +3203,7 @@ export function createMiniWorld(
     car.roll = 0;
     car.landingSquish = 0.14;
     if (alsoRebuildProps) resetDynamicProps();
+    renderer.shadowMap.needsUpdate = true;
     onSoundEvent('reset');
     for (let i = 0; i < 8; i++) {
       const ang = (i / 8) * Math.PI * 2;
@@ -3012,8 +3360,8 @@ export function createMiniWorld(
         }
       }
 
-      // Skip hover raycasting on touch pointers, while driving fast, or within 50ms throttle window!
-      if (e.pointerType === 'touch' || Math.abs(car.speed) > 3.5) {
+      // Skip hover raycasting on touch pointers, in photoMode, while driving fast, or within 50ms throttle window!
+      if (photoMode || e.pointerType === 'touch' || Math.abs(car.speed) > 3.5) {
         if (hoveredGroup) {
           hoveredGroup.scale.setScalar(1);
           hoveredGroup = null;
@@ -3052,7 +3400,7 @@ export function createMiniWorld(
     const wasDragging = isDraggingOrbit;
     isDraggingOrbit = false;
     orbitPointerId = null;
-    if (!wasDragging || paused) return;
+    if (!wasDragging || paused || photoMode) return;
 
     if (Math.hypot(e.clientX - downX, e.clientY - downY) <= 10 && dragMoved <= 12) {
       // 1. Check clickable 3D billboard / signpost / pad / building first
@@ -3564,6 +3912,10 @@ export function createMiniWorld(
           wakeNearby(p.x, p.z, 2.8);
           car.speed *= 0.98;
           spawnParticle(p.x, p.y, p.z, nx * 2.5, 2.2, nz * 2.5, '#fff3e0', 0.42, 0.4);
+          if (!brickHitNotified) {
+            brickHitNotified = true;
+            onBrickHit();
+          }
           if (hitSoundCooldown <= 0) {
             onSoundEvent('brick');
             hitSoundCooldown = 0.08;
@@ -3722,10 +4074,45 @@ export function createMiniWorld(
 
     oceanMat.uniforms.uTime.value = now;
     moteMat.uniforms.uTime.value = now;
+    starMat.uniforms.uTime.value = now;
 
     stepCarPhysics(dt, now);
     stepDynamicPropsAndBall(dt);
     stepParticles(dt);
+
+    // Collectible Spinning GitHub Stars Check & Animation
+    for (let i = 0; i < starCollectibles.length; i++) {
+      const s = starCollectibles[i];
+      if (s.collected) continue;
+      s.mesh.rotation.y = now * 2.2 + s.phase;
+      s.mesh.position.y = Math.sin(now * 2.8 + s.phase) * 0.22;
+      s.halo.scale.setScalar(0.92 + Math.sin(now * 4 + s.phase) * 0.14);
+
+      const dx = car.x - s.x;
+      const dz = car.z - s.z;
+      if (dx * dx + dz * dz < 5.05 && Math.abs(car.y + 0.85 - s.y) < 2.25) {
+        s.collected = true;
+        s.group.visible = false;
+        onSoundEvent('star');
+        const sparkCols = ['#fde047', '#f59e0b', '#38bdf8', '#ffffff'];
+        for (let c = 0; c < 14; c++) {
+          const ang = (c / 14) * Math.PI * 2;
+          const spd = 2.8 + Math.random() * 3.8;
+          spawnParticle(
+            s.x,
+            s.y,
+            s.z,
+            Math.cos(ang) * spd,
+            2.6 + Math.random() * 3.2,
+            Math.sin(ang) * spd,
+            sparkCols[c % sparkCols.length],
+            0.46,
+            0.78,
+          );
+        }
+        onStarCollected({ id: s.id, count: getCollectedStars(), total: starCollectibles.length });
+      }
+    }
 
     carRoot.position.set(car.x, car.y, car.z);
     carRoot.rotation.y = car.heading;
@@ -3734,21 +4121,30 @@ export function createMiniWorld(
     const shScale = Math.max(0.55, 1 - car.y * 0.14);
     carContactShadow.scale.setScalar(shScale);
 
-    // Update shadow camera frustum only when car moves > 0.35m (avoids needless shadow matrix churn)
+    // Update shadow camera frustum & schedule shadow-map refresh smartly (cuts idle GPU shadow passes by 80%!)
+    const isMoving = Math.abs(car.speed) > 0.08 || car.airborne || Boolean(warpAnim) || Math.hypot(ball.vx, ball.vz) > 0.1;
     if (Math.abs(car.x - lastSunX) > 0.35 || Math.abs(car.z - lastSunZ) > 0.35) {
       lastSunX = car.x;
       lastSunZ = car.z;
       sunLight.position.set(car.x + 24, 34, car.z + 18);
       sunLight.target.position.set(car.x, 0, car.z);
       sunLight.target.updateMatrixWorld();
+      renderer.shadowMap.needsUpdate = true;
+    } else if (isMoving ? frames % 2 === 0 : frames % 8 === 0) {
+      renderer.shadowMap.needsUpdate = true;
+    }
+
+    // Drone Photo Mode gentle panoramic auto-orbit (pauses while user manually drags!)
+    if (photoMode && !isDraggingOrbit && !reducedMotion) {
+      camYaw += dt * 0.24;
     }
 
     // Smooth Orbitable + Zoomable Isometric Follow Camera
     const dirX = -Math.sin(car.heading);
     const dirZ = -Math.cos(car.heading);
-    const boosting = !paused && controls.boost && (controls.forward || car.speed > 2);
-    const pullback = boosting ? 1.12 : 1.0;
-    const lookAhead = THREE.MathUtils.clamp(car.speed * 0.22, -1.6, 4.6);
+    const boosting = !paused && !photoMode && controls.boost && (controls.forward || car.speed > 2);
+    const pullback = photoMode ? 1.18 : boosting ? 1.12 : 1.0;
+    const lookAhead = photoMode ? 0 : THREE.MathUtils.clamp(car.speed * 0.22, -1.6, 4.6);
 
     const { ox, oy, oz } = computeCameraOffset(camDist * pullback, camYaw, camPitch);
     const desiredCamX = car.x + ox + dirX * lookAhead * 0.35;
@@ -3762,7 +4158,7 @@ export function createMiniWorld(
     camera.position.copy(camPos);
 
     const desiredLookX = car.x + dirX * lookAhead * 0.55;
-    const desiredLookZ = car.z - 1.6 + dirZ * lookAhead * 0.55;
+    const desiredLookZ = car.z - (photoMode ? 0.6 : 1.6) + dirZ * lookAhead * 0.55;
     camLook.x = THREE.MathUtils.lerp(camLook.x, desiredLookX, camEase);
     camLook.y = THREE.MathUtils.lerp(camLook.y, 0.75 + car.y * 0.25, camEase);
     camLook.z = THREE.MathUtils.lerp(camLook.z, desiredLookZ, camEase);
@@ -3819,24 +4215,43 @@ export function createMiniWorld(
       // Smoothly rotate single-draw-call cloud ring across the sky dome!
       cloudRing.rotation.y += dt * 0.012;
 
-      // Smooth 60 FPS RGB Prism Spectrum Cycle across Car Underglow, LEDs & World Accents!
+      // Smooth 60 FPS RGB Spectrum Modes (Rainbow / Cyber Cyan-Purple / Merah-Putih / Off)!
+      const isNight = currentTime === 'night';
       for (let i = 0; i < rgbCycleTargets.length; i++) {
         const t = rgbCycleTargets[i];
-        const hue = (now * t.speed + t.phase) % 1;
-        t.mat.color.setHSL(hue, t.sat, t.light);
+        if (currentRgbMode === 'rainbow') {
+          const hue = (now * t.speed + t.phase) % 1;
+          tmpRgbCol.setHSL(hue, t.sat, t.light);
+        } else if (currentRgbMode === 'cyber') {
+          const wave = 0.5 + 0.5 * Math.sin(now * (t.speed * 7.5) + t.phase * 6.28);
+          tmpRgbCol.setHSL(0.51 + wave * 0.36, 0.96, 0.58);
+        } else if (currentRgbMode === 'merahputih') {
+          const wave = 0.5 + 0.5 * Math.sin(now * (t.speed * 9.0) + t.phase * 6.28);
+          tmpRgbCol.copy(merahCol).lerp(putihCol, wave);
+        } else {
+          tmpRgbCol.set('#38bdf8');
+        }
+        t.mat.color.copy(tmpRgbCol);
         if (t.emissive && t.mat.emissive) {
-          t.mat.emissive.setHSL(hue, t.sat, t.light * 0.92);
+          t.mat.emissive.copy(tmpRgbCol);
+          t.mat.emissiveIntensity = isNight ? 2.1 : 1.35;
         }
       }
-      carRgbGlowMat.opacity = boosting ? 0.88 : 0.54 + Math.sin(now * 3.4) * 0.1;
+      const glowBase = currentRgbMode === 'off' ? 0.22 : isNight ? 0.92 : 0.56;
+      carRgbGlowMat.opacity = boosting ? Math.min(1, glowBase + 0.28) : glowBase + Math.sin(now * 3.4) * 0.08;
     }
 
     telemetryTimer += dt;
     if (telemetryTimer >= 0.05) {
       telemetryTimer = 0;
+      const kmhNow = Math.round(Math.abs(car.speed) * 4.2);
+      if (kmhNow >= 98 && !speedPeakNotified) {
+        speedPeakNotified = true;
+        onSpeedPeak(kmhNow);
+      }
       currentZoneKey = computeZoneKey(car.x, car.z);
       onTelemetry({
-        kmh: Math.round(Math.abs(car.speed) * 4.2),
+        kmh: kmhNow,
         boosting,
         drifting: !paused && controls.brake && Math.abs(car.speed) > 3,
         zone: currentZoneKey,
@@ -3858,8 +4273,15 @@ export function createMiniWorld(
       textures: renderer.info.memory.textures,
       fps: currentFps,
       dpr: renderer.getPixelRatio(),
+      season: currentSeason,
+      time: currentTime,
+      skin: currentCarSkin,
+      rgb: currentRgbMode,
     };
   }
+
+  // Initialize default golden-hour lighting cleanly (after all state & scene objects are ready)
+  setTimeOfDay('sunset');
 
   rafId = requestAnimationFrame(tick);
 
@@ -3871,6 +4293,18 @@ export function createMiniWorld(
     setJoystick,
     setDriveMode,
     getDriveMode,
+    setSeason,
+    getSeason: () => currentSeason,
+    setTimeOfDay,
+    getTimeOfDay: () => currentTime,
+    setCarSkin,
+    getCarSkin: () => currentCarSkin,
+    setRgbMode,
+    getRgbMode: () => currentRgbMode,
+    setPhotoMode,
+    getPhotoMode: () => photoMode,
+    captureScreenshot,
+    getCollectedStars,
     clearControls,
     setPaused,
     resetWorld,
