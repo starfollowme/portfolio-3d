@@ -376,13 +376,14 @@ export function createMiniWorld(
     powerPreference: 'high-performance',
   });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  const getDpr = () => Math.min(window.devicePixelRatio || 1, 1.75);
-  const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+  let adaptiveDprCap = window.innerWidth < 768 ? 1.25 : 1.5;
+  const getDpr = () => Math.min(window.devicePixelRatio || 1, adaptiveDprCap);
+  const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
 
   const scene = new THREE.Scene();
   const FOG_COLOR = '#f4c49c';
@@ -398,11 +399,11 @@ export function createMiniWorld(
 
   const camera = new THREE.PerspectiveCamera(37, 1, 0.5, 320);
 
-  // ---- Golden-Hour Mediterranean Lighting & Car-Centered 2048 Dynamic Shadow Map
+  // ---- Golden-Hour Mediterranean Lighting & Car-Centered 1024 Fast Shadow Map
   const sunDirVec = new THREE.Vector3(24, 34, 18);
   const skyDome = createGoldenSkyDome(sunDirVec);
   scene.add(skyDome);
-  const driftingClouds = addDriftingClouds(scene);
+  const cloudRing = addDriftingClouds(scene);
 
   const hemiLight = new THREE.HemisphereLight('#e0f2fe', '#946b46', 1.08);
   scene.add(hemiLight);
@@ -410,15 +411,15 @@ export function createMiniWorld(
   const sunLight = new THREE.DirectionalLight('#fff4dc', 2.28);
   sunLight.position.copy(sunDirVec);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.near = 6;
-  sunLight.shadow.camera.far = 96;
-  const shHalf = 36;
+  sunLight.shadow.mapSize.set(1024, 1024);
+  sunLight.shadow.camera.near = 8;
+  sunLight.shadow.camera.far = 92;
+  const shHalf = 32;
   sunLight.shadow.camera.left = -shHalf;
   sunLight.shadow.camera.right = shHalf;
   sunLight.shadow.camera.top = shHalf;
   sunLight.shadow.camera.bottom = -shHalf;
-  sunLight.shadow.bias = -0.00045;
+  sunLight.shadow.bias = -0.0005;
   sunLight.shadow.normalBias = 0.045;
   scene.add(sunLight);
   scene.add(sunLight.target);
@@ -469,43 +470,40 @@ export function createMiniWorld(
   }
 
   // =========================================================================
-  // 1. LUSH MEDITERRANEAN ISLAND + VORONOI CRYSTAL OCEAN + COASTAL DIORAMA
+  // 1. LUSH MEDITERRANEAN ISLAND + BAKED VORONOI CRYSTAL OCEAN + COASTAL DIORAMA
   // =========================================================================
   const oceanMat = createCrystalOceanMaterial(ISLAND_HALF);
-  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(380, 380, 96, 96), oceanMat);
+  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(380, 380, 40, 40), oceanMat);
   oceanMesh.rotation.x = -Math.PI / 2;
   oceanMesh.position.y = -0.66;
   scene.add(oceanMesh);
 
-  // Layered Natural Coastal Sandstone Cliff Strata + Sandy Beach Shelf
+  // Layered Natural Coastal Sandstone Cliff Strata + Sandy Beach Shelf (Fast MeshLambertMaterial!)
   const upperCliff = new THREE.Mesh(
-    new RoundedBoxGeometry(ISLAND_HALF * 2 + 1.1, 0.9, ISLAND_HALF * 2 + 1.1, 6, 0.42),
-    new THREE.MeshStandardMaterial({ color: '#d89b6a', roughness: 0.85 }),
+    new RoundedBoxGeometry(ISLAND_HALF * 2 + 1.1, 0.9, ISLAND_HALF * 2 + 1.1, 3, 0.42),
+    new THREE.MeshLambertMaterial({ color: '#d89b6a' }),
   );
   upperCliff.position.y = -0.47;
   upperCliff.receiveShadow = true;
   scene.add(upperCliff);
 
   const lowerCliff = new THREE.Mesh(
-    new RoundedBoxGeometry(ISLAND_HALF * 2 + 2.2, 1.5, ISLAND_HALF * 2 + 2.2, 6, 0.65),
-    new THREE.MeshStandardMaterial({ color: '#b56c44', roughness: 0.9 }),
+    new RoundedBoxGeometry(ISLAND_HALF * 2 + 2.2, 1.5, ISLAND_HALF * 2 + 2.2, 3, 0.65),
+    new THREE.MeshLambertMaterial({ color: '#b56c44' }),
   );
   lowerCliff.position.y = -1.25;
-  lowerCliff.receiveShadow = true;
   scene.add(lowerCliff);
 
   const sandRim = new THREE.Mesh(
-    new RoundedBoxGeometry(ISLAND_HALF * 2 + 4.4, 0.42, ISLAND_HALF * 2 + 4.4, 6, 0.25),
-    new THREE.MeshStandardMaterial({ color: '#edd4a7', roughness: 0.92 }),
+    new RoundedBoxGeometry(ISLAND_HALF * 2 + 4.4, 0.42, ISLAND_HALF * 2 + 4.4, 3, 0.25),
+    new THREE.MeshLambertMaterial({ color: '#edd4a7' }),
   );
   sandRim.position.y = -0.78;
   scene.add(sandRim);
 
   // Main Drivable Lush Meadow & Coastal Sand Top Surface (Click-to-Drive raycast target!)
-  const groundMat = new THREE.MeshStandardMaterial({
+  const groundMat = new THREE.MeshLambertMaterial({
     map: createLushIslandGroundTexture(),
-    roughness: 0.92,
-    metalness: 0.0,
   });
   const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(ISLAND_HALF * 2, ISLAND_HALF * 2), groundMat);
   groundMesh.rotation.x = -Math.PI / 2;
@@ -515,7 +513,7 @@ export function createMiniWorld(
 
   // Organic Shoreline Boulders, Arched Palms, Ocean Lighthouse Islet, Pier & Bobbing Sailboat!
   const { boat: coastalSailboat } = addCoastalDioramaDetails(scene, ISLAND_HALF, addStaticCollider);
-  const { motes: sunMotes, motePos, motePhases } = addStreetlampsAndFlora(scene, addStaticCollider);
+  const { motes: sunMotes, moteMat } = addStreetlampsAndFlora(scene, addStaticCollider);
 
   // Click-to-Drive Waypoint Target Ripple Ring
   const waypointGroup = new THREE.Group();
@@ -538,14 +536,12 @@ export function createMiniWorld(
   waypointGroup.add(wpRing, wpPin);
   scene.add(waypointGroup);
 
-  // Plaza Roundabout Decal
+  // Plaza Roundabout Decal (Fast MeshLambertMaterial receiving crisp shadows)
   const plazaDecal = new THREE.Mesh(
     new THREE.PlaneGeometry(17.4, 17.4),
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       map: createPlazaDecalTexture(),
       transparent: true,
-      roughness: 0.88,
-      metalness: 0.0,
       polygonOffset: true,
       polygonOffsetFactor: -1,
     }),
@@ -557,17 +553,13 @@ export function createMiniWorld(
 
   // Cardinal Travertine Cobblestone Road Avenues + Always-Upright Crisp Road Label Decals
   const sharedRoadTex = createCobbleRoadTexture();
+  const sharedRoadMat = new THREE.MeshLambertMaterial({
+    map: sharedRoadTex,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
   function addRoadStrip(x, z, w, len, rotZ, label, lx, lz) {
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, len),
-      new THREE.MeshStandardMaterial({
-        map: sharedRoadTex,
-        roughness: 0.86,
-        metalness: 0.0,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-      }),
-    );
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(w, len), sharedRoadMat);
     road.rotation.x = -Math.PI / 2;
     road.rotation.z = rotZ;
     road.position.set(x, 0.01, z);
@@ -595,10 +587,8 @@ export function createMiniWorld(
   addRoadStrip(0.2, 14.8, 5.0, 14.2, 0, '22 REPOS ↓', 0.2, 11.2);
 
   const courtTex = createCourtStoneTexture();
-  const courtMat = new THREE.MeshStandardMaterial({
+  const courtMat = new THREE.MeshLambertMaterial({
     map: courtTex,
-    roughness: 0.88,
-    metalness: 0.0,
     polygonOffset: true,
     polygonOffsetFactor: -1,
   });
@@ -1047,7 +1037,8 @@ export function createMiniWorld(
     screenMesh.userData.hoverTitle = `Buka Proyek: ${proj.repoName}`;
     housing.userData.hoverTitle = `Buka Proyek: ${proj.repoName}`;
     plateMesh.userData.hoverTitle = `Buka Proyek: ${proj.repoName}`;
-    clickableMeshes.push(screenMesh, housing, plateMesh);
+    // Only raycast lightweight 2-tri PlaneGeometry meshes (NOT 400-tri RoundedBox housing!)
+    clickableMeshes.push(screenMesh, plateMesh);
 
     const leftPost = new THREE.Vector3(-bw * 0.34, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), slot.rotY);
     const rightPost = new THREE.Vector3(bw * 0.34, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), slot.rotY);
@@ -1104,11 +1095,10 @@ export function createMiniWorld(
     plinthTop.castShadow = true;
     tg.add(plinthLow, plinthTop);
 
-    const colMat = new THREE.MeshPhysicalMaterial({
+    const colMat = new THREE.MeshStandardMaterial({
       color: tc.color,
-      roughness: 0.25,
-      metalness: 0.28,
-      clearcoat: 0.65,
+      roughness: 0.24,
+      metalness: 0.3,
     });
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.92, tc.h, 8), colMat);
     col.position.y = 0.58 + tc.h * 0.5;
@@ -1591,12 +1581,11 @@ export function createMiniWorld(
   pbCollar.position.y = 2.05;
   postbox.add(pbPillar, pbCollar);
 
-  // True Sculpted Curved-Top Heritage Cobalt Mailbox (Box Body + Barrel Vaulted Top!)
-  const cobaltBoxMat = new THREE.MeshPhysicalMaterial({
+  // True Sculpted Curved-Top Heritage Cobalt Mailbox (Lightweight Glossy PBR!)
+  const cobaltBoxMat = new THREE.MeshStandardMaterial({
     color: '#2563eb',
     roughness: 0.22,
-    metalness: 0.28,
-    clearcoat: 0.78,
+    metalness: 0.32,
   });
   const pbBaseBox = new THREE.Mesh(new RoundedBoxGeometry(1.62, 0.85, 2.38, 3, 0.1), cobaltBoxMat);
   pbBaseBox.position.y = 2.48;
@@ -1966,7 +1955,8 @@ export function createMiniWorld(
       label: meme.title,
     };
     const hoverLabel = `🖼 Klik Lihat HD: ${meme.title.id}`;
-    [canvasMesh, goldFrame, plaqueMesh].forEach((m) => {
+    // Only raycast lightweight 2-tri PlaneGeometry meshes (NOT high-poly beveled goldFrame!)
+    [canvasMesh, plaqueMesh].forEach((m) => {
       m.userData.pad = triggerMemePad;
       m.userData.hoverGroup = holder;
       m.userData.hoverTitle = hoverLabel;
@@ -1993,88 +1983,8 @@ export function createMiniWorld(
   scene.add(museumGroup);
 
   // =========================================================================
-  // 9. LUSH MULTI-SPECIES STYLIZED TREES (GHIBLI PINES, FLUFFY OAKS, CYPRESS)
+  // 9. INSTANCED MULTI-SPECIES STYLIZED TREES & ROCKS (106 -> 4 DRAW CALLS!)
   // =========================================================================
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#7c4d32', roughness: 0.88 });
-  const foliagePalette = [
-    new THREE.MeshStandardMaterial({ color: '#4d9654', roughness: 0.76 }), // Rich Mediterranean Pine
-    new THREE.MeshStandardMaterial({ color: '#6cb057', roughness: 0.76 }), // Sunlit Meadow Oak
-    new THREE.MeshStandardMaterial({ color: '#3b7b56', roughness: 0.78 }), // Deep Cypress Emerald
-    new THREE.MeshStandardMaterial({ color: '#e08b3e', roughness: 0.74 }), // Golden Autumn Accent
-  ];
-  const highlightFoliage = [
-    new THREE.MeshStandardMaterial({ color: '#65b265', roughness: 0.74 }),
-    new THREE.MeshStandardMaterial({ color: '#86c664', roughness: 0.74 }),
-    new THREE.MeshStandardMaterial({ color: '#4f966a', roughness: 0.76 }),
-    new THREE.MeshStandardMaterial({ color: '#f0a756', roughness: 0.72 }),
-  ];
-
-  function addStylizedTree(x, z, scale = 1, style = 0) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.scale.setScalar(scale);
-
-    // Flared natural root trunk
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 1.55, 8), trunkMat);
-    trunk.position.y = 0.76;
-    trunk.castShadow = true;
-    trunk.receiveShadow = true;
-    g.add(trunk);
-
-    const matMain = foliagePalette[style % foliagePalette.length];
-    const matHi = highlightFoliage[style % highlightFoliage.length];
-    const kind = style % 3;
-
-    if (kind === 0) {
-      // 3-Tier Scalloped Ghibli Pine Tree!
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.36, 1.65, 8), matMain);
-      c1.position.y = 1.95;
-      c1.castShadow = true;
-      c1.receiveShadow = true;
-      const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.06, 1.5, 8), matHi);
-      c2.position.y = 2.88;
-      c2.rotation.y = 0.4;
-      c2.castShadow = true;
-      const c3 = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.25, 8), matMain);
-      c3.position.y = 3.72;
-      c3.rotation.y = 0.8;
-      c3.castShadow = true;
-      g.add(c1, c2, c3);
-    } else if (kind === 1) {
-      // Lush 4-Puff Organic Sunlit Oak Canopy!
-      const puffs = [
-        [0, 2.38, 0, 1.05, matMain],
-        [-0.65, 2.02, 0.35, 0.74, matHi],
-        [0.64, 2.08, -0.25, 0.72, matMain],
-        [0.12, 2.88, 0.22, 0.68, matHi],
-      ];
-      puffs.forEach(([px, py, pz, pr, pm]) => {
-        const p = new THREE.Mesh(new THREE.IcosahedronGeometry(pr, 1), pm);
-        p.position.set(px, py, pz);
-        p.castShadow = true;
-        p.receiveShadow = true;
-        g.add(p);
-      });
-    } else {
-      // Tall Sculpted Mediterranean Cypress Tree!
-      const b1 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.76, 1), matMain);
-      b1.position.y = 1.9;
-      b1.scale.set(1.0, 1.45, 1.0);
-      b1.castShadow = true;
-      const b2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 1), matHi);
-      b2.position.y = 2.95;
-      b2.scale.set(0.95, 1.5, 0.95);
-      b2.castShadow = true;
-      const b3 = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.15, 7), matMain);
-      b3.position.y = 3.95;
-      b3.castShadow = true;
-      g.add(b1, b2, b3);
-    }
-
-    scene.add(g);
-    addStaticCollider(x, z, 0.65 * scale);
-  }
-
   const treeSpots = [
     [-12.2, 5.2, 1.05, 0],
     [-14.2, -3.5, 1.18, 1],
@@ -2102,9 +2012,118 @@ export function createMiniWorld(
     [15.8, 15.8, 0.92, 2],
     [0.2, 28.5, 1.2, 0],
   ];
-  treeSpots.forEach(([tx, tz, sc, st]) => addStylizedTree(tx, tz, sc, st));
 
-  const rockMat = new THREE.MeshStandardMaterial({ color: '#d8a484', roughness: 0.86 });
+  const mainHexes = ['#4d9654', '#6cb057', '#3b7b56', '#e08b3e'];
+  const hiHexes = ['#65b265', '#86c664', '#4f966a', '#f0a756'];
+  const tDummy = new THREE.Object3D();
+  const tColor = new THREE.Color();
+
+  const trunkMatrices = [];
+  const coneItems = [];
+  const puffItems = [];
+
+  treeSpots.forEach(([x, z, sc, style]) => {
+    addStaticCollider(x, z, 0.65 * sc);
+
+    tDummy.position.set(x, 0.76 * sc, z);
+    tDummy.rotation.set(0, 0, 0);
+    tDummy.scale.setScalar(sc);
+    tDummy.updateMatrix();
+    trunkMatrices.push(tDummy.matrix.clone());
+
+    const hexMain = mainHexes[style % mainHexes.length];
+    const hexHi = hiHexes[style % hiHexes.length];
+    const kind = style % 3;
+
+    if (kind === 0) {
+      // 3-Tier Scalloped Ghibli Pine Tree
+      const tiers = [
+        [1.95, 1.36, 1.65, 0.0, hexMain],
+        [2.88, 1.06, 1.5, 0.4, hexHi],
+        [3.72, 0.68, 1.25, 0.8, hexMain],
+      ];
+      tiers.forEach(([ty, tr, th, ry, hex]) => {
+        tDummy.position.set(x, ty * sc, z);
+        tDummy.rotation.set(0, ry, 0);
+        tDummy.scale.set(tr * sc, th * sc, tr * sc);
+        tDummy.updateMatrix();
+        coneItems.push({ mat: tDummy.matrix.clone(), hex });
+      });
+    } else if (kind === 1) {
+      // Lush 4-Puff Sunlit Oak Canopy
+      const puffs = [
+        [0, 2.38, 0, 1.05, hexMain],
+        [-0.65, 2.02, 0.35, 0.74, hexHi],
+        [0.64, 2.08, -0.25, 0.72, hexMain],
+        [0.12, 2.88, 0.22, 0.68, hexHi],
+      ];
+      puffs.forEach(([px, py, pz, pr, hex]) => {
+        tDummy.position.set(x + px * sc, py * sc, z + pz * sc);
+        tDummy.rotation.set(0, 0, 0);
+        tDummy.scale.setScalar(pr * sc);
+        tDummy.updateMatrix();
+        puffItems.push({ mat: tDummy.matrix.clone(), hex });
+      });
+    } else {
+      // Tall Sculpted Mediterranean Cypress Tree
+      tDummy.position.set(x, 1.9 * sc, z);
+      tDummy.rotation.set(0, 0, 0);
+      tDummy.scale.set(0.76 * sc, 1.1 * sc, 0.76 * sc);
+      tDummy.updateMatrix();
+      puffItems.push({ mat: tDummy.matrix.clone(), hex: hexMain });
+
+      tDummy.position.set(x, 2.95 * sc, z);
+      tDummy.scale.set(0.57 * sc, 0.9 * sc, 0.57 * sc);
+      tDummy.updateMatrix();
+      puffItems.push({ mat: tDummy.matrix.clone(), hex: hexHi });
+
+      tDummy.position.set(x, 3.95 * sc, z);
+      tDummy.scale.set(0.45 * sc, 1.15 * sc, 0.45 * sc);
+      tDummy.updateMatrix();
+      coneItems.push({ mat: tDummy.matrix.clone(), hex: hexMain });
+    }
+  });
+
+  const treeTrunkInst = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.16, 0.34, 1.55, 7),
+    new THREE.MeshLambertMaterial({ color: '#7c4d32' }),
+    trunkMatrices.length,
+  );
+  treeTrunkInst.castShadow = true;
+  treeTrunkInst.receiveShadow = true;
+  trunkMatrices.forEach((m, i) => treeTrunkInst.setMatrixAt(i, m));
+  treeTrunkInst.instanceMatrix.needsUpdate = true;
+
+  const treeConeInst = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(1, 1, 7),
+    new THREE.MeshLambertMaterial({ color: '#ffffff' }),
+    coneItems.length,
+  );
+  treeConeInst.castShadow = true;
+  treeConeInst.receiveShadow = true;
+  coneItems.forEach((d, i) => {
+    treeConeInst.setMatrixAt(i, d.mat);
+    treeConeInst.setColorAt(i, tColor.set(d.hex));
+  });
+  treeConeInst.instanceMatrix.needsUpdate = true;
+  if (treeConeInst.instanceColor) treeConeInst.instanceColor.needsUpdate = true;
+
+  const treePuffInst = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1, 1),
+    new THREE.MeshLambertMaterial({ color: '#ffffff' }),
+    puffItems.length,
+  );
+  treePuffInst.castShadow = true;
+  treePuffInst.receiveShadow = true;
+  puffItems.forEach((d, i) => {
+    treePuffInst.setMatrixAt(i, d.mat);
+    treePuffInst.setColorAt(i, tColor.set(d.hex));
+  });
+  treePuffInst.instanceMatrix.needsUpdate = true;
+  if (treePuffInst.instanceColor) treePuffInst.instanceColor.needsUpdate = true;
+  scene.add(treeTrunkInst, treeConeInst, treePuffInst);
+
+  // All 6 Meadow Rocks batched into ONE InstancedMesh
   const rockSpots = [
     [-10.2, 6.8, 0.72],
     [12.4, -7.2, 0.65],
@@ -2113,16 +2132,23 @@ export function createMiniWorld(
     [-20.8, 19.4, 0.8],
     [14.6, 18.8, 0.7],
   ];
+  const meadowRockInst = new THREE.InstancedMesh(
+    new THREE.DodecahedronGeometry(1, 0),
+    new THREE.MeshLambertMaterial({ color: '#d8a484' }),
+    rockSpots.length,
+  );
+  meadowRockInst.castShadow = true;
+  meadowRockInst.receiveShadow = true;
   rockSpots.forEach(([rx, rz, rs], i) => {
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), rockMat);
-    rock.position.set(rx, rs * 0.48, rz);
-    rock.rotation.set(i * 0.7, i * 1.1, 0.2);
-    rock.scale.set(1.25, 0.72, 1.05);
-    rock.castShadow = true;
-    rock.receiveShadow = true;
-    scene.add(rock);
+    tDummy.position.set(rx, rs * 0.48, rz);
+    tDummy.rotation.set(i * 0.7, i * 1.1, 0.2);
+    tDummy.scale.set(rs * 1.25, rs * 0.72, rs * 1.05);
+    tDummy.updateMatrix();
+    meadowRockInst.setMatrixAt(i, tDummy.matrix);
     addStaticCollider(rx, rz, rs * 0.95);
   });
+  meadowRockInst.instanceMatrix.needsUpdate = true;
+  scene.add(meadowRockInst);
 
   // =========================================================================
   // 10. INTERACTIVE PHYSICS-COLLIDABLE PROPS (12 SKILL BRICKS + 6 CONES)
@@ -2279,21 +2305,18 @@ export function createMiniWorld(
   const chassisGroup = new THREE.Group();
   carRoot.add(chassisGroup);
 
-  const cobaltCarMat = new THREE.MeshPhysicalMaterial({
+  const cobaltCarMat = new THREE.MeshStandardMaterial({
     color: '#2563eb',
-    roughness: 0.22,
-    metalness: 0.32,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.14,
+    roughness: 0.2,
+    metalness: 0.36,
   });
   const cobaltDarkMat = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.3, metalness: 0.28 });
   const darkMetalMat = new THREE.MeshStandardMaterial({ color: '#1e2433', roughness: 0.42, metalness: 0.62 });
   const rollCageMat = new THREE.MeshStandardMaterial({ color: '#181c26', roughness: 0.48, metalness: 0.45 });
-  const windshieldMat = new THREE.MeshPhysicalMaterial({
+  const windshieldMat = new THREE.MeshStandardMaterial({
     color: '#0f172a',
-    roughness: 0.06,
-    metalness: 0.78,
-    clearcoat: 1.0,
+    roughness: 0.08,
+    metalness: 0.82,
   });
   const stripeWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.3 });
 
@@ -2550,39 +2573,50 @@ export function createMiniWorld(
   scene.add(carRoot);
 
   // =========================================================================
-  // 12. POOLED TIRE DUST, TURBO & CONFETTI PARTICLES
+  // 12. SINGLE-DRAW-CALL INSTANCED PARTICLE POOL (96 -> 1 DRAW CALL!)
   // =========================================================================
   const MAX_PARTICLES = 96;
   const particleGeo = new THREE.IcosahedronGeometry(0.22, 0);
+  const particleMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  const particleInst = new THREE.InstancedMesh(particleGeo, particleMat, MAX_PARTICLES);
+  particleInst.frustumCulled = false;
+  scene.add(particleInst);
+
+  const pDummy = new THREE.Object3D();
+  const pColor = new THREE.Color();
+  const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
   const particles = [];
   for (let i = 0; i < MAX_PARTICLES; i++) {
-    const mat = new THREE.MeshStandardMaterial({
-      color: '#f8e0c4',
-      roughness: 0.85,
-      transparent: true,
-      opacity: 0,
-    });
-    const m = new THREE.Mesh(particleGeo, mat);
-    m.visible = false;
-    scene.add(m);
-    particles.push({ mesh: m, mat, life: 0, maxLife: 0.6, vx: 0, vy: 0, vz: 0, scale0: 0.4 });
+    particleInst.setMatrixAt(i, zeroMat);
+    particleInst.setColorAt(i, pColor.set('#f8e0c4'));
+    particles.push({ x: 0, y: -99, z: 0, life: 0, maxLife: 0.6, vx: 0, vy: 0, vz: 0, scale0: 0.4 });
   }
+  particleInst.instanceMatrix.needsUpdate = true;
+  if (particleInst.instanceColor) particleInst.instanceColor.needsUpdate = true;
   let particleCursor = 0;
+  let activeParticles = 0;
 
   function spawnParticle(x, y, z, vx, vy, vz, colorHex = '#f8e0c4', scale0 = 0.45, maxLife = 0.55) {
-    const p = particles[particleCursor];
+    const idx = particleCursor;
     particleCursor = (particleCursor + 1) % MAX_PARTICLES;
-    p.mesh.position.set(x, y, z);
+    const p = particles[idx];
+    if (p.life <= 0) activeParticles++;
+    p.x = x;
+    p.y = y;
+    p.z = z;
     p.vx = vx;
     p.vy = vy;
     p.vz = vz;
     p.life = maxLife;
     p.maxLife = maxLife;
     p.scale0 = scale0;
-    p.mat.color.set(colorHex);
-    p.mat.opacity = 0.82;
-    p.mesh.scale.setScalar(scale0);
-    p.mesh.visible = true;
+    pDummy.position.set(x, y, z);
+    pDummy.scale.setScalar(scale0);
+    pDummy.updateMatrix();
+    particleInst.setMatrixAt(idx, pDummy.matrix);
+    particleInst.setColorAt(idx, pColor.set(colorHex));
+    particleInst.instanceMatrix.needsUpdate = true;
+    if (particleInst.instanceColor) particleInst.instanceColor.needsUpdate = true;
   }
 
   // =========================================================================
@@ -2664,6 +2698,7 @@ export function createMiniWorld(
   function setPaused(val) {
     paused = Boolean(val);
     if (paused) clearControls();
+    else lastTime = performance.now() / 1000;
   }
 
   function honkHorn() {
@@ -2797,6 +2832,7 @@ export function createMiniWorld(
     downY = lastPtrY = e.clientY;
   });
 
+  let lastHoverCast = 0;
   window.addEventListener(
     'pointermove',
     (e) => {
@@ -2820,6 +2856,19 @@ export function createMiniWorld(
           return;
         }
       }
+
+      // Skip expensive hover raycasting while driving fast or within 50ms throttle window!
+      if (Math.abs(car.speed) > 3.5) {
+        if (hoveredGroup) {
+          hoveredGroup.scale.setScalar(1);
+          hoveredGroup = null;
+        }
+        onHoverChange(null, e.clientX, e.clientY);
+        return;
+      }
+      const nowMs = performance.now();
+      if (nowMs - lastHoverCast < 50) return;
+      lastHoverCast = nowMs;
 
       const hitObj = getInteractiveHit(e.clientX, e.clientY);
       const nextGroup = hitObj?.userData?.hoverGroup || null;
@@ -2899,6 +2948,7 @@ export function createMiniWorld(
     camera.aspect = w / h;
     camera.fov = w < 640 ? 46 : 37;
     camera.updateProjectionMatrix();
+    if (paused) renderer.render(scene, camera);
   }
   resize();
   window.addEventListener('resize', resize);
@@ -3405,31 +3455,68 @@ export function createMiniWorld(
   }
 
   function stepParticles(dt) {
-    for (const p of particles) {
+    if (activeParticles <= 0) return;
+    let dirty = false;
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const p = particles[i];
       if (p.life <= 0) continue;
       p.life -= dt;
+      dirty = true;
       if (p.life <= 0) {
-        p.mesh.visible = false;
+        activeParticles = Math.max(0, activeParticles - 1);
+        particleInst.setMatrixAt(i, zeroMat);
         continue;
       }
       const ratio = p.life / p.maxLife;
-      p.mesh.position.x += p.vx * dt;
-      p.mesh.position.y += p.vy * dt;
-      p.mesh.position.z += p.vz * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
       p.vy -= 2.2 * dt;
-      p.mesh.scale.setScalar(p.scale0 * (1.5 - ratio * 0.6));
-      p.mat.opacity = ratio * 0.78;
+      pDummy.position.set(p.x, p.y, p.z);
+      pDummy.scale.setScalar(p.scale0 * ratio * 1.4);
+      pDummy.updateMatrix();
+      particleInst.setMatrixAt(i, pDummy.matrix);
     }
+    if (dirty) particleInst.instanceMatrix.needsUpdate = true;
   }
+
+  // Adaptive FPS Resolution Guard & Dirty-Check Shadow Frustum State
+  let lastSunX = 9999;
+  let lastSunZ = 9999;
+  let perfFrameCount = 0;
+  let perfAccumSec = 0;
+  let currentFps = 60;
 
   function tick() {
     rafId = requestAnimationFrame(tick);
     if (document.hidden) return;
 
     const now = performance.now() / 1000;
-    const dt = Math.min(now - lastTime, 0.05);
+    const rawDt = now - lastTime;
     lastTime = now;
+
+    // Zero-GPU sleep when a full-screen modal/drawer is open (after initial frames have rendered!)
+    if (paused && frames > 2) return;
+
+    const dt = Math.min(rawDt, 0.05);
+
+    // Silent Adaptive DPR Guard: if rolling FPS < 46 on weaker hardware, trim DPR smoothly toward 1.0
+    if (frames > 8 && rawDt > 0 && rawDt < 0.25) {
+      perfFrameCount++;
+      perfAccumSec += rawDt;
+      if (perfAccumSec >= 1.5) {
+        currentFps = Math.round(perfFrameCount / perfAccumSec);
+        if (currentFps < 44 && adaptiveDprCap > 1.0) {
+          adaptiveDprCap = Math.max(1.0, Number((adaptiveDprCap - 0.25).toFixed(2)));
+          renderer.setPixelRatio(getDpr());
+        }
+        perfFrameCount = 0;
+        perfAccumSec = 0;
+      }
+    }
+
     oceanMat.uniforms.uTime.value = now;
+    moteMat.uniforms.uTime.value = now;
 
     stepCarPhysics(dt, now);
     stepDynamicPropsAndBall(dt);
@@ -3442,9 +3529,14 @@ export function createMiniWorld(
     const shScale = Math.max(0.55, 1 - car.y * 0.14);
     carContactShadow.scale.setScalar(shScale);
 
-    sunLight.position.set(car.x + 24, 34, car.z + 18);
-    sunLight.target.position.set(car.x, 0, car.z);
-    sunLight.target.updateMatrixWorld();
+    // Update shadow camera frustum only when car moves > 0.35m (avoids needless shadow matrix churn)
+    if (Math.abs(car.x - lastSunX) > 0.35 || Math.abs(car.z - lastSunZ) > 0.35) {
+      lastSunX = car.x;
+      lastSunZ = car.z;
+      sunLight.position.set(car.x + 24, 34, car.z + 18);
+      sunLight.target.position.set(car.x, 0, car.z);
+      sunLight.target.updateMatrixWorld();
+    }
 
     // Smooth Orbitable + Zoomable Isometric Follow Camera
     const dirX = -Math.sin(car.heading);
@@ -3519,18 +3611,8 @@ export function createMiniWorld(
       coastalSailboat.rotation.z = Math.sin(now * 1.15) * 0.075;
       coastalSailboat.rotation.x = Math.cos(now * 0.95) * 0.05;
 
-      // Drift stylized clouds gently across the golden-hour sky
-      for (const cl of driftingClouds) {
-        cl.group.position.x += cl.speed * dt;
-        if (cl.group.position.x > 115) cl.group.position.x = -115;
-        cl.group.position.y = cl.baseY + Math.sin(now * 0.4 + cl.phase) * 0.35;
-      }
-
-      // Gently float golden sun motes above the sunlit meadow
-      for (let i = 0; i < motePhases.length; i++) {
-        motePos[i * 3 + 1] += Math.sin(now * 0.9 + motePhases[i]) * 0.004;
-      }
-      sunMotes.geometry.attributes.position.needsUpdate = true;
+      // Smoothly rotate single-draw-call cloud ring across the sky dome!
+      cloudRing.rotation.y += dt * 0.012;
     }
 
     telemetryTimer += dt;
@@ -3553,6 +3635,14 @@ export function createMiniWorld(
     if (++frames === 2) {
       window.__ready = true;
     }
+    window.__perf = {
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      fps: currentFps,
+      dpr: renderer.getPixelRatio(),
+    };
   }
 
   rafId = requestAnimationFrame(tick);
