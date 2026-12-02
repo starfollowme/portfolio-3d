@@ -225,8 +225,8 @@ export function getSeasonGroundTexture(seasonKey = 'summer') {
       }
 
       ctx.strokeStyle = p.shoreHex;
-      ctx.lineWidth = 54;
-      ctx.strokeRect(27, 27, w - 54, h - 54);
+      ctx.lineWidth = 42;
+      ctx.strokeRect(21, 21, w - 42, h - 42);
 
       for (let i = 0; i < 1000; i++) {
         const edge = Math.floor(rand() * 4);
@@ -664,8 +664,8 @@ export function createCrystalOceanMaterial(islandHalf) {
         vec2 q = abs(p) - vec2(uIslandHalf - 4.2);
         float distShore = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 4.2 + coastNoise;
 
-        float dIslet1 = length(p - vec2(47.5, -24.0)) - 5.2;
-        float dIslet2 = length(p - vec2(-46.0, 22.0)) - 4.6;
+        float dIslet1 = length(p - vec2(68.5, -34.0)) - 6.2;
+        float dIslet2 = length(p - vec2(-66.5, 32.0)) - 5.5;
         float dAnyShore = min(distShore, min(dIslet1, dIslet2));
 
         float shallowT = 1.0 - smoothstep(-0.5, 11.5, dAnyShore);
@@ -699,7 +699,7 @@ export function createCrystalOceanMaterial(islandHalf) {
         vec3 foamColor = mix(vec3(0.55, 0.72, 0.95), vec3(0.99, 0.98, 0.96), clamp(uBright, 0.35, 1.0));
         col = mix(col, foamColor, foamMask);
 
-        float fogFactor = smoothstep(74.0, 165.0, length(p));
+        float fogFactor = smoothstep(112.0, 245.0, length(p));
         col = mix(col, uHorizon, fogFactor);
 
         gl_FragColor = vec4(col, 1.0);
@@ -712,7 +712,7 @@ export function createCrystalOceanMaterial(islandHalf) {
 // 3. DYNAMIC SKY DOME (DAY / SUNSET / STARRY NIGHT + MOON) & INSTANCED CLOUDS
 // =========================================================================
 export function createDynamicSkySystem(scene, sunDir) {
-  const skyGeo = new THREE.SphereGeometry(225, 24, 16);
+  const skyGeo = new THREE.SphereGeometry(320, 24, 16);
   const skyUniforms = {
     uTopColor: { value: new THREE.Color('#3b82f6') },
     uMidColor: { value: new THREE.Color('#93c5fd') },
@@ -761,7 +761,7 @@ export function createDynamicSkySystem(scene, sunDir) {
   for (let i = 0; i < starCount; i++) {
     const theta = rand() * Math.PI * 2;
     const phi = Math.acos(0.18 + rand() * 0.8);
-    const r = 195;
+    const r = 275;
     starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
     starPos[i * 3 + 1] = r * Math.cos(phi);
     starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
@@ -800,10 +800,10 @@ export function createDynamicSkySystem(scene, sunDir) {
 
   // Pearlescent Full Moon visible in Cyber-Night Mode
   const moonMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(6.5, 16, 12),
+    new THREE.SphereGeometry(8.5, 16, 12),
     new THREE.MeshBasicMaterial({ color: '#eef2ff' }),
   );
-  moonMesh.position.set(-72, 74, -108);
+  moonMesh.position.set(-104, 98, -155);
   moonMesh.visible = false;
   scene.add(moonMesh);
 
@@ -821,11 +821,11 @@ export function addDriftingClouds(scene) {
   const transforms = [];
   const dummy = new THREE.Object3D();
 
-  for (let i = 0; i < 12; i++) {
-    const ang = (i / 12) * Math.PI * 2 + rand() * 0.35;
-    const rad = 56 + rand() * 54;
+  for (let i = 0; i < 14; i++) {
+    const ang = (i / 14) * Math.PI * 2 + rand() * 0.35;
+    const rad = 82 + rand() * 72;
     const cx = Math.cos(ang) * rad;
-    const cy = 24 + rand() * 12;
+    const cy = 28 + rand() * 15;
     const cz = Math.sin(ang) * rad;
     const rotY = rand() * Math.PI * 2;
     const cosR = Math.cos(rotY);
@@ -869,25 +869,25 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
   const rockPalette = ['#c87c52', '#b46a45', '#d89d6f', '#9c7c66'];
   const rockData = [];
 
-  const rockCountPerSide = 11;
+  const rockCountPerSide = 16;
   for (let side = 0; side < 4; side++) {
     for (let i = 0; i < rockCountPerSide; i++) {
-      const t = -islandHalf + 2.5 + (i / (rockCountPerSide - 1)) * (islandHalf * 2 - 5);
-      const jitter = (rand() - 0.5) * 1.8;
+      const t = -islandHalf + 3.0 + (i / (rockCountPerSide - 1)) * (islandHalf * 2 - 6);
+      const jitter = (rand() - 0.5) * 2.2;
       let rx;
       let rz;
       if (side === 0) {
         rx = t + jitter;
-        rz = -islandHalf - 0.75 - rand() * 1.2;
+        rz = -islandHalf - 0.85 - rand() * 1.4;
       } else if (side === 1) {
         rx = t + jitter;
-        rz = islandHalf + 0.75 + rand() * 1.2;
+        rz = islandHalf + 0.85 + rand() * 1.4;
       } else if (side === 2) {
-        rx = -islandHalf - 0.75 - rand() * 1.2;
+        rx = -islandHalf - 0.85 - rand() * 1.4;
         rz = t + jitter;
       } else {
-        if (Math.abs(t - 14.5) < 4.5) continue;
-        rx = islandHalf + 0.75 + rand() * 1.2;
+        if (Math.abs(t - 21.0) < 5.5) continue;
+        rx = islandHalf + 0.85 + rand() * 1.4;
         rz = t + jitter;
       }
       const sx = 1.4 + rand() * 2.1;
@@ -912,16 +912,18 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
   scene.add(rockInst);
 
   const palmSpots = [
-    [-33.2, -31.8, 1.15, 0.8, true],
-    [32.6, -29.8, 1.2, 2.4, true],
-    [33.0, 29.5, 1.15, -2.2, true],
-    [-32.4, 29.8, 1.2, -0.7, true],
-    [33.4, 19.6, 1.05, 3.0, true],
-    [-33.4, 15.8, 1.0, 0.3, true],
-    [18.8, -32.2, 1.08, 1.7, true],
-    [-12.5, 31.8, 1.05, -1.4, true],
-    [49.3, -23.5, 1.0, 0.5, false],
-    [-45.7, 22.5, 1.0, 0.5, false],
+    [-50.5, -49.0, 1.25, 0.8, true],
+    [49.8, -46.5, 1.3, 2.4, true],
+    [50.2, 46.5, 1.25, -2.2, true],
+    [-49.8, 46.8, 1.3, -0.7, true],
+    [50.6, 29.0, 1.15, 3.0, true],
+    [-50.5, 24.5, 1.12, 0.3, true],
+    [28.5, -49.5, 1.18, 1.7, true],
+    [-20.5, 49.2, 1.15, -1.4, true],
+    [24.5, 49.0, 1.16, -2.6, true],
+    [-50.4, -18.5, 1.14, 0.6, true],
+    [70.3, -33.5, 1.12, 0.5, false],
+    [-66.0, 32.5, 1.1, 0.5, false],
   ];
 
   const trunkMats = [];
@@ -1048,11 +1050,11 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
     }
     scene.add(ig);
   }
-  addOceanIslet(47.5, -24.0, 4.6, true);
-  addOceanIslet(-46.0, 22.0, 4.1, false);
+  addOceanIslet(68.5, -34.0, 5.6, true);
+  addOceanIslet(-66.5, 32.0, 5.0, false);
 
   const pierGroup = new THREE.Group();
-  pierGroup.position.set(islandHalf, 0, 14.5);
+  pierGroup.position.set(islandHalf, 0, 21.0);
   const timberMat = new THREE.MeshLambertMaterial({ map: createWoodPlankTexture('#a46c43', '#7c4b29') });
   const darkPostMat = new THREE.MeshLambertMaterial({ color: '#6b4226' });
 
@@ -1084,7 +1086,7 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
   scene.add(pierGroup);
 
   const boat = new THREE.Group();
-  boat.position.set(islandHalf + 9.8, -0.45, 19.2);
+  boat.position.set(islandHalf + 11.0, -0.45, 26.5);
   boat.rotation.y = -0.55;
   const hull = new THREE.Mesh(new RoundedBoxGeometry(1.75, 0.65, 3.6, 2, 0.22), new THREE.MeshLambertMaterial({ color: '#fffaf4' }));
   hull.position.y = 0.15;
@@ -1133,13 +1135,17 @@ export function addStreetlampsAndFlora(scene, addStaticCollider) {
   const warmGlassMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
 
   const lampCoords = [
-    [-3.6, -7.2],
-    [4.4, -7.2],
-    [9.8, -1.6],
-    [-9.8, -1.6],
-    [-3.6, 10.6],
-    [4.0, 10.6],
-    [-16.4, -10.8],
+    [-5.2, -13.0],
+    [6.0, -13.0],
+    [-19.5, -29.0],
+    [20.5, -29.0],
+    [15.5, -3.6],
+    [-15.5, -3.6],
+    [26.5, 6.8],
+    [-25.5, 6.8],
+    [-5.2, 18.0],
+    [5.6, 18.0],
+    [-23.2, -14.8],
   ];
 
   const poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.11, 3.2, 6), ironMat, lampCoords.length);
@@ -1193,20 +1199,24 @@ export function addStreetlampsAndFlora(scene, addStaticCollider) {
 
   // ---- Seasonal Flowering Meadow Bushes (InstancedMesh, recolorable on season change!)
   const bushCoords = [
-    [-9.5, 4.2, 0.9],
-    [-11.4, -2.5, 1.05],
-    [10.8, -5.2, 0.95],
-    [11.4, 5.4, 1.1],
-    [-16.2, 6.6, 1.0],
-    [17.5, -6.5, 1.1],
-    [17.8, 7.6, 0.95],
-    [-14.5, 18.8, 1.15],
-    [12.8, 17.5, 1.05],
-    [-3.2, 24.5, 0.9],
-    [3.6, 24.5, 0.95],
-    [-25.5, -9.2, 1.05],
-    [-13.2, -26.5, 1.1],
-    [14.2, -26.8, 1.0],
+    [-15.5, 8.2, 1.05],
+    [-19.2, -5.8, 1.15],
+    [16.2, -7.8, 1.05],
+    [17.8, 8.4, 1.18],
+    [-24.5, 11.2, 1.1],
+    [26.5, -9.5, 1.15],
+    [27.5, 12.2, 1.05],
+    [-23.5, 31.8, 1.2],
+    [22.8, 28.5, 1.12],
+    [-5.5, 42.5, 1.0],
+    [5.8, 42.5, 1.05],
+    [-38.5, -15.2, 1.15],
+    [-21.2, -43.5, 1.2],
+    [22.5, -43.8, 1.12],
+    [35.5, -16.5, 1.1],
+    [-34.5, 19.5, 1.15],
+    [35.8, 22.5, 1.12],
+    [0.5, -46.2, 1.18],
   ];
   const rand = rng(888);
 
@@ -1262,14 +1272,14 @@ export function addStreetlampsAndFlora(scene, addStaticCollider) {
   scene.add(puffInst, bloomInst);
 
   // ---- 4-Season GPU Weather Particle System (ZERO CPU Loop! Motes / Sakura / Leaves / Snow!)
-  const weatherCount = 240;
+  const weatherCount = 320;
   const wPos = new Float32Array(weatherCount * 3);
   const wPhase = new Float32Array(weatherCount);
   const wMix = new Float32Array(weatherCount);
   for (let i = 0; i < weatherCount; i++) {
-    wPos[i * 3] = (rand() - 0.5) * 72;
-    wPos[i * 3 + 1] = rand() * 14.0;
-    wPos[i * 3 + 2] = (rand() - 0.5) * 72;
+    wPos[i * 3] = (rand() - 0.5) * 112;
+    wPos[i * 3 + 1] = rand() * 16.0;
+    wPos[i * 3 + 2] = (rand() - 0.5) * 112;
     wPhase[i] = rand() * Math.PI * 2;
     wMix[i] = rand();
   }
