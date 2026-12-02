@@ -106,8 +106,11 @@ const UI_TEXT = {
     keyTurbo: 'Turbo',
     keyHorn: 'Klakson',
     keyDrift: 'Drift',
-    keyReset: 'Reset Dunia & Blok',
-    hudTip: 'Klik tanah untuk jalan otomatis · Drag putar kamera · Scroll zoom!',
+    keyReset: 'Reset',
+    steerEasy: 'Setir: Mudah',
+    steerClassic: 'Setir: Klasik',
+    joyLabel: 'GESER 360°',
+    hudTip: 'WASD/Panah ikut arah layar · 1–6 warp cepat · Klik tanah auto-jalan!',
     btnHornShort: 'BEEP!',
     btnResetShort: 'RESET',
     drawerBadge: 'MODE CEPAT HRD · RINGKASAN LENGKAP',
@@ -183,8 +186,11 @@ const UI_TEXT = {
     keyTurbo: 'Turbo',
     keyHorn: 'Horn',
     keyDrift: 'Drift',
-    keyReset: 'Reset World & Bricks',
-    hudTip: 'Click ground to auto-drive · Drag to orbit camera · Scroll to zoom!',
+    keyReset: 'Reset',
+    steerEasy: 'Steer: Easy',
+    steerClassic: 'Steer: Classic',
+    joyLabel: 'DRAG 360°',
+    hudTip: 'WASD/Arrows follow screen direction · 1–6 quick warp · Click ground to auto-drive!',
     btnHornShort: 'BEEP!',
     btnResetShort: 'RESET',
     drawerBadge: 'RECRUITER QUICK VIEW · FULL DIRECTORY',
@@ -481,6 +487,22 @@ addEventListener('keydown', (e) => {
     return;
   }
 
+  // Instant 1-6 Number Key Zone Warps for effortless laptop navigation!
+  const digitZones = {
+    Digit1: 'projects',
+    Digit2: 'memes',
+    Digit3: 'skills',
+    Digit4: 'about',
+    Digit5: 'archive',
+    Digit6: 'contact',
+  };
+  if (digitZones[e.code]) {
+    e.preventDefault();
+    ensureAudio();
+    world.warpToZone(digitZones[e.code]);
+    return;
+  }
+
   const ctrl = KEY_BINDINGS[e.code];
   if (ctrl) {
     e.preventDefault();
@@ -503,10 +525,88 @@ addEventListener('blur', () => {
   ['forward', 'backward', 'left', 'right', 'boost', 'brake'].forEach((k) => setKeyVisual(k, false));
 });
 
-// Wire BOTH Right D-Pad (.pad-btn[data-ctrl]) AND Left Clickable Keycaps (.keycap[data-key])!
+// Wire 360° Analog Virtual Joystick (Super smooth 1-thumb mobile & mouse-drag steering!)
+const joystickEl = document.getElementById('drive-joystick');
+const joystickKnob = document.getElementById('joystick-knob');
+if (joystickEl && joystickKnob) {
+  let joyPointerId = null;
+
+  const updateJoystick = (clientX, clientY) => {
+    const rect = joystickEl.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const maxR = rect.width * 0.34;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joystickKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+    world.setJoystick(dx / maxR, dy / maxR);
+  };
+
+  const resetJoystick = () => {
+    joyPointerId = null;
+    joystickEl.classList.remove('is-active');
+    joystickKnob.style.transform = 'translate3d(0, 0, 0)';
+    world.setJoystick(0, 0);
+  };
+
+  joystickEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (isAnyOverlayOpen()) return;
+    ensureAudio();
+    joyPointerId = e.pointerId;
+    joystickEl.setPointerCapture(e.pointerId);
+    joystickEl.classList.add('is-active');
+    updateJoystick(e.clientX, e.clientY);
+  });
+
+  joystickEl.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== joyPointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    updateJoystick(e.clientX, e.clientY);
+  });
+
+  joystickEl.addEventListener('pointerup', (e) => {
+    if (e.pointerId === joyPointerId) resetJoystick();
+  });
+  joystickEl.addEventListener('pointercancel', (e) => {
+    if (e.pointerId === joyPointerId) resetJoystick();
+  });
+  addEventListener('blur', resetJoystick);
+}
+
+// Easy vs Classic Laptop Steering Mode Toggle (Easy camera-relative is DEFAULT!)
+const steerModeBtn = document.getElementById('btn-steer-mode');
+function syncSteerModeLabel() {
+  if (!steerModeBtn) return;
+  const span = steerModeBtn.querySelector('span');
+  const isEasy = world.getDriveMode() === 'easy';
+  if (span) {
+    span.dataset.i18n = isEasy ? 'steerEasy' : 'steerClassic';
+    span.textContent = UI_TEXT[lang][isEasy ? 'steerEasy' : 'steerClassic'];
+  }
+}
+if (steerModeBtn) {
+  steerModeBtn.addEventListener('click', () => {
+    ensureAudio();
+    const next = world.getDriveMode() === 'easy' ? 'classic' : 'easy';
+    world.setDriveMode(next);
+    syncSteerModeLabel();
+    playSfx('padEnter');
+  });
+}
+
+// Wire BOTH Right Action Buttons (.pad-btn[data-ctrl]) AND Left Clickable Keycaps (.keycap[data-key])!
 function bindHoldControl(el, ctrl) {
   const press = (e) => {
     e.preventDefault();
+    e.stopPropagation();
     if (isAnyOverlayOpen()) return;
     ensureAudio();
     world.setControl(ctrl, true);

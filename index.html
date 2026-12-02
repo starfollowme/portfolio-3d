@@ -178,27 +178,33 @@
           </div>
           <div class="aux-row">
             <button type="button" class="keycap" data-action="reset" title="Reset Mobil & Blok (R)">R</button>
-            <span data-i18n="keyReset">Reset Dunia &amp; Blok</span>
+            <span data-i18n="keyReset">Reset</span>
+            <button type="button" id="btn-steer-mode" class="steer-mode-btn" title="Ganti mode setir laptop">
+              <span data-i18n="steerEasy">Setir: Mudah</span>
+            </button>
           </div>
         </div>
       </div>
 
-      <p class="hud-tip" data-i18n="hudTip">Klik tanah untuk jalan otomatis · Drag untuk putar kamera · Scroll zoom!</p>
+      <p class="hud-tip" data-i18n="hudTip">WASD / Panah ikut arah layar · Angka 1–6 warp cepat · Klik tanah auto-jalan!</p>
     </aside>
 
-    <!-- Bottom-Right Compact Touch / Mouse Driving Pad -->
-    <aside class="hud-touchpad" aria-label="On-screen driving controls">
-      <div class="dpad-grid">
-        <span class="dpad-spacer"></span>
-        <button type="button" class="pad-btn" data-ctrl="forward" aria-label="Drive forward">▲</button>
-        <span class="dpad-spacer"></span>
-        <button type="button" class="pad-btn" data-ctrl="left" aria-label="Steer left">◀</button>
-        <button type="button" class="pad-btn" data-ctrl="backward" aria-label="Reverse">▼</button>
-        <button type="button" class="pad-btn" data-ctrl="right" aria-label="Steer right">▶</button>
+    <!-- Bottom-Right Ergonomic 360° RGB Virtual Joystick + Action Buttons (HP & Mouse) -->
+    <aside class="hud-touchpad" aria-label="On-screen 360 degree driving controls">
+      <div class="joystick-wrap">
+        <div id="drive-joystick" class="joystick-base" role="application" aria-label="Geser joystick untuk mengemudi 360 derajat">
+          <span class="joy-ring" aria-hidden="true"></span>
+          <span class="joy-dir joy-n" aria-hidden="true">▲</span>
+          <span class="joy-dir joy-s" aria-hidden="true">▼</span>
+          <span class="joy-dir joy-w" aria-hidden="true">◀</span>
+          <span class="joy-dir joy-e" aria-hidden="true">▶</span>
+          <div id="joystick-knob" class="joystick-knob" aria-hidden="true"></div>
+        </div>
+        <span class="joy-caption" data-i18n="joyLabel">GESER 360°</span>
       </div>
       <div class="pad-extras">
         <button type="button" class="pad-btn pad-turbo" data-ctrl="boost" aria-label="Turbo Boost">
-          <span>TURBO</span>
+          <span>⚡ TURBO</span>
         </button>
         <button type="button" class="pad-btn" id="btn-hud-horn" aria-label="Horn">
           <span data-i18n="btnHornShort">BEEP!</span>
