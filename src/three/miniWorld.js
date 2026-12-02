@@ -10,6 +10,22 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { canvasTex, rng } from './kit.js';
+import {
+  addCoastalDioramaDetails,
+  addDriftingClouds,
+  addStreetlampsAndFlora,
+  createCobbleRoadTexture,
+  createCorrugatedShutterTexture,
+  createCourtStoneTexture,
+  createCrystalOceanMaterial,
+  createGoldenSkyDome,
+  createLushIslandGroundTexture,
+  createMarbleTileTexture,
+  createRoofShingleTexture,
+  createStripedAwningTexture,
+  createStudioWindowTexture,
+  createWoodPlankTexture,
+} from './worldVisuals.js';
 
 export const ISLAND_HALF = 35.5;
 const DRIVE_LIMIT = 33.2;
@@ -17,7 +33,7 @@ const DRIVE_LIMIT = 33.2;
 export const ZONE_WARPS = {
   spawn: { x: 0.4, z: 4.2, heading: 0.18, label: { id: 'Spawn Plaza', en: 'Spawn Plaza' } },
   projects: { x: 0.4, z: -8.6, heading: 0.0, label: { id: 'Galeri Proyek', en: 'Projects Gallery' } },
-  memes: { x: -20.95, z: -12.95, heading: 0.36, label: { id: 'Museum Meme +62', en: '+62 Meme Museum' } },
+  memes: { x: -20.65, z: -12.25, heading: 0.36, label: { id: 'Museum Meme +62', en: '+62 Meme Museum' } },
   skills: { x: 21.4, z: 2.0, heading: -Math.PI * 0.48, label: { id: 'Taman Keahlian', en: 'Skills Park' } },
   about: { x: -19.2, z: 2.5, heading: Math.PI * 0.48, label: { id: 'Hub Tentang & SMKN 11', en: 'About & Studio Hub' } },
   archive: { x: -7.6, z: 22.6, heading: Math.PI, label: { id: 'Garasi 22 Repo', en: '22-Repo Garage' } },
@@ -123,64 +139,8 @@ function createBlockLetterShape(char) {
 }
 
 // =========================================================================
-// HELPER TEXTURES (GROUND, BRICKS, SIGNS, NAMEPLATES, SOCCER BALL)
+// HELPER TEXTURES (PLAZA, BRICKS, SIGNS, NAMEPLATES, SOCCER BALL)
 // =========================================================================
-function createClayGroundTexture() {
-  return canvasTex(
-    512,
-    512,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#f2c197';
-      ctx.fillRect(0, 0, w, h);
-
-      const rand = rng(42);
-      for (let i = 0; i < 4000; i++) {
-        const x = rand() * w;
-        const y = rand() * h;
-        const r = 0.8 + rand() * 2.2;
-        ctx.fillStyle = rand() > 0.5 ? 'rgba(255, 245, 232, 0.15)' : 'rgba(186, 108, 62, 0.11)';
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.strokeStyle = 'rgba(176, 102, 58, 0.06)';
-      ctx.lineWidth = 2;
-      for (let p = 0; p < w; p += 128) {
-        ctx.beginPath();
-        ctx.moveTo(p, 0);
-        ctx.lineTo(p, h);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(0, p);
-        ctx.lineTo(w, p);
-        ctx.stroke();
-      }
-    },
-    { repeat: [18, 18], aniso: 8 },
-  );
-}
-
-function createRoadStripTexture() {
-  return canvasTex(
-    512,
-    1024,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#f9dec0';
-      ctx.fillRect(0, 0, w, h);
-
-      ctx.fillStyle = '#df9a6d';
-      ctx.fillRect(0, 0, 24, h);
-      ctx.fillRect(w - 24, 0, 24, h);
-
-      ctx.fillStyle = 'rgba(255, 250, 242, 0.88)';
-      for (let y = 36; y < h - 36; y += 116) {
-        ctx.fillRect(w / 2 - 8, y, 16, 62);
-      }
-    },
-    { aniso: 8 },
-  );
-}
-
 function createPlazaDecalTexture() {
   return canvasTex(
     1024,
@@ -306,7 +266,8 @@ function createSignPlankTexture(text, bgColor, textColor = '#fffaf4') {
       ctx.lineWidth = 6;
       ctx.strokeRect(8, 8, w - 16, h - 16);
       ctx.fillStyle = textColor;
-      ctx.font = '800 42px "Space Grotesk", system-ui, sans-serif';
+      const fs = text.length > 18 ? 34 : text.length > 14 ? 38 : 42;
+      ctx.font = `800 ${fs}px "Space Grotesk", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, w / 2, h / 2 + 2);
@@ -393,68 +354,6 @@ function createContactShadowTexture() {
 }
 
 // =========================================================================
-// CUSTOM GLSL STYLIZED OCEAN & ISLAND FOAM SHADER (/3d Upgrade)
-// =========================================================================
-function createStylizedOceanMaterial(islandHalf) {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uIslandHalf: { value: islandHalf },
-      uShallow: { value: new THREE.Color('#38bdf8') },
-      uDeep: { value: new THREE.Color('#0284c7') },
-      uHorizon: { value: new THREE.Color('#efb082') },
-    },
-    vertexShader: `
-      varying vec3 vWorldPos;
-      uniform float uTime;
-      void main() {
-        vec3 p = position;
-        vec4 wp = modelMatrix * vec4(p, 1.0);
-        wp.y += sin(wp.x * 0.18 + uTime * 1.6) * 0.08 + cos(wp.z * 0.16 + uTime * 1.3) * 0.08;
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      varying vec3 vWorldPos;
-      uniform float uTime;
-      uniform float uIslandHalf;
-      uniform vec3 uShallow;
-      uniform vec3 uDeep;
-      uniform vec3 uHorizon;
-
-      void main() {
-        // Signed distance to rounded-square island shoreline
-        vec2 q = abs(vWorldPos.xz) - vec2(uIslandHalf - 3.5);
-        float distShore = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 3.5;
-
-        // Animated water color bands
-        float wave = sin(vWorldPos.x * 0.35 + uTime * 2.1) * cos(vWorldPos.z * 0.35 - uTime * 1.7);
-        float shallowMask = 1.0 - smoothstep(0.0, 18.0, distShore);
-        vec3 col = mix(uDeep, uShallow, shallowMask);
-
-        // Sparkling sun ripples
-        float sparkle = smoothstep(0.72, 0.95, sin(vWorldPos.x * 0.9 + uTime * 2.6) * cos(vWorldPos.z * 0.85 + uTime * 2.2));
-        col += vec3(0.18, 0.25, 0.28) * sparkle * (1.0 - smoothstep(10.0, 75.0, distShore));
-
-        // Animated double shoreline foam rings hugging the terracotta island!
-        float foam1 = 1.0 - smoothstep(0.0, 0.85, abs(distShore - 0.7 - sin(uTime * 2.4 + vWorldPos.x * 0.25) * 0.35));
-        float foam2 = (1.0 - smoothstep(0.0, 0.65, abs(distShore - 2.6 - sin(uTime * 2.4 + vWorldPos.z * 0.25) * 0.4))) * 0.55;
-        float coast = step(-0.5, distShore);
-        col = mix(col, vec3(1.0, 0.98, 0.95), clamp((foam1 + foam2) * coast, 0.0, 0.92));
-
-        // Blend cleanly into warm sunset horizon fog
-        float fogDist = length(vWorldPos.xz);
-        float fogFactor = smoothstep(62.0, 148.0, fogDist);
-        col = mix(col, uHorizon, fogFactor);
-
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-  });
-}
-
-// =========================================================================
 // MAIN MINI-WORLD ENGINE FACTORY
 // =========================================================================
 export function createMiniWorld(
@@ -486,30 +385,35 @@ export function createMiniWorld(
   const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
 
   const scene = new THREE.Scene();
-  const FOG_COLOR = '#efb082';
+  const FOG_COLOR = '#f4c49c';
   scene.background = new THREE.Color(FOG_COLOR);
-  scene.fog = new THREE.Fog(FOG_COLOR, 62, 148);
+  scene.fog = new THREE.Fog(FOG_COLOR, 76, 175);
 
-  // Subtle PBR reflections for metallic car paint, chrome rims & glass
+  // Subtle PBR reflections for metallic car paint, chrome rims, marble & gold frames
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envRT = pmrem.fromScene(new RoomEnvironment(), 0.05);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.38;
+  scene.environmentIntensity = 0.44;
   pmrem.dispose();
 
-  const camera = new THREE.PerspectiveCamera(37, 1, 0.5, 260);
+  const camera = new THREE.PerspectiveCamera(37, 1, 0.5, 320);
 
-  // ---- Golden-Hour Warm Lighting & Car-Centered 2048 Dynamic Shadow Map
-  const hemiLight = new THREE.HemisphereLight('#fff6e8', '#cf774c', 1.15);
+  // ---- Golden-Hour Mediterranean Lighting & Car-Centered 2048 Dynamic Shadow Map
+  const sunDirVec = new THREE.Vector3(24, 34, 18);
+  const skyDome = createGoldenSkyDome(sunDirVec);
+  scene.add(skyDome);
+  const driftingClouds = addDriftingClouds(scene);
+
+  const hemiLight = new THREE.HemisphereLight('#e0f2fe', '#946b46', 1.08);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight('#fff2db', 2.35);
-  sunLight.position.set(24, 34, 18);
+  const sunLight = new THREE.DirectionalLight('#fff4dc', 2.28);
+  sunLight.position.copy(sunDirVec);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 6;
   sunLight.shadow.camera.far = 96;
-  const shHalf = 35;
+  const shHalf = 36;
   sunLight.shadow.camera.left = -shHalf;
   sunLight.shadow.camera.right = shHalf;
   sunLight.shadow.camera.top = shHalf;
@@ -519,8 +423,8 @@ export function createMiniWorld(
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  const rimFill = new THREE.DirectionalLight('#bae6fd', 0.5);
-  rimFill.position.set(-22, 14, -24);
+  const rimFill = new THREE.DirectionalLight('#7dd3fc', 0.56);
+  rimFill.position.set(-22, 16, -24);
   scene.add(rimFill);
 
   // ---- Texture Loader (Real Project Screenshots, Cover-Fit sRGB)
@@ -565,34 +469,42 @@ export function createMiniWorld(
   }
 
   // =========================================================================
-  // 1. SCULPTED TERRACOTTA ISLAND + CUSTOM GLSL STYLIZED OCEAN
+  // 1. LUSH MEDITERRANEAN ISLAND + VORONOI CRYSTAL OCEAN + COASTAL DIORAMA
   // =========================================================================
-  const oceanMat = createStylizedOceanMaterial(ISLAND_HALF);
-  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(340, 340, 64, 64), oceanMat);
+  const oceanMat = createCrystalOceanMaterial(ISLAND_HALF);
+  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(380, 380, 96, 96), oceanMat);
   oceanMesh.rotation.x = -Math.PI / 2;
-  oceanMesh.position.y = -0.62;
+  oceanMesh.position.y = -0.66;
   scene.add(oceanMesh);
 
-  // Beveled Terracotta Cliff Island Base
-  const cliffSlab = new THREE.Mesh(
-    new RoundedBoxGeometry(ISLAND_HALF * 2 + 1.4, 2.2, ISLAND_HALF * 2 + 1.4, 5, 0.7),
-    new THREE.MeshStandardMaterial({ color: '#c96f44', roughness: 0.86 }),
+  // Layered Natural Coastal Sandstone Cliff Strata + Sandy Beach Shelf
+  const upperCliff = new THREE.Mesh(
+    new RoundedBoxGeometry(ISLAND_HALF * 2 + 1.1, 0.9, ISLAND_HALF * 2 + 1.1, 6, 0.42),
+    new THREE.MeshStandardMaterial({ color: '#d89b6a', roughness: 0.85 }),
   );
-  cliffSlab.position.y = -1.16;
-  cliffSlab.receiveShadow = true;
-  scene.add(cliffSlab);
+  upperCliff.position.y = -0.47;
+  upperCliff.receiveShadow = true;
+  scene.add(upperCliff);
+
+  const lowerCliff = new THREE.Mesh(
+    new RoundedBoxGeometry(ISLAND_HALF * 2 + 2.2, 1.5, ISLAND_HALF * 2 + 2.2, 6, 0.65),
+    new THREE.MeshStandardMaterial({ color: '#b56c44', roughness: 0.9 }),
+  );
+  lowerCliff.position.y = -1.25;
+  lowerCliff.receiveShadow = true;
+  scene.add(lowerCliff);
 
   const sandRim = new THREE.Mesh(
-    new RoundedBoxGeometry(ISLAND_HALF * 2 + 3.0, 0.65, ISLAND_HALF * 2 + 3.0, 5, 0.3),
-    new THREE.MeshStandardMaterial({ color: '#f6d8b4', roughness: 0.9 }),
+    new RoundedBoxGeometry(ISLAND_HALF * 2 + 4.4, 0.42, ISLAND_HALF * 2 + 4.4, 6, 0.25),
+    new THREE.MeshStandardMaterial({ color: '#edd4a7', roughness: 0.92 }),
   );
-  sandRim.position.y = -0.68;
+  sandRim.position.y = -0.78;
   scene.add(sandRim);
 
-  // Main Drivable Island Top Surface (also used for Click-to-Drive raycasting!)
+  // Main Drivable Lush Meadow & Coastal Sand Top Surface (Click-to-Drive raycast target!)
   const groundMat = new THREE.MeshStandardMaterial({
-    map: createClayGroundTexture(),
-    roughness: 0.9,
+    map: createLushIslandGroundTexture(),
+    roughness: 0.92,
     metalness: 0.0,
   });
   const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(ISLAND_HALF * 2, ISLAND_HALF * 2), groundMat);
@@ -600,6 +512,10 @@ export function createMiniWorld(
   groundMesh.position.y = 0;
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
+
+  // Organic Shoreline Boulders, Arched Palms, Ocean Lighthouse Islet, Pier & Bobbing Sailboat!
+  const { boat: coastalSailboat } = addCoastalDioramaDetails(scene, ISLAND_HALF, addStaticCollider);
+  const { motes: sunMotes, motePos, motePhases } = addStreetlampsAndFlora(scene, addStaticCollider);
 
   // Click-to-Drive Waypoint Target Ripple Ring
   const waypointGroup = new THREE.Group();
@@ -639,14 +555,14 @@ export function createMiniWorld(
   plazaDecal.receiveShadow = true;
   scene.add(plazaDecal);
 
-  // Cardinal Road Avenues + Always-Upright Crisp Road Label Decals
-  const sharedRoadTex = createRoadStripTexture();
+  // Cardinal Travertine Cobblestone Road Avenues + Always-Upright Crisp Road Label Decals
+  const sharedRoadTex = createCobbleRoadTexture();
   function addRoadStrip(x, z, w, len, rotZ, label, lx, lz) {
     const road = new THREE.Mesh(
       new THREE.PlaneGeometry(w, len),
       new THREE.MeshStandardMaterial({
         map: sharedRoadTex,
-        roughness: 0.88,
+        roughness: 0.86,
         metalness: 0.0,
         polygonOffset: true,
         polygonOffsetFactor: -1,
@@ -678,9 +594,10 @@ export function createMiniWorld(
   addRoadStrip(-14.8, 1.4, 4.8, 15.6, -Math.PI / 2, '← ABOUT', -11.8, 1.4);
   addRoadStrip(0.2, 14.8, 5.0, 14.2, 0, '22 REPOS ↓', 0.2, 11.2);
 
+  const courtTex = createCourtStoneTexture();
   const courtMat = new THREE.MeshStandardMaterial({
-    color: '#f6d5b2',
-    roughness: 0.9,
+    map: courtTex,
+    roughness: 0.88,
     metalness: 0.0,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -732,8 +649,23 @@ export function createMiniWorld(
   builtLetters.forEach((m) => {
     m.position.x -= totalNameW * 0.5;
   });
-  nameGroup.position.set(-0.2, 0, -2.05);
+  nameGroup.position.set(-0.2, 0.28, -2.05);
   nameGroup.rotation.y = 0.06;
+
+  // Sculpted Travertine Monument Plinth + Brass Trim beneath "IRHAM"
+  const namePlinth = new THREE.Mesh(
+    new RoundedBoxGeometry(totalNameW + 1.5, 0.34, 1.68, 3, 0.08),
+    new THREE.MeshStandardMaterial({ color: '#f6ede0', roughness: 0.48 }),
+  );
+  namePlinth.position.set(0, -0.1, 0.32);
+  namePlinth.castShadow = true;
+  namePlinth.receiveShadow = true;
+  const nameBrassLine = new THREE.Mesh(
+    new THREE.BoxGeometry(totalNameW + 1.54, 0.055, 1.72),
+    new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.28, metalness: 0.72 }),
+  );
+  nameBrassLine.position.set(0, 0.04, 0.32);
+  nameGroup.add(namePlinth, nameBrassLine);
   scene.add(nameGroup);
 
   for (let cx = -4.2; cx <= 4.0; cx += 2.05) {
@@ -992,41 +924,69 @@ export function createMiniWorld(
     const bh = 3.9;
     const liftY = 1.25;
 
+    // Stepped Travertine Architectural Plinth Base under Billboard
+    const bPlinth = new THREE.Mesh(
+      new RoundedBoxGeometry(bw * 0.88, 0.28, 1.15, 2, 0.06),
+      new THREE.MeshStandardMaterial({ color: '#f4ebdc', roughness: 0.56 }),
+    );
+    bPlinth.position.set(0, 0.14, -0.05);
+    bPlinth.castShadow = true;
+    bPlinth.receiveShadow = true;
+    boardGroup.add(bPlinth);
+
     for (const lx of [-bw * 0.34, bw * 0.34]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, liftY + 0.4, 12), steelMat);
-      leg.position.set(lx, (liftY + 0.4) * 0.5, -0.05);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, liftY + 0.32, 12), steelMat);
+      leg.position.set(lx, (liftY + 0.5) * 0.5, -0.05);
       leg.castShadow = true;
       boardGroup.add(leg);
 
-      const foot = new THREE.Mesh(new RoundedBoxGeometry(0.75, 0.26, 0.75, 2, 0.05), footingMat);
-      foot.position.set(lx, 0.13, -0.05);
-      foot.castShadow = true;
-      foot.receiveShadow = true;
-      boardGroup.add(foot);
+      // Angled architectural A-frame brace struts
+      const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.25, 8), steelMat);
+      brace.position.set(lx, 0.72, -0.45);
+      brace.rotation.x = -0.52;
+      boardGroup.add(brace);
     }
 
-    const housing = new THREE.Mesh(new RoundedBoxGeometry(bw, bh, 0.38, 3, 0.08), frameWhiteMat);
+    const housing = new THREE.Mesh(
+      new RoundedBoxGeometry(bw, bh, 0.4, 3, 0.08),
+      new THREE.MeshStandardMaterial({ color: '#1e2430', roughness: 0.34, metalness: 0.42 }),
+    );
     housing.position.set(0, liftY + bh * 0.5, 0);
     housing.castShadow = true;
     housing.receiveShadow = true;
     boardGroup.add(housing);
 
-    const topCap = new THREE.Mesh(
-      new RoundedBoxGeometry(bw + 0.08, 0.18, 0.46, 2, 0.05),
-      new THREE.MeshStandardMaterial({ color: slot.accent, roughness: 0.35 }),
+    const innerTrim = new THREE.Mesh(
+      new RoundedBoxGeometry(bw - 0.18, bh - 0.18, 0.42, 2, 0.05),
+      frameWhiteMat,
     );
-    topCap.position.set(0, liftY + bh + 0.04, 0.02);
+    innerTrim.position.set(0, liftY + bh * 0.5, 0.01);
+    boardGroup.add(innerTrim);
+
+    const topCap = new THREE.Mesh(
+      new RoundedBoxGeometry(bw + 0.14, 0.2, 0.52, 2, 0.05),
+      new THREE.MeshStandardMaterial({ color: slot.accent, roughness: 0.3, metalness: 0.22 }),
+    );
+    topCap.position.set(0, liftY + bh + 0.05, 0.04);
     topCap.castShadow = true;
     boardGroup.add(topCap);
 
-    const screenW = bw - 0.38;
-    const screenH = bh - 1.05;
+    // Warm LED Gallery Light Bar beneath Top Canopy!
+    const ledStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(bw - 0.8, 0.055, 0.08),
+      new THREE.MeshStandardMaterial({ color: '#fef9c3', emissive: '#fef08a', emissiveIntensity: 1.85 }),
+    );
+    ledStrip.position.set(0, liftY + bh - 0.05, 0.32);
+    boardGroup.add(ledStrip);
+
+    const screenW = bw - 0.44;
+    const screenH = bh - 1.08;
     const screenMat = new THREE.MeshBasicMaterial({
       map: loadCoverTexture(proj.image, screenW / screenH),
       toneMapped: false,
     });
     const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(screenW, screenH), screenMat);
-    screenMesh.position.set(0, liftY + bh * 0.5 + 0.34, 0.205);
+    screenMesh.position.set(0, liftY + bh * 0.5 + 0.34, 0.235);
     boardGroup.add(screenMesh);
 
     const plateMesh = new THREE.Mesh(
@@ -1036,7 +996,7 @@ export function createMiniWorld(
         toneMapped: false,
       }),
     );
-    plateMesh.position.set(0, liftY + 0.56, 0.205);
+    plateMesh.position.set(0, liftY + 0.56, 0.235);
     boardGroup.add(plateMesh);
 
     for (const fx of [-1.6, 1.6]) {
@@ -1128,24 +1088,50 @@ export function createMiniWorld(
     const tg = new THREE.Group();
     tg.position.set(tc.x, 0, tc.z);
 
-    const plinth = new THREE.Mesh(
-      new RoundedBoxGeometry(2.6, 0.46, 2.6, 3, 0.08),
-      new THREE.MeshStandardMaterial({ color: '#fff8ef', roughness: 0.5 }),
+    // Sculpted Two-Tier Octagonal Marble & Slate Monument Pedestal
+    const plinthLow = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.65, 1.82, 0.28, 8),
+      new THREE.MeshStandardMaterial({ color: '#f5ecdf', roughness: 0.52 }),
     );
-    plinth.position.y = 0.23;
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
-    tg.add(plinth);
+    plinthLow.position.y = 0.14;
+    plinthLow.castShadow = true;
+    plinthLow.receiveShadow = true;
+    const plinthTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.25, 1.38, 0.32, 8),
+      new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.38, metalness: 0.45 }),
+    );
+    plinthTop.position.y = 0.42;
+    plinthTop.castShadow = true;
+    tg.add(plinthLow, plinthTop);
 
-    const colMat = new THREE.MeshStandardMaterial({ color: tc.color, roughness: 0.32, metalness: 0.18 });
-    const col = new THREE.Mesh(new RoundedBoxGeometry(1.45, tc.h, 1.45, 3, 0.14), colMat);
-    col.position.y = 0.46 + tc.h * 0.5;
+    const colMat = new THREE.MeshPhysicalMaterial({
+      color: tc.color,
+      roughness: 0.25,
+      metalness: 0.28,
+      clearcoat: 0.65,
+    });
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.92, tc.h, 8), colMat);
+    col.position.y = 0.58 + tc.h * 0.5;
     col.castShadow = true;
     col.receiveShadow = true;
     col.userData.pad = skillsPad;
     col.userData.hoverTitle = `Buka Domain: ${tc.name}`;
     clickableMeshes.push(col);
     tg.add(col);
+
+    // Glowing Energy Collar Rings crowning the Monument Column
+    const glowMat = new THREE.MeshStandardMaterial({
+      color: tc.color,
+      emissive: tc.color,
+      emissiveIntensity: 1.4,
+      roughness: 0.2,
+    });
+    const capRing = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.08, 10, 24), glowMat);
+    capRing.rotation.x = Math.PI / 2;
+    capRing.position.y = 0.58 + tc.h;
+    const capSlate = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.82, 0.22, 8), steelMat);
+    capSlate.position.y = 0.58 + tc.h + 0.1;
+    tg.add(capRing, capSlate);
 
     const topper = new THREE.Group();
     topper.position.y = 0.46 + tc.h + 1.05;
@@ -1177,54 +1163,110 @@ export function createMiniWorld(
 
     const plaque = new THREE.Mesh(
       new THREE.PlaneGeometry(2.1, 0.56),
-      new THREE.MeshBasicMaterial({ map: createSignPlankTexture(tc.name, '#18181b', tc.color) }),
+      new THREE.MeshBasicMaterial({ map: createSignPlankTexture(tc.name, '#18181b', tc.color), toneMapped: false }),
     );
-    plaque.position.set(0, 1.15, 0.76);
+    plaque.position.set(0, 1.32, 0.98);
     tg.add(plaque);
 
     scene.add(tg);
     addStaticCollider(tc.x, tc.z, 1.65);
   });
 
-  // Animated Terracotta Windmill on Scenic North-East Ridge
+  // Animated Mediterranean Stone & Timber Coastal Windmill on North-East Ridge
   const windmill = new THREE.Group();
   windmill.position.set(20.2, 0, -14.5);
   windmill.rotation.y = -0.45;
-  const wmTower = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.85, 1.45, 5.6, 8),
-    new THREE.MeshStandardMaterial({ color: '#fff8ef', roughness: 0.6 }),
-  );
-  wmTower.position.y = 2.8;
+
+  const wmTimberMat = new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.8 });
+  const wmStoneMat = new THREE.MeshStandardMaterial({ color: '#f5ebdc', roughness: 0.74 });
+  const wmShingleMat = new THREE.MeshStandardMaterial({
+    map: createRoofShingleTexture('#c85a32', '#953a1d'),
+    roughness: 0.62,
+  });
+  const wmSailClothMat = new THREE.MeshStandardMaterial({
+    color: '#fffbf0',
+    roughness: 0.65,
+    side: THREE.DoubleSide,
+  });
+
+  // Stepped circular stone foundation plinth
+  const wmPlinth = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.35, 0.45, 14), wmStoneMat);
+  wmPlinth.position.y = 0.22;
+  wmPlinth.castShadow = true;
+  wmPlinth.receiveShadow = true;
+
+  const wmTower = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.62, 5.7, 14), wmStoneMat);
+  wmTower.position.y = 3.15;
   wmTower.castShadow = true;
   wmTower.receiveShadow = true;
-  const wmRoof = new THREE.Mesh(
-    new THREE.ConeGeometry(1.12, 1.25, 8),
-    new THREE.MeshStandardMaterial({ color: '#de6b40', roughness: 0.55 }),
+
+  // Decorative dark timber reinforcement bands & arched wooden doorway
+  const wmBandLow = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.46, 0.16, 14), wmTimberMat);
+  wmBandLow.position.y = 2.05;
+  const wmBandHigh = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.2, 0.16, 14), wmTimberMat);
+  wmBandHigh.position.y = 4.3;
+
+  const wmDoorFrame = new THREE.Mesh(new RoundedBoxGeometry(0.86, 1.42, 0.28, 2, 0.06), wmTimberMat);
+  wmDoorFrame.position.set(0, 1.12, 1.46);
+  const wmDoorWarm = new THREE.Mesh(
+    new RoundedBoxGeometry(0.62, 1.2, 0.12, 2, 0.04),
+    new THREE.MeshStandardMaterial({ color: '#92400e', roughness: 0.7 }),
   );
-  wmRoof.position.y = 6.2;
+  wmDoorWarm.position.set(0, 1.1, 1.56);
+
+  // Circular timber observation balcony & wooden posts
+  const wmBalcony = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 1.62, 0.18, 16), wmTimberMat);
+  wmBalcony.position.y = 2.88;
+  wmBalcony.castShadow = true;
+  const wmRail = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.055, 8, 24), wmTimberMat);
+  wmRail.rotation.x = Math.PI / 2;
+  wmRail.position.y = 3.45;
+  for (let p = 0; p < 8; p++) {
+    const ang = (p / 8) * Math.PI * 2;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.58, 6), wmTimberMat);
+    post.position.set(Math.cos(ang) * 1.6, 3.18, Math.sin(ang) * 1.6);
+    windmill.add(post);
+  }
+
+  // Conical terracotta shingle roof + brass spire
+  const wmRoof = new THREE.Mesh(new THREE.ConeGeometry(1.38, 1.65, 14), wmShingleMat);
+  wmRoof.position.y = 6.75;
   wmRoof.castShadow = true;
+  const wmFinial = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.8, roughness: 0.25 }));
+  wmFinial.position.y = 7.62;
+
+  // Detailed wooden-lattice + stretched cream canvas windmill sails!
   const wmRotor = new THREE.Group();
-  wmRotor.position.set(0, 4.9, 0.96);
+  wmRotor.position.set(0, 5.18, 1.15);
+  const wmAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.55, 10), wmTimberMat);
+  wmAxle.rotation.x = Math.PI / 2;
   const wmHub = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), steelMat);
-  wmRotor.add(wmHub);
+  wmHub.position.z = 0.22;
+  wmRotor.add(wmAxle, wmHub);
   for (let b = 0; b < 4; b++) {
     const bladePivot = new THREE.Group();
     bladePivot.rotation.z = (b * Math.PI) / 2;
-    const blade = new THREE.Mesh(
-      new RoundedBoxGeometry(0.42, 2.5, 0.08, 2, 0.02),
-      new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.45 }),
-    );
-    blade.position.y = 1.4;
-    blade.castShadow = true;
-    bladePivot.add(blade);
+    const spar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.95, 0.1), wmTimberMat);
+    spar.position.set(0, 1.48, 0.22);
+    spar.castShadow = true;
+    const sailCloth = new THREE.Mesh(new THREE.BoxGeometry(0.58, 2.2, 0.03), wmSailClothMat);
+    sailCloth.position.set(0.32, 1.68, 0.24);
+    sailCloth.rotation.y = 0.14;
+    sailCloth.castShadow = true;
+    bladePivot.add(spar, sailCloth);
+    for (let r = 0; r < 5; r++) {
+      const rung = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.045, 0.05), wmTimberMat);
+      rung.position.set(0.32, 0.72 + r * 0.46, 0.22);
+      bladePivot.add(rung);
+    }
     wmRotor.add(bladePivot);
   }
-  windmill.add(wmTower, wmRoof, wmRotor);
+  windmill.add(wmPlinth, wmTower, wmBandLow, wmBandHigh, wmDoorFrame, wmDoorWarm, wmBalcony, wmRail, wmRoof, wmFinial, wmRotor);
   scene.add(windmill);
-  addStaticCollider(20.2, -14.5, 1.65);
+  addStaticCollider(20.2, -14.5, 2.25);
 
   // =========================================================================
-  // 7. WEST ZONE — ABOUT & SMKN 11 BANDUNG STUDIO PAVILION
+  // 7. WEST ZONE — ABOUT & SMKN 11 BANDUNG MODERN ARCHITECT'S STUDIO VILLA
   // =========================================================================
   const aboutPad = createInteractivePad({
     id: 'zone-about',
@@ -1247,11 +1289,24 @@ export function createMiniWorld(
   studioGroup.position.set(-26.4, 0, 1.2);
   studioGroup.rotation.y = 0.25;
 
-  const studioWalls = new THREE.Mesh(
-    new RoundedBoxGeometry(6.2, 3.4, 4.6, 3, 0.14),
-    new THREE.MeshStandardMaterial({ color: '#fff8ef', roughness: 0.55 }),
-  );
-  studioWalls.position.y = 1.7;
+  const villaWoodMat = new THREE.MeshStandardMaterial({ map: createWoodPlankTexture('#a06942', '#7c4c2b'), roughness: 0.74 });
+  const villaStuccoMat = new THREE.MeshStandardMaterial({ color: '#fdf8f0', roughness: 0.62 });
+  const villaTrimMat = new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.38, metalness: 0.48 });
+
+  // Stepped Stone Terrace Foundation + Entrance Steps
+  const studioTerrace = new THREE.Mesh(new RoundedBoxGeometry(7.6, 0.34, 6.2, 3, 0.07), wmStoneMat);
+  studioTerrace.position.set(0, 0.17, 0.25);
+  studioTerrace.castShadow = true;
+  studioTerrace.receiveShadow = true;
+  studioGroup.add(studioTerrace);
+
+  const studioStep = new THREE.Mesh(new RoundedBoxGeometry(2.2, 0.16, 0.75, 2, 0.04), wmStoneMat);
+  studioStep.position.set(-1.6, 0.08, 3.55);
+  studioGroup.add(studioStep);
+
+  // Main Stucco Villa Volume + Warm Timber Accent Wing
+  const studioWalls = new THREE.Mesh(new RoundedBoxGeometry(6.4, 3.45, 4.7, 3, 0.12), villaStuccoMat);
+  studioWalls.position.y = 2.02;
   studioWalls.castShadow = true;
   studioWalls.receiveShadow = true;
   studioWalls.userData.pad = aboutPad;
@@ -1259,51 +1314,95 @@ export function createMiniWorld(
   clickableMeshes.push(studioWalls);
   studioGroup.add(studioWalls);
 
-  const roof = new THREE.Mesh(
-    new RoundedBoxGeometry(6.9, 0.42, 5.3, 3, 0.1),
-    new THREE.MeshStandardMaterial({ color: '#d96b43', roughness: 0.62 }),
-  );
-  roof.position.set(0, 3.62, 0);
-  roof.rotation.z = -0.07;
+  // Vertical Architectural Wood Louver Slats on Left Facade
+  for (let l = 0; l < 6; l++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.11, 3.2, 0.18), villaWoodMat);
+    slat.position.set(-3.02 + l * 0.24, 2.02, 2.38);
+    slat.castShadow = true;
+    studioGroup.add(slat);
+  }
+
+  // Pitched Terracotta Shingle Roof + Exposed Timber Pergola Rafters
+  const roof = new THREE.Mesh(new RoundedBoxGeometry(7.35, 0.38, 5.75, 3, 0.09), wmShingleMat);
+  roof.position.set(0, 3.92, 0.05);
+  roof.rotation.z = -0.085;
   roof.castShadow = true;
+  roof.receiveShadow = true;
   studioGroup.add(roof);
 
+  const roofFascia = new THREE.Mesh(new RoundedBoxGeometry(7.42, 0.14, 5.82, 2, 0.03), villaTrimMat);
+  roofFascia.position.set(0, 3.74, 0.05);
+  roofFascia.rotation.z = -0.085;
+  studioGroup.add(roofFascia);
+
+  // Front Timber Pergola Beams extending over entrance!
+  for (let r = -2.6; r <= 2.6; r += 1.04) {
+    const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1.35), villaWoodMat);
+    rafter.position.set(r, 3.48, 2.72);
+    rafter.castShadow = true;
+    studioGroup.add(rafter);
+  }
+
+  // Recessed Panoramic Illuminated Developer Studio Window (Dual Code Monitors inside!)
+  const winFrame = new THREE.Mesh(new RoundedBoxGeometry(3.25, 1.72, 0.22, 2, 0.04), villaTrimMat);
+  winFrame.position.set(1.22, 2.06, 2.34);
+  studioGroup.add(winFrame);
+
   const studioWin = new THREE.Mesh(
-    new RoundedBoxGeometry(2.8, 1.45, 0.12, 2, 0.04),
-    new THREE.MeshStandardMaterial({
-      color: '#fef08a',
-      emissive: '#f59e0b',
-      emissiveIntensity: 0.65,
-      roughness: 0.2,
-    }),
+    new THREE.PlaneGeometry(3.0, 1.48),
+    new THREE.MeshBasicMaterial({ map: createStudioWindowTexture(), toneMapped: false }),
   );
-  studioWin.position.set(1.2, 1.75, 2.3);
+  studioWin.position.set(1.22, 2.06, 2.46);
+  studioWin.userData.pad = aboutPad;
+  studioWin.userData.hoverTitle = 'Buka Profil & SMKN 11 Bandung';
+  clickableMeshes.push(studioWin);
   studioGroup.add(studioWin);
 
-  const door = new THREE.Mesh(
-    new RoundedBoxGeometry(1.1, 2.1, 0.12, 2, 0.04),
-    new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.45 }),
+  // Crafted Timber Entrance Door + Brass Handle + Warm Porch Sconce Lantern
+  const doorFrame = new THREE.Mesh(new RoundedBoxGeometry(1.36, 2.34, 0.2, 2, 0.04), villaTrimMat);
+  doorFrame.position.set(-1.55, 1.5, 2.34);
+  const door = new THREE.Mesh(new RoundedBoxGeometry(1.12, 2.16, 0.12, 2, 0.04), villaWoodMat);
+  door.position.set(-1.55, 1.48, 2.42);
+  const handle = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.85, roughness: 0.2 }));
+  handle.position.set(-1.16, 1.42, 2.5);
+  const porchLamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 10, 10),
+    new THREE.MeshStandardMaterial({ color: '#fef9c3', emissive: '#fbbf24', emissiveIntensity: 1.9 }),
   );
-  door.position.set(-1.6, 1.05, 2.3);
-  studioGroup.add(door);
+  porchLamp.position.set(-0.68, 2.45, 2.46);
+  studioGroup.add(doorFrame, door, handle, porchLamp);
 
+  // Manicured Planter Box with Shrubs along the Villa Window
+  const planterBox = new THREE.Mesh(new RoundedBoxGeometry(3.15, 0.44, 0.62, 2, 0.05), new THREE.MeshStandardMaterial({ color: '#c87246', roughness: 0.78 }));
+  planterBox.position.set(1.22, 0.54, 2.78);
+  planterBox.castShadow = true;
+  studioGroup.add(planterBox);
+  const hedgeMat = new THREE.MeshStandardMaterial({ color: '#589c4d', roughness: 0.78 });
+  for (let h = -1.05; h <= 1.05; h += 0.7) {
+    const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.36, 1), hedgeMat);
+    bush.position.set(1.22 + h, 0.9, 2.78);
+    bush.castShadow = true;
+    studioGroup.add(bush);
+  }
+
+  // Rooftop Monolith Sign "SMKN 11 BANDUNG · RPL"
   const smkSign = new THREE.Mesh(
-    new RoundedBoxGeometry(4.8, 0.86, 0.2, 2, 0.05),
+    new RoundedBoxGeometry(5.1, 0.88, 0.24, 2, 0.05),
     [
       steelMat,
       steelMat,
       steelMat,
       steelMat,
-      new THREE.MeshBasicMaterial({ map: createSignPlankTexture('SMKN 11 BANDUNG · RPL', '#18181b', '#fbbf24') }),
+      new THREE.MeshBasicMaterial({ map: createSignPlankTexture('SMKN 11 BANDUNG · RPL', '#18181b', '#fbbf24'), toneMapped: false }),
       steelMat,
     ],
   );
-  smkSign.position.set(0, 4.35, 1.45);
+  smkSign.position.set(0, 4.74, 1.45);
   smkSign.castShadow = true;
   studioGroup.add(smkSign);
 
   const dishGroup = new THREE.Group();
-  dishGroup.position.set(-2.0, 4.1, -1.2);
+  dishGroup.position.set(-2.1, 4.5, -1.25);
   const dishStem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.7, 10), steelMat);
   const dishBowl = new THREE.Mesh(
     new THREE.ConeGeometry(0.65, 0.35, 16, 1, true),
@@ -1313,32 +1412,34 @@ export function createMiniWorld(
   dishBowl.rotation.z = -0.75;
   dishGroup.add(dishStem, dishBowl);
   studioGroup.add(dishGroup);
-  animatedOrnaments.push({ mesh: dishGroup, baseY: 4.1, phase: 0, spin: 0.7, noBob: true });
+  animatedOrnaments.push({ mesh: dishGroup, baseY: 4.5, phase: 0, spin: 0.7, noBob: true });
 
   const ghStand = new THREE.Group();
-  ghStand.position.set(4.5, 0, 2.1);
+  ghStand.position.set(4.85, 0, 2.1);
   ghStand.rotation.y = -0.35;
-  const ghFrame = new THREE.Mesh(new RoundedBoxGeometry(3.2, 2.15, 0.22, 2, 0.06), frameWhiteMat);
-  ghFrame.position.y = 1.65;
+  const ghPlinth = new THREE.Mesh(new RoundedBoxGeometry(2.2, 0.28, 0.9, 2, 0.05), wmStoneMat);
+  ghPlinth.position.y = 0.14;
+  const ghFrame = new THREE.Mesh(new RoundedBoxGeometry(3.25, 2.18, 0.22, 2, 0.06), villaTrimMat);
+  ghFrame.position.y = 1.75;
   ghFrame.castShadow = true;
   const ghImg = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.9, 1.85),
-    new THREE.MeshBasicMaterial({ map: loadCoverTexture('./images/projects/ss-starfollowme.png', 2.9 / 1.85), toneMapped: false }),
+    new THREE.PlaneGeometry(2.96, 1.88),
+    new THREE.MeshBasicMaterial({ map: loadCoverTexture('./images/projects/ss-starfollowme.png', 2.96 / 1.88), toneMapped: false }),
   );
-  ghImg.position.set(0, 1.65, 0.12);
+  ghImg.position.set(0, 1.75, 0.12);
   ghImg.userData.pad = aboutPad;
   ghImg.userData.hoverTitle = 'Buka Profil GitHub @starfollowme';
   clickableMeshes.push(ghImg);
-  const ghPost = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.85, 10), steelMat);
-  ghPost.position.y = 0.42;
-  ghStand.add(ghFrame, ghImg, ghPost);
+  const ghPost = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.9, 10), steelMat);
+  ghPost.position.y = 0.55;
+  ghStand.add(ghPlinth, ghFrame, ghImg, ghPost);
   studioGroup.add(ghStand);
 
   scene.add(studioGroup);
-  addStaticCollider(-26.4, 1.2, 3.6);
+  addStaticCollider(-26.4, 1.2, 3.85);
 
   // =========================================================================
-  // 8. SOUTH ZONE — 22-REPO GARAGE & CONTACT POSTBOX
+  // 8. SOUTH ZONE — 22-REPO CYBER-WORKSHOP GARAGE & HERITAGE CONTACT GAZEBO
   // =========================================================================
   const archivePad = createInteractivePad({
     id: 'zone-archive',
@@ -1360,11 +1461,16 @@ export function createMiniWorld(
   const garage = new THREE.Group();
   garage.position.set(-7.6, 0, 17.4);
 
+  const gApron = new THREE.Mesh(new RoundedBoxGeometry(7.2, 0.24, 5.4, 2, 0.06), wmStoneMat);
+  gApron.position.y = 0.12;
+  gApron.receiveShadow = true;
+  garage.add(gApron);
+
   const gBody = new THREE.Mesh(
-    new RoundedBoxGeometry(6.2, 3.3, 4.4, 3, 0.12),
-    new THREE.MeshStandardMaterial({ color: '#e8dccb', roughness: 0.6 }),
+    new RoundedBoxGeometry(6.3, 3.45, 4.5, 3, 0.12),
+    new THREE.MeshStandardMaterial({ color: '#f3eadc', roughness: 0.62 }),
   );
-  gBody.position.y = 1.65;
+  gBody.position.y = 1.94;
   gBody.castShadow = true;
   gBody.receiveShadow = true;
   gBody.userData.pad = archivePad;
@@ -1372,48 +1478,81 @@ export function createMiniWorld(
   clickableMeshes.push(gBody);
   garage.add(gBody);
 
-  const gRoof = new THREE.Mesh(
-    new RoundedBoxGeometry(6.7, 0.36, 4.9, 3, 0.08),
-    new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5 }),
-  );
-  gRoof.position.y = 3.45;
+  // Industrial Stepped Roof Parapet + Accent Stripe
+  const gRoof = new THREE.Mesh(new RoundedBoxGeometry(6.85, 0.42, 5.05, 3, 0.08), villaTrimMat);
+  gRoof.position.y = 3.72;
   gRoof.castShadow = true;
-  garage.add(gRoof);
+  const gNeonBar = new THREE.Mesh(
+    new THREE.BoxGeometry(6.4, 0.1, 0.12),
+    new THREE.MeshStandardMaterial({ color: '#a78bfa', emissive: '#8b5cf6', emissiveIntensity: 1.5 }),
+  );
+  gNeonBar.position.set(0, 3.55, 2.48);
+  garage.add(gRoof, gNeonBar);
 
+  // Recessed Steel Portal Frame + Corrugated Metal Roll-Up Shutter
+  const shutterFrame = new THREE.Mesh(new RoundedBoxGeometry(4.2, 2.55, 0.26, 2, 0.04), villaTrimMat);
+  shutterFrame.position.set(0, 1.48, 2.22);
   const shutter = new THREE.Mesh(
-    new RoundedBoxGeometry(3.8, 2.35, 0.14, 2, 0.03),
-    new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.45, metalness: 0.4 }),
+    new THREE.PlaneGeometry(3.84, 2.34),
+    new THREE.MeshStandardMaterial({ map: createCorrugatedShutterTexture(), roughness: 0.42, metalness: 0.55 }),
   );
-  shutter.position.set(0, 1.2, 2.2);
-  garage.add(shutter);
+  shutter.position.set(0, 1.46, 2.36);
+  garage.add(shutterFrame, shutter);
 
+  // Striped Workshop Cafe Awning + Steel Support Brackets
   const awning = new THREE.Mesh(
-    new RoundedBoxGeometry(4.4, 0.2, 1.0, 2, 0.04),
-    new THREE.MeshStandardMaterial({ color: '#8b5cf6', roughness: 0.45 }),
+    new RoundedBoxGeometry(4.65, 0.16, 1.25, 2, 0.04),
+    new THREE.MeshStandardMaterial({ map: createStripedAwningTexture('#7c3aed', '#fffaf4'), roughness: 0.52 }),
   );
-  awning.position.set(0, 2.68, 2.55);
-  awning.rotation.x = -0.25;
+  awning.position.set(0, 2.86, 2.75);
+  awning.rotation.x = -0.26;
   awning.castShadow = true;
   garage.add(awning);
+  for (const ax of [-2.15, 2.15]) {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.05, 6), steelMat);
+    rod.position.set(ax, 3.06, 2.66);
+    rod.rotation.x = -0.82;
+    garage.add(rod);
+  }
+
+  // Cozy Workshop Props outside Garage: Stacked Wooden Crates & Spare Tires!
+  const crateMat = new THREE.MeshStandardMaterial({ map: createWoodPlankTexture('#b67b4b', '#865229'), roughness: 0.78 });
+  const c1 = new THREE.Mesh(new RoundedBoxGeometry(0.75, 0.75, 0.75, 2, 0.04), crateMat);
+  c1.position.set(-2.65, 0.6, 2.58);
+  c1.castShadow = true;
+  const c2 = new THREE.Mesh(new RoundedBoxGeometry(0.58, 0.58, 0.58, 2, 0.04), crateMat);
+  c2.position.set(-2.62, 1.26, 2.54);
+  c2.rotation.y = 0.35;
+  c2.castShadow = true;
+  const spareTireMat = new THREE.MeshStandardMaterial({ color: '#1e2430', roughness: 0.85 });
+  for (let t = 0; t < 2; t++) {
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.13, 10, 18), spareTireMat);
+    tire.rotation.x = Math.PI / 2;
+    tire.position.set(2.65, 0.36 + t * 0.25, 2.58);
+    tire.castShadow = true;
+    garage.add(tire);
+  }
+  garage.add(c1, c2);
 
   const gSign = new THREE.Mesh(
-    new RoundedBoxGeometry(4.2, 0.85, 0.22, 2, 0.05),
+    new RoundedBoxGeometry(4.6, 0.88, 0.22, 2, 0.05),
     [
       steelMat,
       steelMat,
       steelMat,
       steelMat,
-      new THREE.MeshBasicMaterial({ map: createSignPlankTexture('22 REPO GARAGE', '#18181b', '#c4b5fd') }),
+      new THREE.MeshBasicMaterial({ map: createSignPlankTexture('22 REPO GARAGE', '#18181b', '#c4b5fd'), toneMapped: false }),
       steelMat,
     ],
   );
-  gSign.position.set(0, 4.12, 1.5);
+  gSign.position.set(0, 4.44, 1.65);
   gSign.castShadow = true;
   garage.add(gSign);
 
   scene.add(garage);
-  addStaticCollider(-7.6, 17.4, 3.4);
+  addStaticCollider(-7.6, 17.4, 3.6);
 
+  // ---- Heritage Contact Postbox Landmark + Cozy Timber Park Bench
   const contactPad = createInteractivePad({
     id: 'zone-contact',
     zone: 'contact',
@@ -1434,56 +1573,98 @@ export function createMiniWorld(
   const postbox = new THREE.Group();
   postbox.position.set(7.6, 0, 17.4);
 
-  const pbPedestal = new THREE.Mesh(
-    new RoundedBoxGeometry(2.8, 0.4, 2.8, 3, 0.08),
-    new THREE.MeshStandardMaterial({ color: '#fff8ef', roughness: 0.6 }),
-  );
-  pbPedestal.position.y = 0.2;
-  pbPedestal.castShadow = true;
-  pbPedestal.receiveShadow = true;
-  postbox.add(pbPedestal);
+  // Stepped Octagonal Stone Dais
+  const pbDais1 = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.45, 0.22, 8), wmStoneMat);
+  pbDais1.position.y = 0.11;
+  pbDais1.receiveShadow = true;
+  const pbDais2 = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.85, 0.24, 8), wmStoneMat);
+  pbDais2.position.y = 0.34;
+  pbDais2.castShadow = true;
+  pbDais2.receiveShadow = true;
+  postbox.add(pbDais1, pbDais2);
 
-  const pbPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 1.8, 16), steelMat);
-  pbPillar.position.y = 1.2;
+  const pbPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, 1.75, 16), villaTrimMat);
+  pbPillar.position.y = 1.28;
   pbPillar.castShadow = true;
-  postbox.add(pbPillar);
+  const pbCollar = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.055, 8, 20), new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.8, roughness: 0.25 }));
+  pbCollar.rotation.x = Math.PI / 2;
+  pbCollar.position.y = 2.05;
+  postbox.add(pbPillar, pbCollar);
 
-  const cobaltBoxMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.28, metalness: 0.24 });
-  const pbMain = new THREE.Mesh(new RoundedBoxGeometry(1.7, 1.3, 2.5, 4, 0.32), cobaltBoxMat);
-  pbMain.position.y = 2.65;
-  pbMain.castShadow = true;
-  pbMain.userData.pad = contactPad;
-  pbMain.userData.hoverTitle = 'Buka Kontak & Kirim Feedback Privat';
-  clickableMeshes.push(pbMain);
-  postbox.add(pbMain);
+  // True Sculpted Curved-Top Heritage Cobalt Mailbox (Box Body + Barrel Vaulted Top!)
+  const cobaltBoxMat = new THREE.MeshPhysicalMaterial({
+    color: '#2563eb',
+    roughness: 0.22,
+    metalness: 0.28,
+    clearcoat: 0.78,
+  });
+  const pbBaseBox = new THREE.Mesh(new RoundedBoxGeometry(1.62, 0.85, 2.38, 3, 0.1), cobaltBoxMat);
+  pbBaseBox.position.y = 2.48;
+  pbBaseBox.castShadow = true;
+  const pbVault = new THREE.Mesh(new THREE.CylinderGeometry(0.81, 0.81, 2.36, 20, 1, false, 0, Math.PI), cobaltBoxMat);
+  pbVault.rotation.z = Math.PI / 2;
+  pbVault.rotation.y = Math.PI / 2;
+  pbVault.position.y = 2.86;
+  pbVault.castShadow = true;
+  [pbBaseBox, pbVault].forEach((m) => {
+    m.userData.pad = contactPad;
+    m.userData.hoverTitle = 'Buka Kontak & Kirim Feedback Privat';
+    clickableMeshes.push(m);
+  });
+  postbox.add(pbBaseBox, pbVault);
 
-  const mailSlot = new THREE.Mesh(new RoundedBoxGeometry(1.12, 0.22, 0.14, 2, 0.04), frameWhiteMat);
-  mailSlot.position.set(0, 2.8, 1.24);
-  postbox.add(mailSlot);
+  // Brass Mail Slot Bezel + Front Letter Flap
+  const mailSlot = new THREE.Mesh(
+    new RoundedBoxGeometry(1.16, 0.24, 0.14, 2, 0.04),
+    new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.25, metalness: 0.82 }),
+  );
+  mailSlot.position.set(0, 2.94, 1.18);
+  const mailSlit = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 0.06), villaTrimMat);
+  mailSlit.position.set(0, 2.94, 1.24);
+  postbox.add(mailSlot, mailSlit);
 
   const flagPivot = new THREE.Group();
-  flagPivot.position.set(0.92, 2.55, 0.35);
+  flagPivot.position.set(0.86, 2.6, 0.35);
   const flagRod = new THREE.Mesh(
-    new THREE.BoxGeometry(0.1, 1.05, 0.1),
-    new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.4 }),
+    new THREE.BoxGeometry(0.09, 1.05, 0.09),
+    new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.36 }),
   );
   flagRod.position.y = 0.52;
   const flagTip = new THREE.Mesh(
-    new THREE.BoxGeometry(0.12, 0.36, 0.52),
-    new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.4 }),
+    new THREE.BoxGeometry(0.11, 0.36, 0.52),
+    new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.36 }),
   );
   flagTip.position.set(0, 0.92, 0.2);
   flagPivot.add(flagRod, flagTip);
   postbox.add(flagPivot);
 
   const envMesh = new THREE.Mesh(new RoundedBoxGeometry(1.2, 0.8, 0.12, 2, 0.03), frameWhiteMat);
-  envMesh.position.y = 4.3;
+  envMesh.position.y = 4.45;
   envMesh.castShadow = true;
   postbox.add(envMesh);
-  animatedOrnaments.push({ mesh: envMesh, baseY: 4.3, phase: 2.1, spin: 1.15 });
+  animatedOrnaments.push({ mesh: envMesh, baseY: 4.45, phase: 2.1, spin: 1.15 });
+
+  // Cozy Timber & Wrought-Iron Park Bench beside the Postbox!
+  const bench = new THREE.Group();
+  bench.position.set(3.25, 0, -0.4);
+  bench.rotation.y = -0.45;
+  const seatSlat = new THREE.Mesh(new RoundedBoxGeometry(1.9, 0.12, 0.58, 2, 0.03), villaWoodMat);
+  seatSlat.position.y = 0.52;
+  seatSlat.castShadow = true;
+  const backSlat = new THREE.Mesh(new RoundedBoxGeometry(1.9, 0.44, 0.1, 2, 0.03), villaWoodMat);
+  backSlat.position.set(0, 0.88, -0.26);
+  backSlat.rotation.x = -0.18;
+  backSlat.castShadow = true;
+  for (const bx of [-0.75, 0.75]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.52, 0.52), villaTrimMat);
+    leg.position.set(bx, 0.26, 0);
+    bench.add(leg);
+  }
+  bench.add(seatSlat, backSlat);
+  postbox.add(bench);
 
   scene.add(postbox);
-  addStaticCollider(7.6, 17.4, 1.85);
+  addStaticCollider(7.6, 17.4, 2.25);
 
   // =========================================================================
   // 8B. NORTH-WEST ZONE — "MUSEUM MEME +62" OPEN-AIR GOLD GALLERY PAVILION
@@ -1513,56 +1694,85 @@ export function createMiniWorld(
   museumGroup.position.set(museumOriginX, 0, museumOriginZ);
   museumGroup.rotation.y = museumRotY;
 
-  const marbleMat = new THREE.MeshStandardMaterial({ color: '#fffaf2', roughness: 0.42, metalness: 0.05 });
-  const antiqueGoldMat = new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.24, metalness: 0.78 });
-  const brightGoldMat = new THREE.MeshStandardMaterial({ color: '#fde047', roughness: 0.2, metalness: 0.84 });
+  const marbleMat = new THREE.MeshStandardMaterial({ color: '#fbf6ee', roughness: 0.36, metalness: 0.06 });
+  const marbleFloorMat = new THREE.MeshStandardMaterial({
+    map: createMarbleTileTexture(),
+    roughness: 0.34,
+    metalness: 0.08,
+  });
+  const antiqueGoldMat = new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.22, metalness: 0.82 });
+  const brightGoldMat = new THREE.MeshStandardMaterial({ color: '#fde047', roughness: 0.18, metalness: 0.88 });
   const velvetRedMat = new THREE.MeshStandardMaterial({ color: '#be123c', roughness: 0.72, metalness: 0.06 });
   const velvetDarkMat = new THREE.MeshStandardMaterial({ color: '#3b0712', roughness: 0.65 });
 
-  // Grand Marble Exhibition Terrace + Gold Trim + Red Velvet Carpet Runner
-  const terraceBase = new THREE.Mesh(new RoundedBoxGeometry(20.6, 0.18, 12.6, 3, 0.06), marbleMat);
-  terraceBase.position.set(0.3, 0.08, 0.7);
+  // Grand Veined Marble Exhibition Amphitheater + 2-Step Classical Front Stairs + Red Velvet Runner
+  const terraceBase = new THREE.Mesh(new RoundedBoxGeometry(20.6, 0.22, 12.6, 3, 0.06), marbleFloorMat);
+  terraceBase.position.set(0.3, 0.1, 0.7);
   terraceBase.receiveShadow = true;
   museumGroup.add(terraceBase);
 
+  const stairStep = new THREE.Mesh(new RoundedBoxGeometry(4.4, 0.12, 0.68, 2, 0.04), marbleMat);
+  stairStep.position.set(0, 0.06, 7.05);
+  stairStep.receiveShadow = true;
+  museumGroup.add(stairStep);
+
   const carpetRunner = new THREE.Mesh(
-    new PlaneGeometryCompat(3.5, 10.8),
+    new PlaneGeometryCompat(3.5, 11.4),
     velvetRedMat,
   );
   function PlaneGeometryCompat(w, d) {
     return new THREE.BoxGeometry(w, 0.04, d);
   }
-  carpetRunner.position.set(0, 0.18, 1.85);
+  carpetRunner.position.set(0, 0.22, 2.0);
   carpetRunner.receiveShadow = true;
   museumGroup.add(carpetRunner);
 
   for (const trimX of [-1.82, 1.82]) {
-    const carpetGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.045, 10.8), antiqueGoldMat);
-    carpetGoldTrim.position.set(trimX, 0.185, 1.85);
+    const carpetGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.045, 11.4), antiqueGoldMat);
+    carpetGoldTrim.position.set(trimX, 0.225, 2.0);
     museumGroup.add(carpetGoldTrim);
   }
 
-  // Classical Museum Marquee Archway Crown above the 3 Hero Masterpieces
-  for (const colX of [-5.25, 5.25]) {
-    const colBase = new THREE.Mesh(new RoundedBoxGeometry(0.86, 0.42, 0.86, 2, 0.06), marbleMat);
-    colBase.position.set(colX, 0.32, -2.15);
-    colBase.castShadow = true;
-    museumGroup.add(colBase);
-
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.55, 16), marbleMat);
-    pillar.position.set(colX, 2.68, -2.15);
-    pillar.castShadow = true;
-    museumGroup.add(pillar);
-
-    const goldRing = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16), antiqueGoldMat);
-    goldRing.position.set(colX, 4.92, -2.15);
-    museumGroup.add(goldRing);
+  // Sculpted Terracotta Classical Garden Urns with Cypress Shrubs flanking the Red Carpet!
+  const urnMat = new THREE.MeshStandardMaterial({ color: '#c87246', roughness: 0.68 });
+  const urnLeafMat = new THREE.MeshStandardMaterial({ color: '#4c8b4f', roughness: 0.75 });
+  for (const ux of [-2.85, 2.85]) {
+    const urnBase = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 0.62, 12), urnMat);
+    urnBase.position.set(ux, 0.52, 6.25);
+    urnBase.castShadow = true;
+    const urnRim = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.06, 8, 16), antiqueGoldMat);
+    urnRim.rotation.x = Math.PI / 2;
+    urnRim.position.set(ux, 0.82, 6.25);
+    const urnBush = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.15, 9), urnLeafMat);
+    urnBush.position.set(ux, 1.38, 6.25);
+    urnBush.castShadow = true;
+    museumGroup.add(urnBase, urnRim, urnBush);
   }
 
-  const archBeam = new THREE.Mesh(new RoundedBoxGeometry(11.6, 0.4, 0.62, 3, 0.08), marbleMat);
-  archBeam.position.set(0, 5.18, -2.15);
+  // Classical Fluted Beaux-Arts Columns & Pediment Cornice above the 3 Hero Masterpieces
+  for (const colX of [-5.25, 5.25]) {
+    const colPlinth = new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.36, 1.02, 2, 0.06), marbleMat);
+    colPlinth.position.set(colX, 0.36, -2.15);
+    colPlinth.castShadow = true;
+    const colCollar = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 8, 16), antiqueGoldMat);
+    colCollar.rotation.x = Math.PI / 2;
+    colCollar.position.set(colX, 0.56, -2.15);
+
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 4.45, 16), marbleMat);
+    pillar.position.set(colX, 2.75, -2.15);
+    pillar.castShadow = true;
+
+    const capital = new THREE.Mesh(new RoundedBoxGeometry(0.78, 0.24, 0.78, 2, 0.05), antiqueGoldMat);
+    capital.position.set(colX, 5.0, -2.15);
+    museumGroup.add(colPlinth, colCollar, pillar, capital);
+  }
+
+  const archBeam = new THREE.Mesh(new RoundedBoxGeometry(11.8, 0.38, 0.74, 3, 0.07), marbleMat);
+  archBeam.position.set(0, 5.22, -2.15);
   archBeam.castShadow = true;
-  museumGroup.add(archBeam);
+  const corniceGold = new THREE.Mesh(new RoundedBoxGeometry(12.1, 0.14, 0.86, 2, 0.04), antiqueGoldMat);
+  corniceGold.position.set(0, 5.44, -2.15);
+  museumGroup.add(archBeam, corniceGold);
 
   const museumMarquee = new THREE.Mesh(
     new RoundedBoxGeometry(7.6, 0.88, 0.26, 2, 0.06),
@@ -1783,14 +1993,20 @@ export function createMiniWorld(
   scene.add(museumGroup);
 
   // =========================================================================
-  // 9. STYLIZED LOW-POLY TREES, ROCKS & ISLAND SHORELINE BOLLARDS
+  // 9. LUSH MULTI-SPECIES STYLIZED TREES (GHIBLI PINES, FLUFFY OAKS, CYPRESS)
   // =========================================================================
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#8a583b', roughness: 0.88 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#7c4d32', roughness: 0.88 });
   const foliagePalette = [
-    new THREE.MeshStandardMaterial({ color: '#6ea16e', roughness: 0.78 }),
-    new THREE.MeshStandardMaterial({ color: '#84b26b', roughness: 0.78 }),
-    new THREE.MeshStandardMaterial({ color: '#538264', roughness: 0.8 }),
-    new THREE.MeshStandardMaterial({ color: '#df8b46', roughness: 0.76 }),
+    new THREE.MeshStandardMaterial({ color: '#4d9654', roughness: 0.76 }), // Rich Mediterranean Pine
+    new THREE.MeshStandardMaterial({ color: '#6cb057', roughness: 0.76 }), // Sunlit Meadow Oak
+    new THREE.MeshStandardMaterial({ color: '#3b7b56', roughness: 0.78 }), // Deep Cypress Emerald
+    new THREE.MeshStandardMaterial({ color: '#e08b3e', roughness: 0.74 }), // Golden Autumn Accent
+  ];
+  const highlightFoliage = [
+    new THREE.MeshStandardMaterial({ color: '#65b265', roughness: 0.74 }),
+    new THREE.MeshStandardMaterial({ color: '#86c664', roughness: 0.74 }),
+    new THREE.MeshStandardMaterial({ color: '#4f966a', roughness: 0.76 }),
+    new THREE.MeshStandardMaterial({ color: '#f0a756', roughness: 0.72 }),
   ];
 
   function addStylizedTree(x, z, scale = 1, style = 0) {
@@ -1798,30 +2014,63 @@ export function createMiniWorld(
     g.position.set(x, 0, z);
     g.scale.setScalar(scale);
 
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.35, 8), trunkMat);
-    trunk.position.y = 0.67;
+    // Flared natural root trunk
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 1.55, 8), trunkMat);
+    trunk.position.y = 0.76;
     trunk.castShadow = true;
     trunk.receiveShadow = true;
     g.add(trunk);
 
-    const mat = foliagePalette[style % foliagePalette.length];
-    if (style % 2 === 0) {
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.18, 1.75, 7), mat);
+    const matMain = foliagePalette[style % foliagePalette.length];
+    const matHi = highlightFoliage[style % highlightFoliage.length];
+    const kind = style % 3;
+
+    if (kind === 0) {
+      // 3-Tier Scalloped Ghibli Pine Tree!
+      const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.36, 1.65, 8), matMain);
       c1.position.y = 1.95;
       c1.castShadow = true;
       c1.receiveShadow = true;
-      const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.86, 1.45, 7), mat);
-      c2.position.y = 2.95;
+      const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.06, 1.5, 8), matHi);
+      c2.position.y = 2.88;
+      c2.rotation.y = 0.4;
       c2.castShadow = true;
-      g.add(c1, c2);
+      const c3 = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.25, 8), matMain);
+      c3.position.y = 3.72;
+      c3.rotation.y = 0.8;
+      c3.castShadow = true;
+      g.add(c1, c2, c3);
+    } else if (kind === 1) {
+      // Lush 4-Puff Organic Sunlit Oak Canopy!
+      const puffs = [
+        [0, 2.38, 0, 1.05, matMain],
+        [-0.65, 2.02, 0.35, 0.74, matHi],
+        [0.64, 2.08, -0.25, 0.72, matMain],
+        [0.12, 2.88, 0.22, 0.68, matHi],
+      ];
+      puffs.forEach(([px, py, pz, pr, pm]) => {
+        const p = new THREE.Mesh(new THREE.IcosahedronGeometry(pr, 1), pm);
+        p.position.set(px, py, pz);
+        p.castShadow = true;
+        p.receiveShadow = true;
+        g.add(p);
+      });
     } else {
-      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1), mat);
-      crown.position.y = 2.15;
-      crown.scale.set(1.05, 1.15, 1.05);
-      crown.castShadow = true;
-      crown.receiveShadow = true;
-      g.add(crown);
+      // Tall Sculpted Mediterranean Cypress Tree!
+      const b1 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.76, 1), matMain);
+      b1.position.y = 1.9;
+      b1.scale.set(1.0, 1.45, 1.0);
+      b1.castShadow = true;
+      const b2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6, 1), matHi);
+      b2.position.y = 2.95;
+      b2.scale.set(0.95, 1.5, 0.95);
+      b2.castShadow = true;
+      const b3 = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.15, 7), matMain);
+      b3.position.y = 3.95;
+      b3.castShadow = true;
+      g.add(b1, b2, b3);
     }
+
     scene.add(g);
     addStaticCollider(x, z, 0.65 * scale);
   }
@@ -2072,6 +2321,55 @@ export function createMiniWorld(
   frontBumper.position.set(0, 0.48, -1.36);
   frontBumper.castShadow = true;
   chassisGroup.add(frontBumper);
+
+  // Sculpted Front Grille Bars, Wheel-Arch Fenders, Side Mirrors & Rear Spare Tire!
+  const grilleMesh = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.22, 0.08, 2, 0.02), darkMetalMat);
+  grilleMesh.position.set(0, 0.7, -1.32);
+  chassisGroup.add(grilleMesh);
+
+  for (const fx of [-0.9, 0.9]) {
+    for (const fz of [-0.84, 0.86]) {
+      const fender = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.14, 0.84, 2, 0.05), darkMetalMat);
+      fender.position.set(fx, 0.88, fz);
+      fender.castShadow = true;
+      chassisGroup.add(fender);
+    }
+    // Side wing mirrors
+    const mirror = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.13, 0.12, 2, 0.03), darkMetalMat);
+    mirror.position.set(fx * 0.92, 1.06, -0.35);
+    chassisGroup.add(mirror);
+  }
+
+  // Rear Tailgate-Mounted Spare Tire
+  const spareWheel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.32, 0.2, 14),
+    new THREE.MeshStandardMaterial({ color: '#1b1f29', roughness: 0.82 }),
+  );
+  spareWheel.rotation.x = Math.PI / 2;
+  spareWheel.position.set(0, 0.88, 1.42);
+  spareWheel.castShadow = true;
+  const spareHub = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15, 0.15, 0.22, 10),
+    new THREE.MeshStandardMaterial({ color: '#f8fafc', metalness: 0.65, roughness: 0.25 }),
+  );
+  spareHub.rotation.x = Math.PI / 2;
+  spareHub.position.set(0, 0.88, 1.42);
+  chassisGroup.add(spareWheel, spareHub);
+
+  // Roof-Mounted 4-Pod Glowing Off-Road LED Lightbar!
+  const lightbarHousing = new THREE.Mesh(new RoundedBoxGeometry(1.12, 0.12, 0.14, 2, 0.03), darkMetalMat);
+  lightbarHousing.position.set(0, 1.61, -0.3);
+  chassisGroup.add(lightbarHousing);
+  const ledPodMat = new THREE.MeshStandardMaterial({
+    color: '#fef9c3',
+    emissive: '#fef08a',
+    emissiveIntensity: 2.0,
+  });
+  for (const lx of [-0.39, -0.13, 0.13, 0.39]) {
+    const pod = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.06), ledPodMat);
+    pod.position.set(lx, 1.61, -0.36);
+    chassisGroup.add(pod);
+  }
 
   const rearBumper = new THREE.Mesh(new RoundedBoxGeometry(1.74, 0.22, 0.2, 2, 0.06), darkMetalMat);
   rearBumper.position.set(0, 0.48, 1.38);
@@ -3215,6 +3513,24 @@ export function createMiniWorld(
       }
       flagPivot.rotation.x = Math.sin(now * 2.6) * 0.22;
       wmRotor.rotation.z = -now * 0.95;
+
+      // Gently bob coastal sailboat on the turquoise ocean swell!
+      coastalSailboat.position.y = -0.45 + Math.sin(now * 1.45) * 0.12;
+      coastalSailboat.rotation.z = Math.sin(now * 1.15) * 0.075;
+      coastalSailboat.rotation.x = Math.cos(now * 0.95) * 0.05;
+
+      // Drift stylized clouds gently across the golden-hour sky
+      for (const cl of driftingClouds) {
+        cl.group.position.x += cl.speed * dt;
+        if (cl.group.position.x > 115) cl.group.position.x = -115;
+        cl.group.position.y = cl.baseY + Math.sin(now * 0.4 + cl.phase) * 0.35;
+      }
+
+      // Gently float golden sun motes above the sunlit meadow
+      for (let i = 0; i < motePhases.length; i++) {
+        motePos[i * 3 + 1] += Math.sin(now * 0.9 + motePhases[i]) * 0.004;
+      }
+      sunMotes.geometry.attributes.position.needsUpdate = true;
     }
 
     telemetryTimer += dt;
