@@ -55,6 +55,7 @@ const UI_TEXT = {
     warpAbout: 'Tentang',
     warpArchive: '22 Repo',
     warpContact: 'Kontak',
+    warpBoat: '⛵ Perahu',
     quickModeBtn: 'Mode Cepat',
     feedbackNavBtn: 'Feedback',
     currentZoneLabel: 'ZONA AKTIF',
@@ -65,7 +66,7 @@ const UI_TEXT = {
     steerEasy: 'Setir: Mudah',
     steerClassic: 'Setir: Klasik',
     joyLabel: 'GESER 360°',
-    hudTip: 'WASD/Panah ikut arah layar · 1–6 warp cepat · Klik tanah auto-jalan!',
+    hudTip: 'WASD/Panah ikut arah layar · 1–6 warp · B naik perahu · Klik tanah auto-jalan!',
     btnHornShort: 'BEEP!',
     btnResetShort: 'RESET',
     drawerBadge: 'MODE CEPAT HRD · RINGKASAN LENGKAP',
@@ -150,6 +151,7 @@ const UI_TEXT = {
     warpAbout: 'About',
     warpArchive: '22 Repos',
     warpContact: 'Contact',
+    warpBoat: '⛵ Boat',
     quickModeBtn: 'Quick View',
     feedbackNavBtn: 'Feedback',
     currentZoneLabel: 'ACTIVE ZONE',
@@ -160,7 +162,7 @@ const UI_TEXT = {
     steerEasy: 'Steer: Easy',
     steerClassic: 'Steer: Classic',
     joyLabel: 'DRAG 360°',
-    hudTip: 'WASD/Arrows follow screen direction · 1–6 quick warp · Click ground to auto-drive!',
+    hudTip: 'WASD/Arrows follow screen · 1–6 warp · B to board boat · Click ground to auto-drive!',
     btnHornShort: 'BEEP!',
     btnResetShort: 'RESET',
     drawerBadge: 'RECRUITER QUICK VIEW · FULL DIRECTORY',
@@ -333,7 +335,15 @@ const ACHIEVEMENTS = [
     desc: { id: 'Kunjungi seluruh 6 zona pulau', en: 'Visit all 6 zones across the island' },
     unlocked: false,
   },
+  {
+    id: 'sailor',
+    ico: '⛵',
+    title: { id: 'Penjelajah Samudra', en: 'Ocean Voyager' },
+    desc: { id: 'Kunjungi 5 pulau pakai perahu', en: 'Sail to all 5 ocean islands' },
+    unlocked: false,
+  },
 ];
+let islandsFound = 0;
 
 function showAchievementToast(ico, titleText, subText) {
   if (!achieveToast) return;
@@ -358,6 +368,7 @@ function renderAchievementsList() {
     let statusTxt = a.unlocked ? '✓' : '—';
     if (!a.unlocked && a.id === 'starhunter') statusTxt = `${starsCollected}/8`;
     if (!a.unlocked && a.id === 'explorer') statusTxt = `${visitedZones.size}/6`;
+    if (!a.unlocked && a.id === 'sailor') statusTxt = `${islandsFound}/5`;
     return `
       <div class="ach-row ${a.unlocked ? 'is-unlocked' : ''}">
         <span class="ach-ico" aria-hidden="true">${a.ico}</span>
@@ -423,6 +434,10 @@ function handleTriggerPad(pad) {
     openMemeModal(pad.payload);
   } else if (pad.type === 'drawer') {
     openQuickDrawer(ZONE_TO_DRAWER[pad.payload] || 'qv-projects');
+  } else if (pad.type === 'boat') {
+    world.boardBoat();
+  } else if (pad.type === 'disembark') {
+    world.leaveBoat();
   }
 }
 
@@ -434,19 +449,23 @@ world = createMiniWorld(worldCanvas, {
   featuredProjects: FEATURED_PROJECTS,
   memeGallery: MEME_GALLERY,
   reducedMotion: REDUCED,
-  onTelemetry({ kmh, boosting, zone, x, z }) {
+  onTelemetry({ kmh, boosting, zone, island, x, z }) {
     hudSpeed.textContent = String(kmh);
     const pct = Math.min(100, Math.round((kmh / (boosting ? 118 : 82)) * 100));
     hudTurboFill.style.width = `${pct}%`;
     activeZoneKey = zone;
-    const zInfo = ZONE_WARPS[zone] || ZONE_WARPS.spawn;
-    hudZone.textContent = zInfo.label[lang];
+    if (zone === 'ocean') {
+      hudZone.textContent = `🌊 ${island ? island[lang] : lang === 'id' ? 'Samudra Lepas' : 'Open Sea'}`;
+    } else {
+      const zInfo = ZONE_WARPS[zone] || ZONE_WARPS.spawn;
+      hudZone.textContent = zInfo.label[lang];
+    }
 
     // Smooth RPM-tracked Web Audio engine purr (silent when idle/paused/photo mode)
     updateEngineSound(kmh, !isAnyOverlayOpen() && !photoModeActive);
 
     // Track visited exploration zones for Achievements
-    if (zone && zone !== 'spawn' && !visitedZones.has(zone)) {
+    if (zone && zone !== 'spawn' && zone !== 'ocean' && zone !== 'dock' && !visitedZones.has(zone)) {
       visitedZones.add(zone);
       if (zone === 'memes') unlockAchievement('memecurator');
       if (visitedZones.size >= 6) unlockAchievement('explorer');
@@ -454,13 +473,15 @@ world = createMiniWorld(worldCanvas, {
     }
 
     warpButtons.forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.warp === zone);
+      const isActive = b.dataset.warp === zone || (b.dataset.warp === 'dock' && zone === 'ocean');
+      b.classList.toggle('is-active', isActive);
     });
 
-    // Update live car dot on Mini-Map Radar
+    // Update live car/boat dot on Mini-Map Radar (zooms out cleanly to archipelago range while sailing!)
     if (mmCar) {
-      const mx = 50 + (x / ISLAND_HALF) * 42;
-      const mz = 50 + (z / ISLAND_HALF) * 42;
+      const span = zone === 'ocean' ? 168 : ISLAND_HALF;
+      const mx = 50 + (x / span) * 42;
+      const mz = 50 + (z / span) * 42;
       mmCar.style.left = `${Math.max(8, Math.min(92, mx))}%`;
       mmCar.style.top = `${Math.max(8, Math.min(92, mz))}%`;
     }
@@ -511,6 +532,31 @@ world = createMiniWorld(worldCanvas, {
   },
   onSpeedPeak() {
     unlockAchievement('speedster');
+  },
+  onIslandVisited({ name, icon, count, total }) {
+    islandsFound = count;
+    renderAchievementsList();
+    if (count >= total) {
+      unlockAchievement('sailor');
+    } else {
+      showAchievementToast(
+        icon,
+        lang === 'id' ? `${name.id} ditemukan! (${count}/${total})` : `${name.en} discovered! (${count}/${total})`,
+        lang === 'id' ? 'Terus berlayar ke pulau berikutnya ⛵' : 'Keep sailing to the next island ⛵',
+      );
+    }
+  },
+  onVehicleChange(mode) {
+    document.body.classList.toggle('is-boat-mode', mode === 'boat');
+    if (mode === 'boat') {
+      showAchievementToast(
+        '⛵',
+        lang === 'id' ? 'Mode Speedboat!' : 'Speedboat Mode!',
+        lang === 'id'
+          ? 'Jelajahi 5 pulau · SHIFT turbo · B / ENTER di dermaga untuk turun'
+          : 'Explore 5 islands · SHIFT turbo · B / ENTER at dock to disembark',
+      );
+    }
   },
 });
 
@@ -618,6 +664,13 @@ addEventListener('keydown', (e) => {
     return;
   }
 
+  if (e.code === 'KeyB' && !photoModeActive) {
+    e.preventDefault();
+    unlockAudio();
+    world.toggleBoat();
+    return;
+  }
+
   if (photoModeActive) return;
 
   // Instant 1-6 Number Key Zone Warps for effortless laptop navigation!
@@ -628,6 +681,7 @@ addEventListener('keydown', (e) => {
     Digit4: 'about',
     Digit5: 'archive',
     Digit6: 'contact',
+    Digit7: 'dock',
   };
   if (digitZones[e.code]) {
     e.preventDefault();
@@ -966,6 +1020,11 @@ warpButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     ensureAudio();
     const z = btn.dataset.warp;
+    if (z === 'dock') {
+      if (!quickDrawer.hidden) closeQuickDrawer();
+      world.toggleBoat();
+      return;
+    }
     const targetSec = ZONE_TO_DRAWER[z] || 'qv-projects';
     if (!quickDrawer.hidden) {
       jumpDrawerSection(targetSec);
@@ -1625,6 +1684,10 @@ if (params.has('rgb')) {
 
 if (params.has('zone')) {
   world.warpToZone(params.get('zone'), true);
+}
+
+if (params.get('boat') === '1') {
+  world.boardBoat();
 }
 
 if (params.get('studio') === '1') {
