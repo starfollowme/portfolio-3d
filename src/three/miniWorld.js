@@ -82,17 +82,17 @@ export const CAR_SKINS = {
 
 export { SEASON_PRESETS, TIME_PRESETS };
 
-export const ISLAND_HALF = 35.5;
-const DRIVE_LIMIT = 33.2;
+export const ISLAND_HALF = 54.0;
+const DRIVE_LIMIT = 50.8;
 
 export const ZONE_WARPS = {
-  spawn: { x: 0.4, z: 4.2, heading: 0.18, label: { id: 'Spawn Plaza', en: 'Spawn Plaza' } },
-  projects: { x: 0.4, z: -8.6, heading: 0.0, label: { id: 'Galeri Proyek', en: 'Projects Gallery' } },
-  memes: { x: -20.65, z: -12.25, heading: 0.36, label: { id: 'Museum Meme +62', en: '+62 Meme Museum' } },
-  skills: { x: 21.4, z: 2.0, heading: -Math.PI * 0.48, label: { id: 'Taman Keahlian', en: 'Skills Park' } },
-  about: { x: -19.2, z: 2.5, heading: Math.PI * 0.48, label: { id: 'Hub Tentang & SMKN 11', en: 'About & Studio Hub' } },
-  archive: { x: -7.6, z: 22.6, heading: Math.PI, label: { id: 'Garasi 22 Repo', en: '22-Repo Garage' } },
-  contact: { x: 7.6, z: 22.4, heading: Math.PI, label: { id: 'Kotak Pos & Kontak', en: 'Contact Postbox' } },
+  spawn: { x: 0.4, z: 6.2, heading: 0.14, label: { id: 'Spawn Plaza', en: 'Spawn Plaza' } },
+  projects: { x: 0.4, z: -17.6, heading: 0.0, label: { id: 'Galeri Proyek', en: 'Projects Gallery' } },
+  memes: { x: -28.0, z: -26.0, heading: 0.785, label: { id: 'Museum Meme +62', en: '+62 Meme Museum' } },
+  skills: { x: 32.5, z: 2.0, heading: -Math.PI * 0.48, label: { id: 'Taman Keahlian', en: 'Skills Park' } },
+  about: { x: -30.0, z: 2.6, heading: Math.PI * 0.48, label: { id: 'Hub Tentang & SMKN 11', en: 'About & Studio Hub' } },
+  archive: { x: -12.5, z: 36.2, heading: Math.PI, label: { id: 'Garasi 22 Repo', en: '22-Repo Garage' } },
+  contact: { x: 12.5, z: 36.2, heading: Math.PI, label: { id: 'Kotak Pos & Kontak', en: 'Contact Postbox' } },
 };
 
 function shortAngleDist(a0, a1) {
@@ -511,7 +511,7 @@ export function createMiniWorld(
   const scene = new THREE.Scene();
   const FOG_COLOR = '#f4c49c';
   scene.background = new THREE.Color(FOG_COLOR);
-  scene.fog = new THREE.Fog(FOG_COLOR, 76, 175);
+  scene.fog = new THREE.Fog(FOG_COLOR, 115, 255);
 
   // Subtle PBR reflections for metallic car paint, chrome rims, marble & gold frames
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -520,7 +520,7 @@ export function createMiniWorld(
   scene.environmentIntensity = 0.44;
   pmrem.dispose();
 
-  const camera = new THREE.PerspectiveCamera(37, 1, 0.5, 320);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 420);
 
   // ---- Dynamic Day / Sunset / Cyber-Night Sky, Stars, Moon & Clouds
   const sunDirVec = new THREE.Vector3(24, 34, 18);
@@ -535,8 +535,8 @@ export function createMiniWorld(
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 8;
-  sunLight.shadow.camera.far = 92;
-  const shHalf = 32;
+  sunLight.shadow.camera.far = 112;
+  const shHalf = 42;
   sunLight.shadow.camera.left = -shHalf;
   sunLight.shadow.camera.right = shHalf;
   sunLight.shadow.camera.top = shHalf;
@@ -601,7 +601,7 @@ export function createMiniWorld(
   // 1. LUSH MEDITERRANEAN ISLAND + BAKED VORONOI CRYSTAL OCEAN + COASTAL DIORAMA
   // =========================================================================
   const oceanMat = createCrystalOceanMaterial(ISLAND_HALF);
-  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(380, 380, 40, 40), oceanMat);
+  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(520, 520, 48, 48), oceanMat);
   oceanMesh.rotation.x = -Math.PI / 2;
   oceanMesh.position.y = -0.66;
   scene.add(oceanMesh);
@@ -675,55 +675,56 @@ export function createMiniWorld(
   waypointGroup.add(wpRing, wpPin);
   scene.add(waypointGroup);
 
-  // Plaza Roundabout Decal (Fast MeshLambertMaterial receiving crisp shadows)
+  // Grand Central Plaza Roundabout Decal (Spacious 24m diameter so driving & turning feels effortless!)
   const plazaDecal = new THREE.Mesh(
-    new THREE.PlaneGeometry(17.4, 17.4),
+    new THREE.PlaneGeometry(24.0, 24.0),
     new THREE.MeshLambertMaterial({
       map: createPlazaDecalTexture(),
       transparent: true,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
+      polygonOffsetFactor: -3,
     }),
   );
   plazaDecal.rotation.x = -Math.PI / 2;
-  plazaDecal.position.set(0, 0.014, 0.4);
+  plazaDecal.position.set(0, 0.024, 0.8);
   plazaDecal.receiveShadow = true;
   scene.add(plazaDecal);
 
-  // Cardinal Travertine Cobblestone Road Avenues + Always-Upright Crisp Road Label Decals
+  // Wide 2-Lane Travertine Cobblestone Boulevards (Flush-joined to every district courtyard with zero overlap!)
   const sharedRoadTex = createCobbleRoadTexture();
+  sharedRoadTex.repeat.set(1, 1.35);
   const sharedRoadMat = new THREE.MeshLambertMaterial({
     map: sharedRoadTex,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
+    polygonOffsetFactor: -2,
   });
   function addRoadStrip(x, z, w, len, rotZ, label, lx, lz) {
     const road = new THREE.Mesh(new THREE.PlaneGeometry(w, len), sharedRoadMat);
     road.rotation.x = -Math.PI / 2;
     road.rotation.z = rotZ;
-    road.position.set(x, 0.01, z);
+    road.position.set(x, 0.015, z);
     road.receiveShadow = true;
     scene.add(road);
 
     if (label) {
       const decal = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.4, 0.86),
+        new THREE.PlaneGeometry(4.4, 1.1),
         new THREE.MeshBasicMaterial({
           map: createSignPlankTexture(label, '#fffaf4', '#9a3412'),
           polygonOffset: true,
-          polygonOffsetFactor: -2,
+          polygonOffsetFactor: -4,
         }),
       );
       decal.rotation.x = -Math.PI / 2;
-      decal.position.set(lx, 0.018, lz);
+      decal.position.set(lx, 0.026, lz);
       scene.add(decal);
     }
   }
-  addRoadStrip(0.4, -14.8, 5.2, 16.4, 0, 'PROJECTS ↑', 0.4, -7.8);
-  addRoadStrip(-14.2, -8.8, 4.2, 15.8, 0.72, 'MEME +62 ↖', -12.6, -7.4);
-  addRoadStrip(15.2, 1.4, 4.8, 15.6, Math.PI / 2, 'SKILLS →', 12.2, 1.4);
-  addRoadStrip(-14.8, 1.4, 4.8, 15.6, -Math.PI / 2, '← ABOUT', -11.8, 1.4);
-  addRoadStrip(0.2, 14.8, 5.0, 14.2, 0, '22 REPOS ↓', 0.2, 11.2);
+  addRoadStrip(0.4, -13.6, 8.2, 7.2, 0, 'PROJECTS ↑', 0.4, -13.5);
+  addRoadStrip(-18.6, -17.6, 7.2, 30.0, 0.785, 'MEME +62 ↖', -17.0, -16.0);
+  addRoadStrip(19.35, 1.6, 8.0, 18.2, Math.PI / 2, 'SKILLS →', 18.8, 1.6);
+  addRoadStrip(-18.55, 1.6, 8.0, 16.6, -Math.PI / 2, '← ABOUT', -18.4, 1.6);
+  addRoadStrip(0.2, 18.35, 8.2, 16.2, 0, '22 REPOS ↓', 0.2, 18.2);
 
   const courtTex = createCourtStoneTexture();
   const courtMat = new THREE.MeshLambertMaterial({
@@ -738,10 +739,10 @@ export function createMiniWorld(
     m.receiveShadow = true;
     scene.add(m);
   }
-  addCourtPad(0.4, -17.5, 29, 17);
-  addCourtPad(25.5, 2.0, 15, 16);
-  addCourtPad(-24.2, 1.8, 14, 14);
-  addCourtPad(0, 20.5, 24, 11);
+  addCourtPad(0.4, -29.5, 40, 26);
+  addCourtPad(39.0, 2.0, 22, 24);
+  addCourtPad(-37.5, 1.8, 22, 20);
+  addCourtPad(0, 34.5, 36, 17);
 
   // =========================================================================
   // 2. SPAWN PLAZA: GIANT 3D "IRHAM" LETTERS, CLICKABLE SIGNPOST & RAMPS
@@ -778,8 +779,9 @@ export function createMiniWorld(
   builtLetters.forEach((m) => {
     m.position.x -= totalNameW * 0.5;
   });
-  nameGroup.position.set(-0.2, 0.28, -2.05);
+  nameGroup.position.set(-0.2, 0.28, -3.1);
   nameGroup.rotation.y = 0.06;
+  nameGroup.scale.setScalar(1.06);
 
   // Sculpted Travertine Monument Plinth + Animated RGB Prism Light Trim beneath "IRHAM"
   const namePlinth = new THREE.Mesh(
@@ -807,13 +809,13 @@ export function createMiniWorld(
   nameGroup.add(namePlinth, nameBrassLine);
   scene.add(nameGroup);
 
-  for (let cx = -4.2; cx <= 4.0; cx += 2.05) {
-    addStaticCollider(cx, -1.75, 0.95);
+  for (let cx = -4.5; cx <= 4.3; cx += 2.15) {
+    addStaticCollider(cx, -2.75, 0.98);
   }
 
   // ---- Clickable Directional Signpost (Planks offset forward so pole NEVER cuts text!)
   const signpost = new THREE.Group();
-  signpost.position.set(-6.4, 0, 2.2);
+  signpost.position.set(-9.4, 0, 3.6);
   const woodMat = new THREE.MeshStandardMaterial({ color: '#7c4d32', roughness: 0.85 });
   const postPole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 4.02, 12), woodMat);
   postPole.position.y = 2.01;
@@ -866,7 +868,7 @@ export function createMiniWorld(
     signpost.add(holder);
   });
   scene.add(signpost);
-  addStaticCollider(-6.4, 2.2, 0.72);
+  addStaticCollider(-9.4, 3.6, 0.72);
 
   // ---- Drivable Jump Ramps (Proper side/back blockers + smooth slope angle!)
   const ramps = [];
@@ -906,13 +908,13 @@ export function createMiniWorld(
     grp.add(deck);
     scene.add(grp);
   }
-  addJumpRamp(-7.2, -4.6, 3.4, 4.8, 1.05);
-  addJumpRamp(12.2, 11.5, 3.4, 4.8, 1.05);
+  addJumpRamp(12.8, -10.8, 4.4, 5.6, 1.25);
+  addJumpRamp(18.5, 16.5, 4.4, 5.6, 1.25);
 
   // =========================================================================
   // 3. MINI SOCCER PLAYGROUND: KICKABLE GIANT BALL + 3D GOAL POST!
   // =========================================================================
-  const GOAL = { x: -13.5, z: 13.8, w: 4.8, h: 2.3, d: 1.8 };
+  const GOAL = { x: -23.5, z: 24.5, w: 5.4, h: 2.4, d: 2.0 };
   const goalGroup = new THREE.Group();
   goalGroup.position.set(GOAL.x, 0, GOAL.z);
   goalGroup.rotation.y = 0.32; // Angled toward Spawn Plaza!
@@ -957,14 +959,14 @@ export function createMiniWorld(
   scene.add(soccerBallMesh);
 
   const ball = {
-    x: -7.8,
+    x: -13.5,
     y: ballRadius,
-    z: 8.6,
+    z: 14.5,
     vx: 0,
     vy: 0,
     vz: 0,
-    homeX: -7.8,
-    homeZ: 8.6,
+    homeX: -13.5,
+    homeZ: 14.5,
     goalCooldown: 0,
   };
   soccerBallMesh.position.set(ball.x, ball.y, ball.z);
@@ -974,7 +976,7 @@ export function createMiniWorld(
   // =========================================================================
   function createInteractivePad({ id, zone, x, z, w = 3.8, d = 2.1, radius = 2.7, color = '#2563eb', title, sub, type, payload, label, sublabel }) {
     const group = new THREE.Group();
-    group.position.set(x, 0.024, z);
+    group.position.set(x, 0.038, z);
 
     const padMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(w, d),
@@ -982,6 +984,8 @@ export function createMiniWorld(
         map: createPadTexture(title, sub, color),
         transparent: true,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
       }),
     );
     padMesh.rotation.x = -Math.PI / 2;
@@ -993,10 +997,12 @@ export function createMiniWorld(
       opacity: 0.65,
       side: THREE.DoubleSide,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
     });
     const ringMesh = new THREE.Mesh(new THREE.RingGeometry(radius * 0.72, radius * 0.82, 36), ringMat);
     ringMesh.rotation.x = -Math.PI / 2;
-    ringMesh.position.y = 0.01;
+    ringMesh.position.y = 0.008;
     group.add(ringMesh);
 
     const beacon = new THREE.Mesh(
@@ -1046,12 +1052,12 @@ export function createMiniWorld(
   // 5. NORTH ZONE — 6 FEATURED PROJECT 3D SHOWCASE BILLBOARDS
   // =========================================================================
   const billboardSlots = [
-    { x: -9.2, z: -11.4, rotY: 0.22, accent: '#2563eb' },
-    { x: 0.4, z: -12.4, rotY: 0.06, accent: '#0ea5e9' },
-    { x: 10.0, z: -11.4, rotY: -0.16, accent: '#10b981' },
-    { x: -9.2, z: -22.8, rotY: 0.2, accent: '#f59e0b' },
-    { x: 0.4, z: -23.8, rotY: 0.06, accent: '#8b5cf6' },
-    { x: 10.0, z: -22.8, rotY: -0.16, accent: '#ec4899' },
+    { x: -12.8, z: -20.5, rotY: 0.18, accent: '#2563eb' },
+    { x: 0.4, z: -21.8, rotY: 0.04, accent: '#0ea5e9' },
+    { x: 13.6, z: -20.5, rotY: -0.16, accent: '#10b981' },
+    { x: -12.8, z: -36.5, rotY: 0.18, accent: '#f59e0b' },
+    { x: 0.4, z: -37.8, rotY: 0.04, accent: '#8b5cf6' },
+    { x: 13.6, z: -36.5, rotY: -0.16, accent: '#ec4899' },
   ];
 
   const steelMat = new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.4, metalness: 0.68 });
@@ -1208,11 +1214,11 @@ export function createMiniWorld(
   const skillsPad = createInteractivePad({
     id: 'zone-skills',
     zone: 'skills',
-    x: 21.4,
+    x: 32.5,
     z: 2.0,
-    w: 4.0,
-    d: 2.2,
-    radius: 2.9,
+    w: 4.4,
+    d: 2.4,
+    radius: 3.2,
     color: '#10b981',
     title: 'TECH STACK',
     sub: 'ENTER · SKILLS',
@@ -1223,10 +1229,10 @@ export function createMiniWorld(
   });
 
   const towerConfigs = [
-    { x: 26.8, z: -4.2, color: '#38bdf8', name: 'FRONTEND', h: 3.4, kind: 'frontend' },
-    { x: 30.2, z: 0.4, color: '#ef4444', name: 'BACKEND', h: 4.1, kind: 'backend' },
-    { x: 30.0, z: 5.4, color: '#10b981', name: 'MOBILE', h: 3.7, kind: 'mobile' },
-    { x: 25.8, z: 8.4, color: '#8b5cf6', name: 'WORKFLOW', h: 3.2, kind: 'workflow' },
+    { x: 39.5, z: -7.2, color: '#38bdf8', name: 'FRONTEND', h: 3.4, kind: 'frontend' },
+    { x: 44.5, z: -0.5, color: '#ef4444', name: 'BACKEND', h: 4.1, kind: 'backend' },
+    { x: 44.2, z: 6.8, color: '#10b981', name: 'MOBILE', h: 3.7, kind: 'mobile' },
+    { x: 38.8, z: 11.4, color: '#8b5cf6', name: 'WORKFLOW', h: 3.2, kind: 'workflow' },
   ];
 
   towerConfigs.forEach((tc, i) => {
@@ -1325,7 +1331,7 @@ export function createMiniWorld(
 
   // Animated Mediterranean Stone & Timber Coastal Windmill on North-East Ridge
   const windmill = new THREE.Group();
-  windmill.position.set(20.2, 0, -14.5);
+  windmill.position.set(32.0, 0, -23.5);
   windmill.rotation.y = -0.45;
 
   const wmTimberMat = new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.8 });
@@ -1414,7 +1420,7 @@ export function createMiniWorld(
   }
   windmill.add(wmPlinth, wmTower, wmBandLow, wmBandHigh, wmDoorFrame, wmDoorWarm, wmBalcony, wmRail, wmRoof, wmFinial, wmRotor);
   scene.add(windmill);
-  addStaticCollider(20.2, -14.5, 2.25);
+  addStaticCollider(32.0, -23.5, 2.25);
 
   // =========================================================================
   // 7. WEST ZONE — ABOUT & SMKN 11 BANDUNG MODERN ARCHITECT'S STUDIO VILLA
@@ -1422,11 +1428,11 @@ export function createMiniWorld(
   const aboutPad = createInteractivePad({
     id: 'zone-about',
     zone: 'about',
-    x: -19.2,
-    z: 2.5,
-    w: 4.0,
-    d: 2.2,
-    radius: 2.9,
+    x: -30.0,
+    z: 2.6,
+    w: 4.4,
+    d: 2.4,
+    radius: 3.2,
     color: '#f59e0b',
     title: 'ABOUT & STORY',
     sub: 'ENTER · BIO',
@@ -1437,7 +1443,7 @@ export function createMiniWorld(
   });
 
   const studioGroup = new THREE.Group();
-  studioGroup.position.set(-26.4, 0, 1.2);
+  studioGroup.position.set(-40.5, 0, 1.2);
   studioGroup.rotation.y = 0.25;
 
   const villaWoodMat = new THREE.MeshStandardMaterial({ map: createWoodPlankTexture('#a06942', '#7c4c2b'), roughness: 0.74 });
@@ -1587,7 +1593,7 @@ export function createMiniWorld(
   studioGroup.add(ghStand);
 
   scene.add(studioGroup);
-  addStaticCollider(-26.4, 1.2, 3.85);
+  addStaticCollider(-40.5, 1.2, 3.85);
 
   // =========================================================================
   // 8. SOUTH ZONE — 22-REPO CYBER-WORKSHOP GARAGE & HERITAGE CONTACT GAZEBO
@@ -1595,11 +1601,11 @@ export function createMiniWorld(
   const archivePad = createInteractivePad({
     id: 'zone-archive',
     zone: 'archive',
-    x: -7.6,
-    z: 22.6,
-    w: 4.0,
-    d: 2.1,
-    radius: 2.85,
+    x: -12.5,
+    z: 36.2,
+    w: 4.4,
+    d: 2.3,
+    radius: 3.1,
     color: '#8b5cf6',
     title: '22 REPOS',
     sub: 'ENTER · ARCHIVE',
@@ -1610,7 +1616,7 @@ export function createMiniWorld(
   });
 
   const garage = new THREE.Group();
-  garage.position.set(-7.6, 0, 17.4);
+  garage.position.set(-12.5, 0, 29.5);
 
   const gApron = new THREE.Mesh(new RoundedBoxGeometry(7.2, 0.24, 5.4, 2, 0.06), wmStoneMat);
   gApron.position.y = 0.12;
@@ -1708,17 +1714,17 @@ export function createMiniWorld(
   garage.add(gSign);
 
   scene.add(garage);
-  addStaticCollider(-7.6, 17.4, 3.6);
+  addStaticCollider(-12.5, 29.5, 3.6);
 
   // ---- Heritage Contact Postbox Landmark + Cozy Timber Park Bench
   const contactPad = createInteractivePad({
     id: 'zone-contact',
     zone: 'contact',
-    x: 7.6,
-    z: 22.4,
-    w: 4.0,
-    d: 2.1,
-    radius: 2.85,
+    x: 12.5,
+    z: 36.2,
+    w: 4.4,
+    d: 2.3,
+    radius: 3.1,
     color: '#2563eb',
     title: 'CONTACT',
     sub: 'ENTER · MAILBOX',
@@ -1729,7 +1735,7 @@ export function createMiniWorld(
   });
 
   const postbox = new THREE.Group();
-  postbox.position.set(7.6, 0, 17.4);
+  postbox.position.set(12.5, 0, 29.5);
 
   // Stepped Octagonal Stone Dais
   const pbDais1 = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.45, 0.22, 8), wmStoneMat);
@@ -1821,14 +1827,14 @@ export function createMiniWorld(
   postbox.add(bench);
 
   scene.add(postbox);
-  addStaticCollider(7.6, 17.4, 2.25);
+  addStaticCollider(12.5, 29.5, 2.25);
 
   // =========================================================================
   // 8B. NORTH-WEST ZONE — "MUSEUM MEME +62" OPEN-AIR GOLD GALLERY PAVILION
   // =========================================================================
-  const museumOriginX = -23.8;
-  const museumOriginZ = -20.2;
-  const museumRotY = 0.36; // Faces South-East directly toward isometric camera & golden sun!
+  const museumOriginX = -35.5;
+  const museumOriginZ = -33.5;
+  const museumRotY = 0.785; // 45 deg — aligns dead-straight with the wide NW boulevard!
 
   const memeMuseumPad = createInteractivePad({
     id: 'zone-memes',
@@ -2154,31 +2160,38 @@ export function createMiniWorld(
   // 9. INSTANCED MULTI-SPECIES STYLIZED TREES & ROCKS (106 -> 4 DRAW CALLS!)
   // =========================================================================
   const treeSpots = [
-    [-12.2, 5.2, 1.05, 0],
-    [-14.2, -3.5, 1.18, 1],
-    [-11.8, -6.8, 0.92, 3],
-    [13.4, -4.6, 1.1, 0],
-    [14.2, 6.2, 1.0, 1],
-    [11.8, 8.8, 0.88, 3],
-    [-13.6, -12.6, 0.98, 2],
-    [-19.5, -28.6, 1.15, 0],
-    [-29.2, -26.8, 1.15, 2],
-    [16.6, -14.2, 1.15, 1],
-    [16.8, -23.5, 1.0, 3],
-    [-6.5, -29.8, 1.25, 0],
-    [6.8, -29.8, 1.15, 2],
-    [22.4, -9.2, 1.1, 1],
-    [32.2, -6.4, 1.25, 0],
-    [32.5, 7.6, 1.15, 3],
-    [22.8, 12.6, 1.0, 2],
-    [-28.8, -9.8, 1.1, 3],
-    [-31.8, -4.8, 1.25, 0],
-    [-31.6, 8.2, 1.1, 1],
-    [-21.2, 10.6, 0.95, 2],
-    [-19.2, 22.8, 1.15, 0],
-    [14.8, 22.8, 1.15, 3],
-    [15.8, 15.8, 0.92, 2],
-    [0.2, 28.5, 1.2, 0],
+    [-19.5, 9.2, 1.15, 0],
+    [-23.5, -5.8, 1.25, 1],
+    [-25.2, -10.5, 1.0, 3],
+    [20.4, -7.2, 1.18, 0],
+    [21.6, 10.2, 1.1, 1],
+    [26.5, 14.5, 0.98, 3],
+    [-16.2, -26.5, 1.08, 2],
+    [-29.5, -45.6, 1.25, 0],
+    [-46.2, -41.8, 1.25, 2],
+    [25.6, -22.2, 1.22, 1],
+    [26.5, -36.5, 1.12, 3],
+    [-10.5, -45.8, 1.32, 0],
+    [11.2, -45.8, 1.22, 2],
+    [35.4, -14.2, 1.18, 1],
+    [48.2, -10.4, 1.32, 0],
+    [48.5, 12.6, 1.22, 3],
+    [35.8, 20.6, 1.12, 2],
+    [-44.8, -15.8, 1.18, 3],
+    [-48.2, -7.8, 1.32, 0],
+    [-47.6, 13.2, 1.18, 1],
+    [-33.2, 16.6, 1.05, 2],
+    [-31.2, 36.8, 1.25, 0],
+    [25.8, 36.8, 1.22, 3],
+    [26.8, 24.8, 1.02, 2],
+    [0.2, 46.5, 1.28, 0],
+    [42.5, -34.5, 1.28, 1],
+    [44.5, 34.8, 1.22, 0],
+    [-42.5, 34.5, 1.24, 3],
+    [-16.5, 45.2, 1.15, 2],
+    [17.5, 45.2, 1.18, 1],
+    [26.5, -46.2, 1.2, 0],
+    [-38.5, 25.5, 1.12, 1],
   ];
 
   const mainHexes = SEASON_PRESETS.summer.treeMain;
@@ -2292,14 +2305,18 @@ export function createMiniWorld(
   if (treePuffInst.instanceColor) treePuffInst.instanceColor.needsUpdate = true;
   scene.add(treeTrunkInst, treeConeInst, treePuffInst);
 
-  // All 6 Meadow Rocks batched into ONE InstancedMesh
+  // All 10 Meadow Rocks batched into ONE InstancedMesh
   const rockSpots = [
-    [-10.2, 6.8, 0.72],
-    [12.4, -7.2, 0.65],
-    [-18.8, -7.2, 0.75],
-    [18.2, 9.2, 0.78],
-    [-20.8, 19.4, 0.8],
-    [14.6, 18.8, 0.7],
+    [-16.2, 11.8, 0.82],
+    [19.4, -11.2, 0.78],
+    [-29.8, -11.2, 0.85],
+    [28.2, 14.2, 0.88],
+    [-33.8, 31.4, 0.92],
+    [24.6, 29.8, 0.82],
+    [40.5, -24.5, 0.88],
+    [-40.5, 20.5, 0.84],
+    [38.5, 28.5, 0.86],
+    [-18.5, -40.5, 0.8],
   ];
   const meadowRockInst = new THREE.InstancedMesh(
     new THREE.DodecahedronGeometry(1, 0),
@@ -2344,8 +2361,8 @@ export function createMiniWorld(
   const brickD = 0.72;
   const brickGeo = new RoundedBoxGeometry(brickW, brickH, brickD, 2, 0.06);
 
-  const wallOriginX = 6.9;
-  const wallOriginZ = 0.4;
+  const wallOriginX = 10.6;
+  const wallOriginZ = 0.6;
   const wallAngle = -0.32;
   const cosW = Math.cos(wallAngle);
   const sinW = Math.sin(wallAngle);
@@ -2396,12 +2413,12 @@ export function createMiniWorld(
   const coneOrangeMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.48 });
   const coneWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.38 });
   const coneCoords = [
-    [4.2, 4.6],
-    [5.15, 5.15],
-    [5.15, 4.05],
-    [6.1, 5.7],
-    [6.1, 4.6],
-    [6.1, 3.5],
+    [6.6, 6.8],
+    [7.65, 7.4],
+    [7.65, 6.2],
+    [8.7, 8.0],
+    [8.7, 6.8],
+    [8.7, 5.6],
   ];
 
   coneCoords.forEach(([cx, cz]) => {
@@ -2845,14 +2862,14 @@ export function createMiniWorld(
   );
 
   const starCoords = [
-    { id: 'ramp-nw', x: -7.2, y: 2.05, z: -7.2 },
-    { id: 'ramp-se', x: 12.2, y: 2.05, z: 8.8 },
-    { id: 'projects', x: 0.4, y: 1.35, z: -17.5 },
-    { id: 'memes', x: -22.2, y: 1.35, z: -15.6 },
-    { id: 'skills', x: 25.6, y: 1.35, z: 2.0 },
-    { id: 'about', x: -20.5, y: 1.35, z: -1.8 },
-    { id: 'archive', x: -7.6, y: 1.35, z: 26.4 },
-    { id: 'contact', x: 7.6, y: 1.35, z: 26.4 },
+    { id: 'ramp-ne', x: 12.8, y: 2.25, z: -14.2 },
+    { id: 'ramp-se', x: 18.5, y: 2.25, z: 13.1 },
+    { id: 'projects', x: 0.4, y: 1.35, z: -29.2 },
+    { id: 'memes', x: -32.5, y: 1.35, z: -30.5 },
+    { id: 'skills', x: 38.5, y: 1.35, z: 2.0 },
+    { id: 'about', x: -32.5, y: 1.35, z: -3.5 },
+    { id: 'archive', x: -12.5, y: 1.35, z: 41.2 },
+    { id: 'contact', x: 12.5, y: 1.35, z: 41.2 },
   ];
 
   const starCollectibles = starCoords.map((sc, idx) => {
@@ -3127,8 +3144,8 @@ export function createMiniWorld(
 
   // User Orbit & Zoom Camera Modifiers
   let camYaw = 0.48; // Default classic Bruno Simon isometric azimuth
-  let camPitch = 0.62; // Default isometric elevation
-  let camDist = 20.4; // Zoomable distance (12.5 .. 32.0)
+  let camPitch = 0.6; // Scenic panoramic elevation over grand island
+  let camDist = 23.2; // Zoomable distance (12.2 .. 42.0)
 
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3(car.x, 0.72, car.z - 1.8);
@@ -3184,8 +3201,8 @@ export function createMiniWorld(
 
   function resetCamera() {
     camYaw = 0.48;
-    camPitch = 0.62;
-    camDist = 20.4;
+    camPitch = 0.6;
+    camDist = 23.2;
   }
 
   function resetWorld(alsoRebuildProps = true) {
@@ -3340,7 +3357,7 @@ export function createMiniWorld(
           const pts = [...activeTouches.values()];
           const curDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
           const ratio = pinchStartDist / Math.max(curDist, 10);
-          camDist = THREE.MathUtils.clamp(pinchStartCamDist * ratio, 12.2, 33.0);
+          camDist = THREE.MathUtils.clamp(pinchStartCamDist * ratio, 12.2, 42.0);
           return;
         }
       }
@@ -3443,7 +3460,7 @@ export function createMiniWorld(
     (e) => {
       if (paused) return;
       e.preventDefault();
-      camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.014, 12.2, 33.0);
+      camDist = THREE.MathUtils.clamp(camDist + e.deltaY * 0.016, 12.2, 42.0);
     },
     { passive: false },
   );
@@ -3462,11 +3479,11 @@ export function createMiniWorld(
   window.addEventListener('resize', resize);
 
   function computeZoneKey(x, z) {
-    if (x < -14.2 && z < -8.5) return 'memes';
-    if (z < -6.8) return 'projects';
-    if (x > 13.5) return 'skills';
-    if (x < -12.8) return 'about';
-    if (z > 13.2) return x < 0 ? 'archive' : 'contact';
+    if (x < -19.5 && z < -13.0) return 'memes';
+    if (z < -12.5) return 'projects';
+    if (x > 21.0) return 'skills';
+    if (x < -20.0) return 'about';
+    if (z > 21.0) return x < 0 ? 'archive' : 'contact';
     return 'spawn';
   }
 
@@ -3580,8 +3597,8 @@ export function createMiniWorld(
     const boosting = !paused && controls.boost && (fwd > 0 || car.speed > 2);
     const handbraking = !paused && controls.brake;
 
-    const maxSpeed = boosting ? 29.0 : 18.0;
-    const accel = boosting ? 36.5 : 22.5;
+    const maxSpeed = boosting ? 34.5 : 22.0;
+    const accel = boosting ? 42.0 : 26.5;
 
     let accelFeel = 0;
     if (fwd > 0) {
@@ -4244,7 +4261,7 @@ export function createMiniWorld(
     telemetryTimer += dt;
     if (telemetryTimer >= 0.05) {
       telemetryTimer = 0;
-      const kmhNow = Math.round(Math.abs(car.speed) * 4.2);
+      const kmhNow = Math.round(Math.abs(car.speed) * 3.6);
       if (kmhNow >= 98 && !speedPeakNotified) {
         speedPeakNotified = true;
         onSpeedPeak(kmhNow);
