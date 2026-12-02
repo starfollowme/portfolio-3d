@@ -93,6 +93,7 @@ export const ZONE_WARPS = {
   about: { x: -30.0, z: 2.6, heading: Math.PI * 0.48, label: { id: 'Hub Tentang & SMKN 11', en: 'About & Studio Hub' } },
   archive: { x: -12.5, z: 36.2, heading: Math.PI, label: { id: 'Garasi 22 Repo', en: '22-Repo Garage' } },
   contact: { x: 12.5, z: 36.2, heading: Math.PI, label: { id: 'Kotak Pos & Kontak', en: 'Contact Postbox' } },
+  dock: { x: 44.0, z: 21.0, heading: -Math.PI / 2, label: { id: 'Dermaga Perahu', en: 'Boat Dock' } },
 };
 
 function shortAngleDist(a0, a1) {
@@ -489,6 +490,8 @@ export function createMiniWorld(
     onStarCollected = () => {},
     onBrickHit = () => {},
     onSpeedPeak = () => {},
+    onIslandVisited = () => {},
+    onVehicleChange = () => {},
   } = {},
 ) {
   const renderer = new THREE.WebGLRenderer({
@@ -511,7 +514,7 @@ export function createMiniWorld(
   const scene = new THREE.Scene();
   const FOG_COLOR = '#f4c49c';
   scene.background = new THREE.Color(FOG_COLOR);
-  scene.fog = new THREE.Fog(FOG_COLOR, 115, 255);
+  scene.fog = new THREE.Fog(FOG_COLOR, 135, 295);
 
   // Subtle PBR reflections for metallic car paint, chrome rims, marble & gold frames
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -520,11 +523,12 @@ export function createMiniWorld(
   scene.environmentIntensity = 0.44;
   pmrem.dispose();
 
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 420);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 460);
 
   // ---- Dynamic Day / Sunset / Cyber-Night Sky, Stars, Moon & Clouds
   const sunDirVec = new THREE.Vector3(24, 34, 18);
-  const { skyDome, skyUniforms, starMat, moonMesh } = createDynamicSkySystem(scene, sunDirVec);
+  const { skyDome, skyUniforms, starMat, starField, moonMesh } = createDynamicSkySystem(scene, sunDirVec);
+  const moonBasePos = moonMesh.position.clone();
   const { cloudRing, cloudMat } = addDriftingClouds(scene);
 
   const hemiLight = new THREE.HemisphereLight('#e0f2fe', '#946b46', 1.08);
@@ -601,7 +605,8 @@ export function createMiniWorld(
   // 1. LUSH MEDITERRANEAN ISLAND + BAKED VORONOI CRYSTAL OCEAN + COASTAL DIORAMA
   // =========================================================================
   const oceanMat = createCrystalOceanMaterial(ISLAND_HALF);
-  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(520, 520, 48, 48), oceanMat);
+  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, 56, 56), oceanMat);
+  const OCEAN_SNAP = 600 / 56;
   oceanMesh.rotation.x = -Math.PI / 2;
   oceanMesh.position.y = -0.66;
   scene.add(oceanMesh);
@@ -2889,6 +2894,651 @@ export function createMiniWorld(
   }
 
   // =========================================================================
+  // 11B-2. DRIVABLE RGB SPEEDBOAT + 5 EXPLORABLE OCEAN ISLANDS
+  // =========================================================================
+  const BOAT_DOCK = { x: ISLAND_HALF + 12.4, z: 16.2, heading: -Math.PI / 2 };
+  const BOAT_PAD = { x: 47.6, z: 21.0 };
+  const BOAT_RADIUS = 2.0;
+  const OCEAN_LIMIT = 172;
+  const MAIN_BOX = ISLAND_HALF + 5.2;
+  let vehicleMode = 'car';
+  let islandsVisited = 0;
+  let currentIslandName = null;
+  const boat = { x: BOAT_DOCK.x, y: 0, z: BOAT_DOCK.z, heading: BOAT_DOCK.heading, speed: 0, steer: 0, pitch: 0, roll: 0, wakeTimer: 0 };
+  const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.6);
+  const waterHit = new THREE.Vector3();
+
+  // Short cobblestone access road from Skills Park down to the Boat Dock
+  addRoadStrip(BOAT_PAD.x - 1.0, 18.4, 6.4, 8.8, 0);
+
+  createInteractivePad({
+    id: 'zone-boat',
+    zone: 'dock',
+    x: BOAT_PAD.x,
+    z: BOAT_PAD.z,
+    w: 4.2,
+    d: 2.3,
+    radius: 3.2,
+    color: '#06b6d4',
+    title: 'NAIK PERAHU',
+    sub: 'ENTER · B · BOAT',
+    type: 'boat',
+    payload: 'boat',
+    label: { id: '⛵ Naik Speedboat RGB', en: '⛵ Board RGB Speedboat' },
+    sublabel: { id: 'Jelajahi 5 pulau di samudra', en: 'Explore 5 ocean islands' },
+  });
+
+  const disembarkPad = {
+    id: 'boat-dock',
+    type: 'disembark',
+    payload: 'dock',
+    color: '#06b6d4',
+    label: { id: '⚓ Sandar & Turun di Dermaga', en: '⚓ Dock & Disembark' },
+    sublabel: { id: 'Kembali mengemudi mobil', en: 'Back to driving the rover' },
+  };
+
+  // ---- Sculpted Sleek RGB Speedboat (True Pointed-Bow Extruded Yacht Hull + Mahogany Deck + Twin RGB Trim!)
+  const boatRoot = new THREE.Group();
+  const boatHullMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.24, metalness: 0.16 });
+
+  // Build true streamlined boat hull silhouette in XZ via ExtrudeGeometry (tip points -Z!)
+  const hullShape = new THREE.Shape();
+  hullShape.moveTo(-1.12, -2.15);
+  hullShape.lineTo(1.12, -2.15);
+  hullShape.quadraticCurveTo(1.26, 0.35, 1.02, 1.45);
+  hullShape.quadraticCurveTo(0.62, 2.55, 0, 3.05);
+  hullShape.quadraticCurveTo(-0.62, 2.55, -1.02, 1.45);
+  hullShape.quadraticCurveTo(-1.26, 0.35, -1.12, -2.15);
+  const hullGeo = new THREE.ExtrudeGeometry(hullShape, {
+    depth: 0.72,
+    bevelEnabled: true,
+    bevelThickness: 0.1,
+    bevelSize: 0.08,
+    bevelSegments: 3,
+  });
+  hullGeo.rotateX(-Math.PI / 2); // Maps +Y shape tip -> -Z world bow cleanly!
+
+  const boatHull = new THREE.Mesh(hullGeo, boatHullMat);
+  boatHull.position.y = -0.1;
+  boatHull.castShadow = true;
+
+  // Racing accent hull waterline stripe (automatically matches active car skin!)
+  const stripeGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.18, bevelEnabled: false });
+  stripeGeo.rotateX(-Math.PI / 2);
+  const boatStripe = new THREE.Mesh(stripeGeo, cobaltCarMat);
+  boatStripe.scale.set(1.045, 1, 1.025);
+  boatStripe.position.y = 0.28;
+
+  // Glowing RGB neon rub-rail rim around the entire boat deck!
+  const boatRgbRimMat = registerRgb(
+    new THREE.MeshStandardMaterial({ color: '#00f5ff', emissive: '#00f5ff', emissiveIntensity: 1.5, roughness: 0.2 }),
+    0.15,
+    0.18,
+    0.96,
+    0.58,
+    true,
+  );
+  const rimGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.07, bevelEnabled: false });
+  rimGeo.rotateX(-Math.PI / 2);
+  const boatRgbRim = new THREE.Mesh(rimGeo, boatRgbRimMat);
+  boatRgbRim.scale.set(1.06, 1, 1.035);
+  boatRgbRim.position.y = 0.58;
+
+  // Recessed warm mahogany teak deck inlay
+  const deckGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 0.06, bevelEnabled: false });
+  deckGeo.rotateX(-Math.PI / 2);
+  const boatDeck = new THREE.Mesh(deckGeo, villaWoodMat);
+  boatDeck.scale.set(0.86, 1, 0.88);
+  boatDeck.position.y = 0.68;
+
+  // Sculpted dark cockpit console + curved wrap-around tinted windshield + twin racing seats!
+  const boatCabin = new THREE.Mesh(new RoundedBoxGeometry(1.52, 0.44, 1.65, 3, 0.1), darkMetalMat);
+  boatCabin.position.set(0, 0.9, 0.48);
+  boatCabin.castShadow = true;
+
+  const boatWindshield = new THREE.Mesh(new RoundedBoxGeometry(1.56, 0.48, 0.12, 2, 0.04), windshieldMat);
+  boatWindshield.position.set(0, 1.18, -0.45);
+  boatWindshield.rotation.x = -0.58;
+
+  const seatMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.55 });
+  for (const sx of [-0.36, 0.36]) {
+    const seat = new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.44, 0.46, 2, 0.08), seatMat);
+    seat.position.set(sx, 1.14, 0.58);
+    boatRoot.add(seat);
+  }
+
+  // Twin sporty outboard motor + chrome trim
+  const boatMotor = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.96, 0.56, 2, 0.1), darkMetalMat);
+  boatMotor.position.set(0, 0.44, 2.38);
+  const motorCap = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.16, 0.5, 2, 0.05), cobaltCarMat);
+  motorCap.position.set(0, 0.94, 2.38);
+
+  const boatPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.35, 6), steelMat);
+  boatPole.position.set(0.76, 1.32, 1.55);
+  const boatFlag = new THREE.Mesh(
+    new THREE.BoxGeometry(0.04, 0.34, 0.56),
+    registerRgb(new THREE.MeshBasicMaterial({ color: '#38bdf8' }), 0.3, 0.2, 0.96, 0.6),
+  );
+  boatFlag.position.set(0.76, 1.82, 1.84);
+
+  const boatLamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), headlightMat);
+  boatLamp.position.set(0, 0.66, -2.65);
+
+  const boatGlow = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 6.8), carRgbGlowMat);
+  boatGlow.rotation.x = -Math.PI / 2;
+  boatGlow.position.y = -0.04;
+
+  boatRoot.add(
+    boatHull,
+    boatStripe,
+    boatRgbRim,
+    boatDeck,
+    boatCabin,
+    boatWindshield,
+    boatMotor,
+    motorCap,
+    boatPole,
+    boatFlag,
+    boatLamp,
+    boatGlow,
+  );
+  boatRoot.position.set(boat.x, -0.52, boat.z);
+  boatRoot.rotation.set(0, boat.heading, 0, 'YXZ');
+  scene.add(boatRoot);
+
+  // ---- 5 Ocean Islands to Sail Around
+  const islandSandMat = new THREE.MeshLambertMaterial({ color: '#ecd3a5' });
+  const islandGrassMat = new THREE.MeshLambertMaterial({ color: '#7cb35e' });
+  const islandRockMat = new THREE.MeshLambertMaterial({ color: '#8b6a55', flatShading: true });
+  const palmTrunkMat2 = new THREE.MeshLambertMaterial({ color: '#9b6b43' });
+  const palmLeafMat2 = new THREE.MeshLambertMaterial({ color: '#4d9b52', flatShading: true });
+  const extraIslands = [];
+  const islandAnims = [];
+  const oceanColliders = [
+    { x: 68.5, z: -34.0, r: 6.6 },
+    { x: -66.5, z: 32.0, r: 6.0 },
+    { x: ISLAND_HALF + 11.0, z: 26.5, r: 2.6 },
+  ];
+
+  function makeIslandBase(x, z, r, grass = true) {
+    const g = new THREE.Group();
+    g.position.set(x, -0.66, z);
+    const sand = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r * 1.12, 1.1, 20), islandSandMat);
+    sand.position.y = 0.25;
+    g.add(sand);
+    if (grass) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.74, r * 0.86, 0.6, 18), islandGrassMat);
+      cap.position.y = 0.9;
+      g.add(cap);
+    }
+    scene.add(g);
+    return g;
+  }
+
+  function addIslandSign(g, x, z, r, text, color, y) {
+    const len = Math.hypot(x, z) || 1;
+    const ox = (-x / len) * r * 0.82;
+    const oz = (-z / len) * r * 0.82;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, y, 8), woodMat);
+    post.position.set(ox, y * 0.5 + 0.6, oz);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.0, 2.0),
+      new THREE.MeshBasicMaterial({ map: createSignPlankTexture(text, color), side: THREE.DoubleSide, toneMapped: false }),
+    );
+    sign.position.set(ox, y + 1.2, oz);
+    g.add(post, sign);
+    g.updateMatrixWorld(true);
+    sign.lookAt(0, -0.66 + y + 1.2, 0);
+  }
+
+  function addPalm(g, px, pz, h = 4.4, lean = 0.18, rotY = 0) {
+    const pg = new THREE.Group();
+    pg.position.set(px, 1.1, pz);
+    pg.rotation.set(0, rotY, lean);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, h, 6), palmTrunkMat2);
+    trunk.position.y = h * 0.5;
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.1, 7), palmLeafMat2);
+    crown.position.y = h + 0.1;
+    pg.add(trunk, crown);
+    g.add(pg);
+  }
+
+  function addRocks(g, r, count, seed) {
+    const rr = rng(seed);
+    for (let i = 0; i < count; i++) {
+      const a = rr() * Math.PI * 2;
+      const d = r * (0.9 + rr() * 0.2);
+      const s = 0.7 + rr() * 1.1;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), islandRockMat);
+      rock.position.set(Math.cos(a) * d, 0.45, Math.sin(a) * d);
+      rock.rotation.set(rr() * 2, rr() * 3, 0);
+      g.add(rock);
+    }
+  }
+
+  function registerIsland(id, name, icon, x, z, r, foamIndex) {
+    extraIslands.push({ id, name, icon, x, z, r, visited: false });
+    oceanColliders.push({ x, z, r: r * 1.12 + 0.5 });
+    oceanMat.uniforms.uIslets.value[foamIndex].set(x, z, r * 1.14, 0);
+  }
+
+  // 1. 🌋 Volcano Isle (North)
+  {
+    const x = -15;
+    const z = -112;
+    const r = 15;
+    const g = makeIslandBase(x, z, r);
+    const mtn = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.6, r * 0.68, 14, 10),
+      new THREE.MeshLambertMaterial({ color: '#6b4436', flatShading: true }),
+    );
+    mtn.position.y = 1.2 + 7;
+    const lava = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.3, 10), new THREE.MeshBasicMaterial({ color: '#f97316' }));
+    lava.position.y = 1.2 + 14.05;
+    const lavaGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(2.0, 12, 10),
+      new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    lavaGlow.position.y = 1.2 + 14.6;
+    g.add(mtn, lava, lavaGlow);
+    const lavaMat = new THREE.MeshBasicMaterial({ color: '#ea580c' });
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.6;
+      const stream = new THREE.Mesh(new THREE.BoxGeometry(0.7, 9.5, 0.25), lavaMat);
+      stream.position.set(Math.cos(a) * 5.4, 1.2 + 9.4, Math.sin(a) * 5.4);
+      stream.rotation.y = -a + Math.PI / 2;
+      stream.rotation.z = 0;
+      stream.rotation.x = 0;
+      stream.lookAt(Math.cos(a) * 20, 1.2 - 20, Math.sin(a) * 20);
+      stream.rotateX(Math.PI / 2);
+      g.add(stream);
+    }
+    const smokeMat = new THREE.MeshLambertMaterial({ color: '#9ca3af', transparent: true, opacity: 0.55, depthWrite: false });
+    for (let i = 0; i < 4; i++) {
+      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), smokeMat);
+      puff.position.y = 1.2 + 16;
+      g.add(puff);
+      islandAnims.push({ kind: 'smoke', mesh: puff, phase: i / 4, baseY: 1.2 + 15.5 });
+    }
+    addRocks(g, r, 7, 41);
+    addPalm(g, 9.5, 4.5, 4.0, 0.22, 1.2);
+    addPalm(g, -8.5, 7.5, 4.4, -0.2, 0.4);
+    addIslandSign(g, x, z, r, '🌋 PULAU GUNUNG API', '#b91c1c', 4.6);
+    islandAnims.push({ kind: 'glow', mesh: lavaGlow });
+    registerIsland('volcano', { id: 'Pulau Gunung Api', en: 'Volcano Isle' }, '🌋', x, z, r, 2);
+  }
+
+  // 2. 🏰 Code Fortress Isle (East)
+  {
+    const x = 116;
+    const z = 32;
+    const r = 13;
+    const g = makeIslandBase(x, z, r);
+    const stoneMat = new THREE.MeshLambertMaterial({ color: '#d6d3d1' });
+    const roofMat = new THREE.MeshLambertMaterial({ color: '#7c3aed' });
+    const keep = new THREE.Mesh(new RoundedBoxGeometry(6.2, 6.4, 6.2, 2, 0.12), stoneMat);
+    keep.position.y = 1.2 + 3.2;
+    g.add(keep);
+    for (const tx of [-4.4, 4.4]) {
+      for (const tz of [-4.4, 4.4]) {
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 8.4, 10), stoneMat);
+        tower.position.set(tx, 1.2 + 4.2, tz);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(1.85, 2.8, 10), roofMat);
+        roof.position.set(tx, 1.2 + 8.4 + 1.4, tz);
+        g.add(tower, roof);
+      }
+    }
+    const gate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, 2.2), woodMat);
+    gate.position.set(-3.2, 1.2 + 1.6, 0);
+    const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 6), steelMat);
+    flagPole.position.set(0, 1.2 + 6.4 + 1.6, 0);
+    const flag = new THREE.Mesh(
+      new THREE.BoxGeometry(1.6, 0.9, 0.05),
+      registerRgb(new THREE.MeshBasicMaterial({ color: '#a855f7', side: THREE.DoubleSide }), 0.6, 0.15, 0.95, 0.6),
+    );
+    flag.position.set(0.85, 1.2 + 6.4 + 2.7, 0);
+    g.add(gate, flagPole, flag);
+    addRocks(g, r, 6, 77);
+    addPalm(g, 7.5, 8.0, 4.2, 0.2, 2.0);
+    addIslandSign(g, x, z, r, '🏰 BENTENG KODE', '#6d28d9', 4.2);
+    islandAnims.push({ kind: 'flag', mesh: flag });
+    registerIsland('fortress', { id: 'Pulau Benteng Kode', en: 'Code Fortress Isle' }, '🏰', x, z, r, 3);
+  }
+
+  // 3. 🗼 Monas +62 Isle (South)
+  {
+    const x = 30;
+    const z = 118;
+    const r = 12;
+    const g = makeIslandBase(x, z, r);
+    const whiteMat = new THREE.MeshLambertMaterial({ color: '#f8fafc' });
+    const plinth = new THREE.Mesh(new RoundedBoxGeometry(9, 1.6, 9, 2, 0.1), whiteMat);
+    plinth.position.y = 1.2 + 0.8;
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 2.6, 1.4, 4), whiteMat);
+    cup.rotation.y = Math.PI / 4;
+    cup.position.y = 1.2 + 1.6 + 0.7;
+    const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.35, 19, 4), whiteMat);
+    obelisk.rotation.y = Math.PI / 4;
+    obelisk.position.y = 1.2 + 3.0 + 9.5;
+    const holder = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.75, 0.9, 8), antiqueGoldMat);
+    holder.position.y = 1.2 + 22.0 + 0.45;
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.95, 2.6, 8),
+      new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#facc15', emissiveIntensity: 1.5, metalness: 0.6, roughness: 0.25 }),
+    );
+    flame.position.y = 1.2 + 22.9 + 1.3;
+    g.add(plinth, cup, obelisk, holder, flame);
+    const pineMat = new THREE.MeshLambertMaterial({ color: '#3b7b56', flatShading: true });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      const pine = new THREE.Mesh(new THREE.ConeGeometry(1.0, 3.0, 7), pineMat);
+      pine.position.set(Math.cos(a) * 7.4, 1.2 + 1.5, Math.sin(a) * 7.4);
+      g.add(pine);
+    }
+    addRocks(g, r, 5, 62);
+    addIslandSign(g, x, z, r, '🗼 PULAU MONAS +62', '#dc2626', 4.2);
+    islandAnims.push({ kind: 'flame', mesh: flame });
+    registerIsland('monas', { id: 'Pulau Monas +62', en: 'Monas +62 Isle' }, '🗼', x, z, r, 4);
+  }
+
+  // 4. 🏝 Chill Beach Isle (West)
+  {
+    const x = -118;
+    const z = -24;
+    const r = 13;
+    const g = makeIslandBase(x, z, r);
+    addPalm(g, -4.5, -5.5, 4.8, 0.2, 0.3);
+    addPalm(g, 5.0, -6.5, 4.4, -0.22, 1.4);
+    addPalm(g, -6.5, 4.5, 4.2, 0.25, 2.2);
+    addPalm(g, 3.5, 6.5, 5.0, -0.18, 3.1);
+    addPalm(g, 0.5, -1.0, 5.4, 0.08, 0.9);
+    const umbColors = ['#ef4444', '#facc15', '#38bdf8'];
+    umbColors.forEach((c, i) => {
+      const a = (i / 3) * Math.PI * 1.1 - 0.4;
+      const ux = Math.cos(a) * 8.2;
+      const uz = Math.sin(a) * 8.2;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), steelMat);
+      pole.position.set(ux, 1.2 + 1.2, uz);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.6, 10), new THREE.MeshLambertMaterial({ color: c }));
+      top.position.set(ux, 1.2 + 2.5, uz);
+      const towel = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 1.8), new THREE.MeshLambertMaterial({ color: c }));
+      towel.position.set(ux + 1.1, 1.22, uz);
+      g.add(pole, top, towel);
+    });
+    const hut = new THREE.Mesh(new RoundedBoxGeometry(3.2, 2.2, 3.2, 2, 0.08), villaWoodMat);
+    hut.position.set(-1.5, 1.2 + 1.1, 7.0);
+    const thatch = new THREE.Mesh(new THREE.ConeGeometry(3.0, 1.8, 4), new THREE.MeshLambertMaterial({ color: '#d4a373' }));
+    thatch.rotation.y = Math.PI / 4;
+    thatch.position.set(-1.5, 1.2 + 2.2 + 0.9, 7.0);
+    g.add(hut, thatch);
+    addRocks(g, r, 5, 93);
+    addIslandSign(g, x, z, r, '🏝 PANTAI SANTAI', '#0891b2', 4.2);
+    registerIsland('beach', { id: 'Pulau Pantai Santai', en: 'Chill Beach Isle' }, '🏝', x, z, r, 5);
+  }
+
+  // 5. 💎 Treasure Isle (North-East, glowing beam visible from afar)
+  {
+    const x = 98;
+    const z = -98;
+    const r = 8.5;
+    const g = makeIslandBase(x, z, r, false);
+    const chest = new THREE.Mesh(new RoundedBoxGeometry(1.9, 1.1, 1.3, 2, 0.08), new THREE.MeshLambertMaterial({ color: '#7c2d12' }));
+    chest.position.y = 0.8 + 0.55;
+    const lid = new THREE.Mesh(new RoundedBoxGeometry(2.0, 0.35, 1.4, 2, 0.08), antiqueGoldMat);
+    lid.position.set(0, 0.8 + 1.25, -0.25);
+    lid.rotation.x = -0.55;
+    const coins = new THREE.Mesh(
+      new THREE.SphereGeometry(0.75, 10, 8),
+      new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 1.2, metalness: 0.8, roughness: 0.25 }),
+    );
+    coins.scale.set(1.1, 0.5, 0.8);
+    coins.position.y = 0.8 + 1.15;
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.7, 1.3, 26, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    );
+    beam.position.y = 0.8 + 13;
+    g.add(chest, lid, coins, beam);
+    addPalm(g, 4.0, -3.0, 4.2, 0.24, 0.5);
+    addRocks(g, r, 6, 15);
+    addIslandSign(g, x, z, r, '💎 HARTA KARUN', '#ca8a04', 3.6);
+    islandAnims.push({ kind: 'beam', mesh: beam });
+    registerIsland('treasure', { id: 'Pulau Harta Karun', en: 'Treasure Isle' }, '💎', x, z, r, 6);
+  }
+
+  function pushBoatOutOfBox(minX, maxX, minZ, maxZ) {
+    if (boat.x > minX && boat.x < maxX && boat.z > minZ && boat.z < maxZ) {
+      const dl = boat.x - minX;
+      const dr = maxX - boat.x;
+      const dn = boat.z - minZ;
+      const ds = maxZ - boat.z;
+      const m = Math.min(dl, dr, dn, ds);
+      if (m === dl) boat.x = minX;
+      else if (m === dr) boat.x = maxX;
+      else if (m === dn) boat.z = minZ;
+      else boat.z = maxZ;
+      boat.speed *= 0.45;
+    }
+  }
+
+  function stepBoatPhysics(dt, now) {
+    let fwd = 0;
+    let turnIn = 0;
+    let direct = false;
+    if (!paused && !photoMode) {
+      let vx = 0;
+      let vy = 0;
+      if (joyInput.active) {
+        vx = joyInput.x;
+        vy = joyInput.y;
+        direct = true;
+      } else if (driveMode === 'easy') {
+        const kx = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
+        const ky = (controls.backward ? 1 : 0) - (controls.forward ? 1 : 0);
+        if (kx || ky) {
+          const km = Math.hypot(kx, ky);
+          vx = kx / km;
+          vy = ky / km;
+          direct = true;
+        }
+      } else {
+        fwd = (controls.forward ? 1 : 0) - (controls.backward ? 1 : 0);
+        turnIn = (controls.left ? 1 : 0) - (controls.right ? 1 : 0);
+      }
+
+      if (direct) {
+        const mag = Math.min(1, Math.hypot(vx, vy));
+        const sinY = Math.sin(camYaw);
+        const cosY = Math.cos(camYaw);
+        const wx = cosY * vx - sinY * -vy;
+        const wz = -sinY * vx - cosY * -vy;
+        const diff = shortAngleDist(boat.heading, Math.atan2(-wx, -wz));
+        boat.heading += THREE.MathUtils.clamp(diff, -2.5 * dt, 2.5 * dt);
+        turnIn = THREE.MathUtils.clamp(diff * 1.2, -1, 1);
+        fwd = mag * (Math.abs(diff) > 2.0 ? 0.35 : 1);
+      } else if (fwd === 0 && turnIn === 0 && autoDriveTarget) {
+        const dx = autoDriveTarget.x - boat.x;
+        const dz = autoDriveTarget.z - boat.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 3.2) {
+          autoDriveTarget = null;
+          waypointGroup.visible = false;
+        } else {
+          const diff = shortAngleDist(boat.heading, Math.atan2(-dx, -dz));
+          boat.heading += THREE.MathUtils.clamp(diff, -2.2 * dt, 2.2 * dt);
+          turnIn = THREE.MathUtils.clamp(diff * 1.2, -1, 1);
+          fwd = Math.abs(diff) > 1.8 ? 0.4 : dist < 10 ? 0.6 : 1;
+          direct = true;
+        }
+      }
+    }
+
+    const boosting = !paused && !photoMode && controls.boost && boat.speed > 1;
+    const maxSpeed = boosting ? 32 : 20;
+    if (fwd > 0) boat.speed += (boosting ? 30 : 17) * fwd * dt;
+    else if (fwd < 0) boat.speed -= 15 * dt;
+    else boat.speed *= Math.exp(-1.3 * dt);
+    if (!paused && controls.brake) boat.speed *= Math.exp(-3.2 * dt);
+    boat.speed = THREE.MathUtils.clamp(boat.speed, -7, maxSpeed);
+    if (Math.abs(boat.speed) < 0.05 && fwd === 0) boat.speed = 0;
+
+    boat.steer = THREE.MathUtils.lerp(boat.steer, turnIn, 1 - Math.exp(-6 * dt));
+    if (!direct && Math.abs(boat.speed) > 0.3) {
+      boat.heading += boat.steer * 1.5 * Math.min(Math.abs(boat.speed) / 6, 1) * Math.sign(boat.speed) * dt;
+    }
+
+    const dirX = -Math.sin(boat.heading);
+    const dirZ = -Math.cos(boat.heading);
+    boat.x += dirX * boat.speed * dt;
+    boat.z += dirZ * boat.speed * dt;
+
+    // Shore collisions: main island, wooden pier, islets & ocean islands
+    pushBoatOutOfBox(-MAIN_BOX, MAIN_BOX, -MAIN_BOX, MAIN_BOX);
+    pushBoatOutOfBox(MAIN_BOX - 1, ISLAND_HALF + 8.4 + BOAT_RADIUS, 21 - 1.6 - BOAT_RADIUS, 21 + 1.6 + BOAT_RADIUS);
+    for (const c of oceanColliders) {
+      const dx = boat.x - c.x;
+      const dz = boat.z - c.z;
+      const minD = c.r + BOAT_RADIUS;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minD * minD && dSq > 0.0001) {
+        const d = Math.sqrt(dSq);
+        boat.x = c.x + (dx / d) * minD;
+        boat.z = c.z + (dz / d) * minD;
+        boat.speed *= 0.5;
+      }
+    }
+    const rr = Math.hypot(boat.x, boat.z);
+    if (rr > OCEAN_LIMIT) {
+      boat.x *= OCEAN_LIMIT / rr;
+      boat.z *= OCEAN_LIMIT / rr;
+      boat.speed *= 0.5;
+    }
+
+    const sp = Math.min(Math.abs(boat.speed) / 20, 1.3);
+    boat.pitch = THREE.MathUtils.lerp(boat.pitch, sp * 0.09 + (fwd > 0 ? 0.03 : 0), 1 - Math.exp(-4 * dt));
+    boat.roll = THREE.MathUtils.lerp(boat.roll, -boat.steer * sp * 0.16, 1 - Math.exp(-4 * dt));
+    const bob = reducedMotion ? 0 : Math.sin(now * 1.9 + boat.x * 0.1) * 0.09;
+    boatRoot.position.set(boat.x, -0.52 + bob, boat.z);
+    boatRoot.rotation.set(
+      boat.pitch + (reducedMotion ? 0 : Math.sin(now * 1.4) * 0.025),
+      boat.heading,
+      boat.roll + (reducedMotion ? 0 : Math.cos(now * 1.2) * 0.03),
+      'YXZ',
+    );
+
+    // Foamy wake trail (RGB sparkle while turbo boosting!)
+    boat.wakeTimer -= dt;
+    if (Math.abs(boat.speed) > 2.5 && boat.wakeTimer <= 0) {
+      boat.wakeTimer = boosting ? 0.035 : 0.06;
+      const rX = Math.cos(boat.heading);
+      const rZ = -Math.sin(boat.heading);
+      const wakeCols = ['#38bdf8', '#a855f7', '#ec4899', '#22d3ee'];
+      const col = boosting ? wakeCols[Math.floor(now * 12) % wakeCols.length] : '#f0f9ff';
+      for (const side of [-0.85, 0.85]) {
+        spawnParticle(
+          boat.x - dirX * 2.7 + rX * side,
+          -0.42,
+          boat.z - dirZ * 2.7 + rZ * side,
+          rX * side * 1.8 - dirX * 1.2,
+          0.7,
+          rZ * side * 1.8 - dirZ * 1.2,
+          col,
+          0.55,
+          0.85,
+        );
+      }
+    }
+    return boosting;
+  }
+
+  function updateIslandDiscovery() {
+    let near = null;
+    for (const isl of extraIslands) {
+      const d = Math.hypot(boat.x - isl.x, boat.z - isl.z);
+      if (d < isl.r + 22) near = isl;
+      if (!isl.visited && d < isl.r + 11) {
+        isl.visited = true;
+        islandsVisited++;
+        onSoundEvent('star');
+        for (let c = 0; c < 12; c++) {
+          const ang = (c / 12) * Math.PI * 2;
+          spawnParticle(boat.x, 0.6, boat.z, Math.cos(ang) * 4, 3.5, Math.sin(ang) * 4, '#fde047', 0.5, 0.8);
+        }
+        onIslandVisited({ id: isl.id, name: isl.name, icon: isl.icon, count: islandsVisited, total: extraIslands.length });
+      }
+    }
+    currentIslandName = near ? near.name : null;
+  }
+
+  function boardBoat() {
+    if (vehicleMode === 'boat') return;
+    warpAnim = null;
+    autoDriveTarget = null;
+    waypointGroup.visible = false;
+    clearControls();
+    car.x = BOAT_PAD.x;
+    car.z = BOAT_PAD.z;
+    car.y = 0;
+    car.vy = 0;
+    car.speed = 0;
+    car.airborne = false;
+    car.heading = -Math.PI / 2;
+    carRoot.position.set(car.x, 0, car.z);
+    carRoot.rotation.y = car.heading;
+    vehicleMode = 'boat';
+    boat.x = BOAT_DOCK.x;
+    boat.z = BOAT_DOCK.z;
+    boat.heading = BOAT_DOCK.heading;
+    boat.speed = 0;
+    boat.steer = 0;
+    camDist = Math.max(camDist, 27);
+    onSoundEvent('warp');
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      spawnParticle(boat.x, -0.3, boat.z, Math.cos(a) * 3.6, 2.2, Math.sin(a) * 3.6, '#e0f2fe', 0.55, 0.6);
+    }
+    if (activePad) {
+      activePad = null;
+      onPadChange(null);
+    }
+    renderer.shadowMap.needsUpdate = true;
+    onVehicleChange('boat');
+  }
+
+  function leaveBoat() {
+    if (vehicleMode !== 'boat') return;
+    vehicleMode = 'car';
+    autoDriveTarget = null;
+    waypointGroup.visible = false;
+    clearControls();
+    boat.x = BOAT_DOCK.x;
+    boat.z = BOAT_DOCK.z;
+    boat.heading = BOAT_DOCK.heading;
+    boat.speed = 0;
+    boat.pitch = 0;
+    boat.roll = 0;
+    boatRoot.position.set(boat.x, -0.52, boat.z);
+    boatRoot.rotation.set(0, boat.heading, 0, 'YXZ');
+    car.x = BOAT_PAD.x - 4.2;
+    car.z = BOAT_PAD.z;
+    car.y = 0;
+    car.speed = 0;
+    car.heading = Math.PI / 2;
+    car.landingSquish = 0.14;
+    sunMotes.position.set(0, 0, 0);
+    currentIslandName = null;
+    camDist = Math.min(camDist, 26);
+    onSoundEvent('reset');
+    renderer.shadowMap.needsUpdate = true;
+    onVehicleChange('car');
+  }
+
+  function toggleBoat() {
+    if (vehicleMode === 'boat') leaveBoat();
+    else boardBoat();
+  }
+
+  // =========================================================================
   // 11C. DYNAMIC WORLD CUSTOMIZER: 4 SEASONS, DAY/SUNSET/NIGHT, CAR SKINS, RGB & PHOTO MODE
   // =========================================================================
   let currentSeason = 'summer';
@@ -2918,6 +3568,9 @@ export function createMiniWorld(
     palmFrondMat.color.set(p.palmFrond);
     isletGrassMat.color.set(p.isletGrass);
     isletSandMat.color.set(p.sandRim);
+    islandGrassMat.color.set(p.isletGrass);
+    islandSandMat.color.set(p.sandRim);
+    palmLeafMat2.color.set(p.palmFrond);
     hedgeMat.color.set(p.bushColors[0]);
     urnLeafMat.color.set(p.treeMain[0]);
     meadowRockInst.material.color.set(key === 'winter' ? '#b3cce0' : '#d8a484');
@@ -3206,6 +3859,7 @@ export function createMiniWorld(
   }
 
   function resetWorld(alsoRebuildProps = true) {
+    if (vehicleMode === 'boat') leaveBoat();
     warpAnim = null;
     autoDriveTarget = null;
     waypointGroup.visible = false;
@@ -3229,6 +3883,7 @@ export function createMiniWorld(
   }
 
   function startWarp(tx, tz, th) {
+    if (vehicleMode === 'boat') leaveBoat();
     autoDriveTarget = null;
     waypointGroup.visible = false;
     car.speed = 0;
@@ -3256,6 +3911,7 @@ export function createMiniWorld(
     const dest = ZONE_WARPS[zoneKey];
     if (!dest) return;
     if (instant) {
+      if (vehicleMode === 'boat') leaveBoat();
       car.x = dest.x;
       car.z = dest.z;
       car.y = 0;
@@ -3436,6 +4092,23 @@ export function createMiniWorld(
 
       // 2. Otherwise raycast onto the island ground for Click-to-Drive autopilot!
       setRayFromClient(e.clientX, e.clientY);
+      if (vehicleMode === 'boat') {
+        const hitPt = raycaster.ray.intersectPlane(waterPlane, waterHit);
+        if (hitPt) {
+          let tx = hitPt.x;
+          let tz = hitPt.z;
+          const rr = Math.hypot(tx, tz);
+          if (rr > OCEAN_LIMIT) {
+            tx *= OCEAN_LIMIT / rr;
+            tz *= OCEAN_LIMIT / rr;
+          }
+          autoDriveTarget = { x: tx, z: tz };
+          waypointGroup.position.set(tx, -0.55, tz);
+          waypointGroup.visible = true;
+          onSoundEvent('clickDrive');
+        }
+        return;
+      }
       const gHits = raycaster.intersectObject(groundMesh, false);
       if (gHits.length > 0) {
         const pt = gHits[0].point;
@@ -3479,6 +4152,7 @@ export function createMiniWorld(
   window.addEventListener('resize', resize);
 
   function computeZoneKey(x, z) {
+    if (x > 41 && z > 15 && z < 28) return 'dock';
     if (x < -19.5 && z < -13.0) return 'memes';
     if (z < -12.5) return 'projects';
     if (x > 21.0) return 'skills';
@@ -4093,9 +4767,18 @@ export function createMiniWorld(
     moteMat.uniforms.uTime.value = now;
     starMat.uniforms.uTime.value = now;
 
-    stepCarPhysics(dt, now);
+    let boatBoosting = false;
+    if (vehicleMode === 'boat') {
+      boatBoosting = stepBoatPhysics(dt, now);
+      updateIslandDiscovery();
+      sunMotes.position.set(boat.x, 0, boat.z);
+    } else {
+      stepCarPhysics(dt, now);
+      if (!reducedMotion) boatRoot.position.y = -0.52 + Math.sin(now * 1.6) * 0.07;
+    }
     stepDynamicPropsAndBall(dt);
     stepParticles(dt);
+    const fol = vehicleMode === 'boat' ? boat : car;
 
     // Collectible Spinning GitHub Stars Check & Animation
     for (let i = 0; i < starCollectibles.length; i++) {
@@ -4139,45 +4822,52 @@ export function createMiniWorld(
     carContactShadow.scale.setScalar(shScale);
 
     // Update shadow camera frustum & schedule shadow-map refresh smartly (cuts idle GPU shadow passes by 80%!)
-    const isMoving = Math.abs(car.speed) > 0.08 || car.airborne || Boolean(warpAnim) || Math.hypot(ball.vx, ball.vz) > 0.1;
-    if (Math.abs(car.x - lastSunX) > 0.35 || Math.abs(car.z - lastSunZ) > 0.35) {
-      lastSunX = car.x;
-      lastSunZ = car.z;
-      sunLight.position.set(car.x + 24, 34, car.z + 18);
-      sunLight.target.position.set(car.x, 0, car.z);
+    const isMoving = Math.abs(fol.speed) > 0.08 || car.airborne || Boolean(warpAnim) || Math.hypot(ball.vx, ball.vz) > 0.1;
+    if (Math.abs(fol.x - lastSunX) > 0.35 || Math.abs(fol.z - lastSunZ) > 0.35) {
+      lastSunX = fol.x;
+      lastSunZ = fol.z;
+      sunLight.position.set(fol.x + 24, 34, fol.z + 18);
+      sunLight.target.position.set(fol.x, 0, fol.z);
       sunLight.target.updateMatrixWorld();
       renderer.shadowMap.needsUpdate = true;
     } else if (isMoving ? frames % 2 === 0 : frames % 8 === 0) {
       renderer.shadowMap.needsUpdate = true;
     }
 
+    // Infinite ocean, sky dome & stars follow the explorer (grid-snapped so waves never swim)
+    oceanMesh.position.set(Math.round(fol.x / OCEAN_SNAP) * OCEAN_SNAP, -0.66, Math.round(fol.z / OCEAN_SNAP) * OCEAN_SNAP);
+
     // Drone Photo Mode gentle panoramic auto-orbit (pauses while user manually drags!)
     if (photoMode && !isDraggingOrbit && !reducedMotion) {
       camYaw += dt * 0.24;
     }
 
-    // Smooth Orbitable + Zoomable Isometric Follow Camera
-    const dirX = -Math.sin(car.heading);
-    const dirZ = -Math.cos(car.heading);
-    const boosting = !paused && !photoMode && controls.boost && (controls.forward || car.speed > 2);
+    // Smooth Orbitable + Zoomable Isometric Follow Camera (follows car OR speedboat)
+    const dirX = -Math.sin(fol.heading);
+    const dirZ = -Math.cos(fol.heading);
+    const boosting =
+      vehicleMode === 'boat' ? boatBoosting : !paused && !photoMode && controls.boost && (controls.forward || car.speed > 2);
     const pullback = photoMode ? 1.18 : boosting ? 1.12 : 1.0;
-    const lookAhead = photoMode ? 0 : THREE.MathUtils.clamp(car.speed * 0.22, -1.6, 4.6);
+    const lookAhead = photoMode ? 0 : THREE.MathUtils.clamp(fol.speed * 0.22, -1.6, 4.6);
 
     const { ox, oy, oz } = computeCameraOffset(camDist * pullback, camYaw, camPitch);
-    const desiredCamX = car.x + ox + dirX * lookAhead * 0.35;
-    const desiredCamY = oy + car.y * 0.35;
-    const desiredCamZ = car.z + oz + dirZ * lookAhead * 0.35;
+    const desiredCamX = fol.x + ox + dirX * lookAhead * 0.35;
+    const desiredCamY = oy + fol.y * 0.35;
+    const desiredCamZ = fol.z + oz + dirZ * lookAhead * 0.35;
 
     const camEase = 1 - Math.exp(-6.2 * dt);
     camPos.x = THREE.MathUtils.lerp(camPos.x, desiredCamX, camEase);
     camPos.y = THREE.MathUtils.lerp(camPos.y, desiredCamY, camEase);
     camPos.z = THREE.MathUtils.lerp(camPos.z, desiredCamZ, camEase);
     camera.position.copy(camPos);
+    skyDome.position.set(camPos.x, 0, camPos.z);
+    starField.position.set(camPos.x, 0, camPos.z);
+    moonMesh.position.set(moonBasePos.x + camPos.x, moonBasePos.y, moonBasePos.z + camPos.z);
 
-    const desiredLookX = car.x + dirX * lookAhead * 0.55;
-    const desiredLookZ = car.z - (photoMode ? 0.6 : 1.6) + dirZ * lookAhead * 0.55;
+    const desiredLookX = fol.x + dirX * lookAhead * 0.55;
+    const desiredLookZ = fol.z - (photoMode ? 0.6 : 1.6) + dirZ * lookAhead * 0.55;
     camLook.x = THREE.MathUtils.lerp(camLook.x, desiredLookX, camEase);
-    camLook.y = THREE.MathUtils.lerp(camLook.y, 0.75 + car.y * 0.25, camEase);
+    camLook.y = THREE.MathUtils.lerp(camLook.y, 0.75 + fol.y * 0.25, camEase);
     camLook.z = THREE.MathUtils.lerp(camLook.z, desiredLookZ, camEase);
     camera.lookAt(camLook);
 
@@ -4198,7 +4888,7 @@ export function createMiniWorld(
     let nearestDist = Infinity;
     for (const pad of interactivePads) {
       const d = Math.hypot(car.x - pad.x, car.z - pad.z);
-      const inside = d < pad.radius;
+      const inside = vehicleMode === 'car' && d < pad.radius;
       if (inside && d < nearestDist) {
         nearestDist = d;
         nearestPad = pad;
@@ -4208,6 +4898,9 @@ export function createMiniWorld(
       pad.ringMat.opacity = inside ? 0.96 : 0.48 + Math.sin(now * 3 + pad.z) * 0.12;
       pad.beacon.rotation.y = now * (inside ? 3.2 : 1.4);
       pad.beacon.position.y = 0.85 + Math.sin(now * 2.8 + pad.x) * 0.16;
+    }
+    if (vehicleMode === 'boat' && Math.hypot(boat.x - BOAT_DOCK.x, boat.z - BOAT_DOCK.z) < 9) {
+      nearestPad = disembarkPad;
     }
 
     if (nearestPad !== activePad) {
@@ -4231,6 +4924,25 @@ export function createMiniWorld(
 
       // Smoothly rotate single-draw-call cloud ring across the sky dome!
       cloudRing.rotation.y += dt * 0.012;
+
+      // Ocean island life: volcano smoke, Monas flame flicker, treasure beam pulse, fortress flag
+      for (const a of islandAnims) {
+        if (a.kind === 'smoke') {
+          const t = (now * 0.18 + a.phase) % 1;
+          a.mesh.position.set(Math.sin(t * 6 + a.phase * 9) * 1.4, a.baseY + t * 9, Math.cos(t * 5) * 1.0);
+          a.mesh.scale.setScalar(0.7 + t * 2.2);
+          a.mesh.material.opacity = 0.55;
+        } else if (a.kind === 'glow') {
+          a.mesh.scale.setScalar(1 + Math.sin(now * 3.2) * 0.12);
+        } else if (a.kind === 'flame') {
+          a.mesh.scale.set(1 + Math.sin(now * 9) * 0.06, 1 + Math.sin(now * 7.3) * 0.12, 1 + Math.cos(now * 8.1) * 0.06);
+        } else if (a.kind === 'beam') {
+          a.mesh.material.opacity = 0.2 + Math.sin(now * 2.4) * 0.08;
+          a.mesh.rotation.y = now * 0.6;
+        } else if (a.kind === 'flag') {
+          a.mesh.rotation.y = Math.sin(now * 2.8) * 0.25;
+        }
+      }
 
       // Smooth 60 FPS RGB Spectrum Modes (Rainbow / Cyber Cyan-Purple / Merah-Putih / Off)!
       const isNight = currentTime === 'night';
@@ -4261,20 +4973,22 @@ export function createMiniWorld(
     telemetryTimer += dt;
     if (telemetryTimer >= 0.05) {
       telemetryTimer = 0;
-      const kmhNow = Math.round(Math.abs(car.speed) * 3.6);
-      if (kmhNow >= 98 && !speedPeakNotified) {
+      const kmhNow = Math.round(Math.abs(fol.speed) * 3.6);
+      if (kmhNow >= 98 && !speedPeakNotified && vehicleMode === 'car') {
         speedPeakNotified = true;
         onSpeedPeak(kmhNow);
       }
-      currentZoneKey = computeZoneKey(car.x, car.z);
+      currentZoneKey = vehicleMode === 'boat' ? 'ocean' : computeZoneKey(car.x, car.z);
       onTelemetry({
         kmh: kmhNow,
         boosting,
-        drifting: !paused && controls.brake && Math.abs(car.speed) > 3,
+        drifting: !paused && controls.brake && Math.abs(fol.speed) > 3,
         zone: currentZoneKey,
-        x: car.x,
-        z: car.z,
-        heading: car.heading,
+        vehicle: vehicleMode,
+        island: currentIslandName,
+        x: fol.x,
+        z: fol.z,
+        heading: fol.heading,
       });
     }
 
@@ -4322,6 +5036,11 @@ export function createMiniWorld(
     getPhotoMode: () => photoMode,
     captureScreenshot,
     getCollectedStars,
+    boardBoat,
+    leaveBoat,
+    toggleBoat,
+    getVehicle: () => vehicleMode,
+    getIslandsVisited: () => islandsVisited,
     clearControls,
     setPaused,
     resetWorld,
