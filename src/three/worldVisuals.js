@@ -436,6 +436,24 @@ export function createStripedAwningTexture(colA = '#7c3aed', colB = '#fffaf4') {
   );
 }
 
+export function createUmbrellaTexture(colA = '#ef4444', colB = '#fffaf4') {
+  return canvasTex(
+    256,
+    64,
+    (ctx, w, h) => {
+      const panels = 12;
+      const pw = w / panels;
+      for (let i = 0; i < panels; i++) {
+        ctx.fillStyle = i % 2 === 0 ? colA : colB;
+        ctx.fillRect(i * pw, 0, pw + 1, h);
+      }
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+      ctx.fillRect(0, h - 8, w, 8);
+    },
+    { aniso: 4 },
+  );
+}
+
 export function createWoodPlankTexture(base = '#9a6540', grain = '#7a4a2a') {
   return canvasTex(
     256,
@@ -677,12 +695,15 @@ export function createCrystalOceanMaterial(islandHalf) {
         vec2 q = abs(p) - vec2(uIslandHalf - 4.2);
         float distShore = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 4.2 + coastNoise;
 
-        float dIslets = 999.0;
-        for (int i = 0; i < 8; i++) {
-          vec4 il = uIslets[i];
-          if (il.z > 0.0) dIslets = min(dIslets, length(p - il.xy) - il.z + coastNoise * 0.45);
-        }
-        float dAnyShore = min(distShore, dIslets);
+        float cn = coastNoise * 0.45;
+        float dIslets = length(p - uIslets[0].xy) - uIslets[0].z;
+        dIslets = min(dIslets, length(p - uIslets[1].xy) - uIslets[1].z);
+        dIslets = min(dIslets, length(p - uIslets[2].xy) - uIslets[2].z);
+        dIslets = min(dIslets, length(p - uIslets[3].xy) - uIslets[3].z);
+        dIslets = min(dIslets, length(p - uIslets[4].xy) - uIslets[4].z);
+        dIslets = min(dIslets, length(p - uIslets[5].xy) - uIslets[5].z);
+        dIslets = min(dIslets, length(p - uIslets[6].xy) - uIslets[6].z);
+        float dAnyShore = min(distShore, dIslets + cn);
 
         float shallowT = 1.0 - smoothstep(-0.5, 11.5, dAnyShore);
         float midT = 1.0 - smoothstep(7.0, 38.0, dAnyShore);
@@ -704,7 +725,8 @@ export function createCrystalOceanMaterial(islandHalf) {
 
         float camDist = length(vWorldPos - cameraPosition);
         float spec = pow(max(dot(N, H), 0.0), 84.0);
-        col += vec3(1.0, 0.96, 0.88) * spec * 0.68 * (1.0 - smoothstep(35.0, 110.0, camDist));
+        vec3 specCol = mix(vec3(0.68, 0.86, 1.0), vec3(1.0, 0.96, 0.88), clamp(uBright, 0.0, 1.0));
+        col += specCol * spec * 0.68 * (1.0 - smoothstep(35.0, 118.0, camDist));
 
         float waveLap = sin(uTime * 2.1 + sCoast.g * 5.2) * 0.42;
         float foamEdge = 1.0 - smoothstep(0.0, 1.35, abs(dAnyShore - 0.65 - waveLap));
@@ -996,9 +1018,9 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
       frondChild.updateMatrixWorld(true);
       frondMats.push(frondChild.matrixWorld.clone());
 
-      frondChild.position.set(1.78, -0.14, 0);
+      frondChild.position.set(1.86, 0.04, 0);
       frondChild.rotation.set(0, 0, -0.42);
-      frondChild.scale.set(1.1, 0.06, 0.36);
+      frondChild.scale.set(1.16, 0.06, 0.4);
       frondChild.updateMatrixWorld(true);
       frondMats.push(frondChild.matrixWorld.clone());
     }
