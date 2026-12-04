@@ -23,6 +23,7 @@ import {
   createRoofShingleTexture,
   createStripedAwningTexture,
   createStudioWindowTexture,
+  createUmbrellaTexture,
   createWoodPlankTexture,
   getSeasonGroundTexture,
   SEASON_PRESETS,
@@ -1069,57 +1070,66 @@ export function createMiniWorld(
   const frameWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.32, metalness: 0.08 });
   const footingMat = new THREE.MeshStandardMaterial({ color: '#d6baa0', roughness: 0.85 });
 
+  const bwShared = 6.1;
+  const bhShared = 3.9;
+  const liftYShared = 1.25;
+  const bPlinthGeo = new RoundedBoxGeometry(bwShared * 0.88, 0.28, 1.15, 2, 0.06);
+  const bPlinthMat = new THREE.MeshStandardMaterial({ color: '#f4ebdc', roughness: 0.56 });
+  const bLegGeo = new THREE.CylinderGeometry(0.13, 0.16, liftYShared + 0.32, 10);
+  const bBraceGeo = new THREE.CylinderGeometry(0.055, 0.055, 1.25, 6);
+  const bHousingGeo = new RoundedBoxGeometry(bwShared, bhShared, 0.4, 2, 0.08);
+  const bHousingMat = new THREE.MeshStandardMaterial({ color: '#1e2430', roughness: 0.34, metalness: 0.42 });
+  const bTrimGeo = new RoundedBoxGeometry(bwShared - 0.18, bhShared - 0.18, 0.42, 2, 0.05);
+  const bCapGeo = new RoundedBoxGeometry(bwShared + 0.14, 0.2, 0.52, 2, 0.05);
+  const bLedGeo = new THREE.BoxGeometry(bwShared - 0.8, 0.055, 0.08);
+  const bLedMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+  const bScreenGeo = new THREE.PlaneGeometry(bwShared - 0.44, bhShared - 1.08);
+  const bPlateGeo = new THREE.PlaneGeometry(bwShared - 0.44, 0.72);
+  const bArmGeo = new THREE.BoxGeometry(0.08, 0.08, 0.55);
+  const bHoodGeo = new RoundedBoxGeometry(0.46, 0.14, 0.26, 2, 0.04);
+
   featuredProjects.slice(0, 6).forEach((proj, idx) => {
     const slot = billboardSlots[idx];
     const boardGroup = new THREE.Group();
     boardGroup.position.set(slot.x, 0, slot.z);
     boardGroup.rotation.y = slot.rotY;
 
-    const bw = 6.1;
-    const bh = 3.9;
-    const liftY = 1.25;
+    const bw = bwShared;
+    const bh = bhShared;
+    const liftY = liftYShared;
 
     // Stepped Travertine Architectural Plinth Base under Billboard
-    const bPlinth = new THREE.Mesh(
-      new RoundedBoxGeometry(bw * 0.88, 0.28, 1.15, 2, 0.06),
-      new THREE.MeshStandardMaterial({ color: '#f4ebdc', roughness: 0.56 }),
-    );
+    const bPlinth = new THREE.Mesh(bPlinthGeo, bPlinthMat);
     bPlinth.position.set(0, 0.14, -0.05);
     bPlinth.castShadow = true;
     bPlinth.receiveShadow = true;
     boardGroup.add(bPlinth);
 
     for (const lx of [-bw * 0.34, bw * 0.34]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, liftY + 0.32, 12), steelMat);
+      const leg = new THREE.Mesh(bLegGeo, steelMat);
       leg.position.set(lx, (liftY + 0.5) * 0.5, -0.05);
       leg.castShadow = true;
       boardGroup.add(leg);
 
       // Angled architectural A-frame brace struts
-      const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.25, 8), steelMat);
+      const brace = new THREE.Mesh(bBraceGeo, steelMat);
       brace.position.set(lx, 0.72, -0.45);
       brace.rotation.x = -0.52;
       boardGroup.add(brace);
     }
 
-    const housing = new THREE.Mesh(
-      new RoundedBoxGeometry(bw, bh, 0.4, 3, 0.08),
-      new THREE.MeshStandardMaterial({ color: '#1e2430', roughness: 0.34, metalness: 0.42 }),
-    );
+    const housing = new THREE.Mesh(bHousingGeo, bHousingMat);
     housing.position.set(0, liftY + bh * 0.5, 0);
     housing.castShadow = true;
     housing.receiveShadow = true;
     boardGroup.add(housing);
 
-    const innerTrim = new THREE.Mesh(
-      new RoundedBoxGeometry(bw - 0.18, bh - 0.18, 0.42, 2, 0.05),
-      frameWhiteMat,
-    );
+    const innerTrim = new THREE.Mesh(bTrimGeo, frameWhiteMat);
     innerTrim.position.set(0, liftY + bh * 0.5, 0.01);
     boardGroup.add(innerTrim);
 
     const topCap = new THREE.Mesh(
-      new RoundedBoxGeometry(bw + 0.14, 0.2, 0.52, 2, 0.05),
+      bCapGeo,
       new THREE.MeshStandardMaterial({ color: slot.accent, roughness: 0.3, metalness: 0.22 }),
     );
     topCap.position.set(0, liftY + bh + 0.05, 0.04);
@@ -1127,10 +1137,7 @@ export function createMiniWorld(
     boardGroup.add(topCap);
 
     // Warm LED Gallery Light Bar beneath Top Canopy!
-    const ledStrip = new THREE.Mesh(
-      new THREE.BoxGeometry(bw - 0.8, 0.055, 0.08),
-      new THREE.MeshStandardMaterial({ color: '#fef9c3', emissive: '#fef08a', emissiveIntensity: 1.85 }),
-    );
+    const ledStrip = new THREE.Mesh(bLedGeo, bLedMat);
     ledStrip.position.set(0, liftY + bh - 0.05, 0.32);
     boardGroup.add(ledStrip);
 
@@ -1140,12 +1147,12 @@ export function createMiniWorld(
       map: loadCoverTexture(proj.image, screenW / screenH),
       toneMapped: false,
     });
-    const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(screenW, screenH), screenMat);
+    const screenMesh = new THREE.Mesh(bScreenGeo, screenMat);
     screenMesh.position.set(0, liftY + bh * 0.5 + 0.34, 0.235);
     boardGroup.add(screenMesh);
 
     const plateMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(screenW, 0.72),
+      bPlateGeo,
       new THREE.MeshBasicMaterial({
         map: createBillboardNameplateTexture(proj.repoName, proj.badge.en, proj.stack),
         toneMapped: false,
@@ -1155,10 +1162,10 @@ export function createMiniWorld(
     boardGroup.add(plateMesh);
 
     for (const fx of [-1.6, 1.6]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.55), steelMat);
+      const arm = new THREE.Mesh(bArmGeo, steelMat);
       arm.position.set(fx, liftY + bh + 0.18, 0.24);
       boardGroup.add(arm);
-      const hood = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.14, 0.26, 2, 0.04), steelMat);
+      const hood = new THREE.Mesh(bHoodGeo, steelMat);
       hood.position.set(fx, liftY + bh + 0.16, 0.52);
       hood.rotation.x = 0.35;
       boardGroup.add(hood);
@@ -2426,15 +2433,19 @@ export function createMiniWorld(
     [8.7, 5.6],
   ];
 
+  const coneBaseGeo = new RoundedBoxGeometry(0.56, 0.09, 0.56, 2, 0.02);
+  const coneBodyGeo = new THREE.ConeGeometry(0.24, 0.78, 12);
+  const coneStripeGeo = new THREE.CylinderGeometry(0.115, 0.165, 0.19, 12);
+
   coneCoords.forEach(([cx, cz]) => {
     const cg = new THREE.Group();
-    const base = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.09, 0.56, 2, 0.02), coneOrangeMat);
+    const base = new THREE.Mesh(coneBaseGeo, coneOrangeMat);
     base.position.y = -0.38;
     base.castShadow = true;
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.78, 14), coneOrangeMat);
+    const body = new THREE.Mesh(coneBodyGeo, coneOrangeMat);
     body.position.y = 0.04;
     body.castShadow = true;
-    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.165, 0.19, 14), coneWhiteMat);
+    const stripe = new THREE.Mesh(coneStripeGeo, coneWhiteMat);
     stripe.position.y = 0.08;
     cg.add(base, body, stripe);
 
@@ -2510,6 +2521,8 @@ export function createMiniWorld(
     metalness: 0.82,
   });
   const stripeWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.3 });
+  const grilleMat = new THREE.MeshStandardMaterial({ color: '#0b1020', roughness: 0.38, metalness: 0.5 });
+  const glassTrimMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.22, metalness: 0.42 });
 
   const skid = new THREE.Mesh(new RoundedBoxGeometry(1.52, 0.24, 2.74, 3, 0.06), darkMetalMat);
   skid.position.set(0, 0.42, 0);
@@ -2540,6 +2553,15 @@ export function createMiniWorld(
   const grilleMesh = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.22, 0.08, 2, 0.02), darkMetalMat);
   grilleMesh.position.set(0, 0.7, -1.32);
   chassisGroup.add(grilleMesh);
+  const slatGeo = new THREE.BoxGeometry(0.055, 0.16, 0.035);
+  for (let i = 0; i < 5; i++) {
+    const slat = new THREE.Mesh(slatGeo, grilleMat);
+    slat.position.set(-0.25 + i * 0.125, 0.7, -1.375);
+    chassisGroup.add(slat);
+  }
+  const grilleBadge = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), stripeWhiteMat);
+  grilleBadge.position.set(0, 0.7, -1.385);
+  chassisGroup.add(grilleBadge);
 
   for (const fx of [-0.9, 0.9]) {
     for (const fz of [-0.84, 0.86]) {
@@ -2601,6 +2623,23 @@ export function createMiniWorld(
   windshield.position.set(0, 1.15, -0.48);
   windshield.rotation.x = -0.45;
   chassisGroup.add(windshield);
+  const sideWinGeo = new RoundedBoxGeometry(0.05, 0.24, 0.72, 2, 0.02);
+  const sideWinMat = new THREE.MeshStandardMaterial({
+    color: '#18364a',
+    roughness: 0.14,
+    metalness: 0.65,
+    transparent: true,
+    opacity: 0.78,
+  });
+  const doorAccentGeo = new THREE.BoxGeometry(0.024, 0.05, 1.05);
+  for (const side of [-1, 1]) {
+    const sideWindow = new THREE.Mesh(sideWinGeo, sideWinMat);
+    sideWindow.position.set(side * 0.62, 1.32, 0.18);
+    chassisGroup.add(sideWindow);
+    const doorAccent = new THREE.Mesh(doorAccentGeo, glassTrimMat);
+    doorAccent.position.set(side * 0.836, 0.72, 0.04);
+    chassisGroup.add(doorAccent);
+  }
 
   const cagePosts = [
     [-0.62, 1.24, -0.38, -0.22],
@@ -2799,25 +2838,31 @@ export function createMiniWorld(
     { x: 0.92, z: 0.86, front: false },
   ];
 
+  const tireGeo = new THREE.CylinderGeometry(wheelRadius, wheelRadius, 0.34, 16);
+  const rimGeoW = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 12);
+  const spokeAGeo = new THREE.BoxGeometry(0.38, 0.06, 0.4);
+  const spokeBGeo = new THREE.BoxGeometry(0.38, 0.4, 0.06);
+  const hubGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.4, 10);
+
   wheelDefs.forEach((wd) => {
     const pivot = new THREE.Group();
     pivot.position.set(wd.x, wheelRadius, wd.z);
 
     const spinGroup = new THREE.Group();
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(wheelRadius, wheelRadius, 0.34, 18), tireMat);
+    const tire = new THREE.Mesh(tireGeo, tireMat);
     tire.rotation.z = Math.PI / 2;
     tire.castShadow = true;
     spinGroup.add(tire);
 
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.36, 12), rimMat);
+    const rim = new THREE.Mesh(rimGeoW, rimMat);
     rim.rotation.z = Math.PI / 2;
     spinGroup.add(rim);
 
-    const spokeA = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.06, 0.4), darkMetalMat);
-    const spokeB = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.4, 0.06), darkMetalMat);
+    const spokeA = new THREE.Mesh(spokeAGeo, darkMetalMat);
+    const spokeB = new THREE.Mesh(spokeBGeo, darkMetalMat);
     spinGroup.add(spokeA, spokeB);
 
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.39, 10), hubMat);
+    const hub = new THREE.Mesh(hubGeo, hubMat);
     hub.rotation.z = Math.PI / 2;
     spinGroup.add(hub);
 
@@ -2999,10 +3044,25 @@ export function createMiniWorld(
   const boatWindshield = new THREE.Mesh(new RoundedBoxGeometry(1.56, 0.48, 0.12, 2, 0.04), windshieldMat);
   boatWindshield.position.set(0, 1.18, -0.45);
   boatWindshield.rotation.x = -0.58;
+  const windshieldRail = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.07, 0.08), rimMat);
+  windshieldRail.position.set(0, 1.43, -0.51);
+  windshieldRail.rotation.x = -0.58;
+  const consoleScreen = new THREE.Mesh(
+    new RoundedBoxGeometry(0.54, 0.28, 0.035, 2, 0.03),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8', toneMapped: false }),
+  );
+  consoleScreen.position.set(0, 1.18, 0.04);
+  consoleScreen.rotation.x = -0.32;
+  const wheelStem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.26, 8), steelMat);
+  wheelStem.position.set(-0.3, 1.17, 0.13);
+  const steeringWheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 6, 16), rimMat);
+  steeringWheel.position.set(-0.3, 1.29, 0.14);
+  steeringWheel.rotation.x = 1.08;
 
   const seatMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.55 });
+  const boatSeatGeo = new RoundedBoxGeometry(0.48, 0.44, 0.46, 2, 0.08);
   for (const sx of [-0.36, 0.36]) {
-    const seat = new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.44, 0.46, 2, 0.08), seatMat);
+    const seat = new THREE.Mesh(boatSeatGeo, seatMat);
     seat.position.set(sx, 1.14, 0.58);
     boatRoot.add(seat);
   }
@@ -3024,6 +3084,17 @@ export function createMiniWorld(
   const boatLamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), headlightMat);
   boatLamp.position.set(0, 0.66, -2.65);
 
+  // Soft Additive Night Bow Searchlight Cone + Water Glint Pool (reuses car headlight materials — zero extra GPU lights!)
+  const boatBeamGroup = new THREE.Group();
+  const boatSearchCone = new THREE.Mesh(new THREE.ConeGeometry(0.95, 6.2, 12, 1, true), beamConeMat);
+  boatSearchCone.rotation.x = Math.PI / 2 + 0.08;
+  boatSearchCone.position.set(0, 0.44, -5.65);
+  const boatSearchPool = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 7.6), beamFloorMat);
+  boatSearchPool.rotation.x = -Math.PI / 2;
+  boatSearchPool.position.set(0, 0.06, -6.3);
+  boatBeamGroup.add(boatSearchCone, boatSearchPool);
+  boatBeamGroup.visible = false;
+
   const boatGlow = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 6.8), carRgbGlowMat);
   boatGlow.rotation.x = -Math.PI / 2;
   boatGlow.position.y = -0.04;
@@ -3035,25 +3106,35 @@ export function createMiniWorld(
     boatDeck,
     boatCabin,
     boatWindshield,
+    windshieldRail,
+    consoleScreen,
+    wheelStem,
+    steeringWheel,
     boatMotor,
     motorCap,
     boatPole,
     boatFlag,
     boatLamp,
+    boatBeamGroup,
     boatGlow,
   );
   boatRoot.position.set(boat.x, -0.52, boat.z);
   boatRoot.rotation.set(0, boat.heading, 0, 'YXZ');
   scene.add(boatRoot);
 
-  // ---- 5 Ocean Islands to Sail Around
+  // ---- 5 Ocean Islands to Sail Around (Seasonal Materials + Instanced Palms/Rocks/Pines/Coins!)
   const islandSandMat = new THREE.MeshLambertMaterial({ color: '#ecd3a5' });
+  const islandBeachShelfMat = new THREE.MeshLambertMaterial({ color: '#f5e3bd' });
   const islandGrassMat = new THREE.MeshLambertMaterial({ color: '#7cb35e' });
   const islandRockMat = new THREE.MeshLambertMaterial({ color: '#8b6a55', flatShading: true });
   const palmTrunkMat2 = new THREE.MeshLambertMaterial({ color: '#9b6b43' });
   const palmLeafMat2 = new THREE.MeshLambertMaterial({ color: '#4d9b52', flatShading: true });
+  const palmNutMat2 = new THREE.MeshLambertMaterial({ color: '#5c381e' });
+  const monasPineMat = new THREE.MeshLambertMaterial({ color: '#3b7b56', flatShading: true });
   const extraIslands = [];
   const islandAnims = [];
+  const islandPalmSpecs = [];
+  const islandRockMats = [];
   const oceanColliders = [
     { x: 68.5, z: -34.0, r: 6.6 },
     { x: -66.5, z: 32.0, r: 6.0 },
@@ -3063,26 +3144,35 @@ export function createMiniWorld(
   function makeIslandBase(x, z, r, grass = true) {
     const g = new THREE.Group();
     g.position.set(x, -0.66, z);
-    const sand = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r * 1.12, 1.1, 20), islandSandMat);
+    const sand = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r * 1.12, 1.1, 18), islandSandMat);
     sand.position.y = 0.25;
     g.add(sand);
+    const beachShelf = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 0.84, r * 0.98, 0.24, 18),
+      islandBeachShelfMat,
+    );
+    beachShelf.position.y = 0.82;
+    g.add(beachShelf);
     if (grass) {
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.74, r * 0.86, 0.6, 18), islandGrassMat);
-      cap.position.y = 0.9;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.74, r * 0.86, 0.52, 18), islandGrassMat);
+      cap.position.y = 0.94; // Clean flat top at local y = 1.20 so beach towels & huts sit flush!
       g.add(cap);
     }
     scene.add(g);
     return g;
   }
 
+  const islandPostGeo = new THREE.CylinderGeometry(0.14, 0.16, 1, 8);
+  const islandSignGeo = new THREE.PlaneGeometry(8.0, 2.0);
   function addIslandSign(g, x, z, r, text, color, y) {
     const len = Math.hypot(x, z) || 1;
     const ox = (-x / len) * r * 0.82;
     const oz = (-z / len) * r * 0.82;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, y, 8), woodMat);
+    const post = new THREE.Mesh(islandPostGeo, woodMat);
+    post.scale.set(1, y, 1);
     post.position.set(ox, y * 0.5 + 0.6, oz);
     const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(8.0, 2.0),
+      islandSignGeo,
       new THREE.MeshBasicMaterial({ map: createSignPlankTexture(text, color), side: THREE.DoubleSide, toneMapped: false }),
     );
     sign.position.set(ox, y + 1.2, oz);
@@ -3091,28 +3181,28 @@ export function createMiniWorld(
     sign.lookAt(0, -0.66 + y + 1.2, 0);
   }
 
-  function addPalm(g, px, pz, h = 4.4, lean = 0.18, rotY = 0) {
-    const pg = new THREE.Group();
-    pg.position.set(px, 1.1, pz);
-    pg.rotation.set(0, rotY, lean);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, h, 6), palmTrunkMat2);
-    trunk.position.y = h * 0.5;
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.1, 7), palmLeafMat2);
-    crown.position.y = h + 0.1;
-    pg.add(trunk, crown);
-    g.add(pg);
+  function queueIslandPalm(ix, iz, px, pz, h = 4.4, rotY = 0, grass = true) {
+    islandPalmSpecs.push({
+      wx: ix + px,
+      wy: -0.66 + (grass ? 1.16 : 0.9),
+      wz: iz + pz,
+      scale: h / 3.9,
+      rotY,
+    });
   }
 
-  function addRocks(g, r, count, seed) {
+  const islRockDummy = new THREE.Object3D();
+  function queueIslandRocks(ix, iz, r, count, seed) {
     const rr = rng(seed);
     for (let i = 0; i < count; i++) {
       const a = rr() * Math.PI * 2;
       const d = r * (0.9 + rr() * 0.2);
       const s = 0.7 + rr() * 1.1;
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), islandRockMat);
-      rock.position.set(Math.cos(a) * d, 0.45, Math.sin(a) * d);
-      rock.rotation.set(rr() * 2, rr() * 3, 0);
-      g.add(rock);
+      islRockDummy.position.set(ix + Math.cos(a) * d, -0.66 + 0.45 + rr() * 0.24, iz + Math.sin(a) * d);
+      islRockDummy.rotation.set(rr() * 2, rr() * 3, rr() * 0.35);
+      islRockDummy.scale.set(s * (0.82 + rr() * 0.45), s * (0.7 + rr() * 0.45), s * (0.78 + rr() * 0.4));
+      islRockDummy.updateMatrix();
+      islandRockMats.push(islRockDummy.matrix.clone());
     }
   }
 
@@ -3129,40 +3219,54 @@ export function createMiniWorld(
     const r = 15;
     const g = makeIslandBase(x, z, r);
     const mtn = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.6, r * 0.68, 14, 10),
-      new THREE.MeshLambertMaterial({ color: '#6b4436', flatShading: true }),
+      new THREE.CylinderGeometry(3.1, r * 0.68, 14, 9),
+      new THREE.MeshLambertMaterial({ color: '#59433d', flatShading: true }),
     );
     mtn.position.y = 1.2 + 7;
-    const lava = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.3, 10), new THREE.MeshBasicMaterial({ color: '#f97316' }));
-    lava.position.y = 1.2 + 14.05;
+    const summitRim = new THREE.Mesh(
+      new THREE.TorusGeometry(2.65, 0.34, 6, 12),
+      new THREE.MeshLambertMaterial({ color: '#3e302e', flatShading: true }),
+    );
+    summitRim.position.y = 1.2 + 13.95;
+    summitRim.rotation.x = Math.PI / 2;
+    const lava = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.22, 12), new THREE.MeshBasicMaterial({ color: '#f97316' }));
+    lava.position.y = 1.2 + 14.03;
+    const innerLava = new THREE.Mesh(
+      new THREE.CircleGeometry(1.58, 12),
+      new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+    );
+    innerLava.rotation.x = -Math.PI / 2;
+    innerLava.position.y = 1.2 + 14.16;
     const lavaGlow = new THREE.Mesh(
       new THREE.SphereGeometry(2.0, 12, 10),
       new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
     lavaGlow.position.y = 1.2 + 14.6;
-    g.add(mtn, lava, lavaGlow);
+    g.add(mtn, summitRim, lava, innerLava, lavaGlow);
     const lavaMat = new THREE.MeshBasicMaterial({ color: '#ea580c' });
+    const lavaStreamGeo = new THREE.BoxGeometry(0.72, 13.6, 0.24);
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + 0.6;
-      const stream = new THREE.Mesh(new THREE.BoxGeometry(0.7, 9.5, 0.25), lavaMat);
-      stream.position.set(Math.cos(a) * 5.4, 1.2 + 9.4, Math.sin(a) * 5.4);
-      stream.rotation.y = -a + Math.PI / 2;
-      stream.rotation.z = 0;
-      stream.rotation.x = 0;
-      stream.lookAt(Math.cos(a) * 20, 1.2 - 20, Math.sin(a) * 20);
-      stream.rotateX(Math.PI / 2);
-      g.add(stream);
+      const lavaPivot = new THREE.Group();
+      lavaPivot.rotation.y = a;
+      const stream = new THREE.Mesh(lavaStreamGeo, lavaMat);
+      // Matches exact cone slope atan2(10.2 - 3.1, 14) = 0.469 rad so lava hugs the volcano wall cleanly!
+      stream.position.set(0, 1.2 + 7.0, 6.72);
+      stream.rotation.x = -0.469;
+      lavaPivot.add(stream);
+      g.add(lavaPivot);
     }
-    const smokeMat = new THREE.MeshLambertMaterial({ color: '#9ca3af', transparent: true, opacity: 0.55, depthWrite: false });
+    const smokeMat = new THREE.MeshLambertMaterial({ color: '#9ca3af', transparent: true, opacity: 0.52, depthWrite: false });
+    const smokeGeo = new THREE.IcosahedronGeometry(1.4, 1);
     for (let i = 0; i < 4; i++) {
-      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), smokeMat);
+      const puff = new THREE.Mesh(smokeGeo, smokeMat);
       puff.position.y = 1.2 + 16;
       g.add(puff);
-      islandAnims.push({ kind: 'smoke', mesh: puff, phase: i / 4, baseY: 1.2 + 15.5 });
+      islandAnims.push({ kind: 'smoke', mesh: puff, phase: i / 4, baseY: 1.2 + 15.2 });
     }
-    addRocks(g, r, 7, 41);
-    addPalm(g, 9.5, 4.5, 4.0, 0.22, 1.2);
-    addPalm(g, -8.5, 7.5, 4.4, -0.2, 0.4);
+    queueIslandRocks(x, z, r, 7, 41);
+    queueIslandPalm(x, z, 9.5, 4.5, 4.0, 1.2, true);
+    queueIslandPalm(x, z, -8.5, 7.5, 4.4, 0.4, true);
     addIslandSign(g, x, z, r, '🌋 PULAU GUNUNG API', '#b91c1c', 4.6);
     islandAnims.push({ kind: 'glow', mesh: lavaGlow });
     registerIsland('volcano', { id: 'Pulau Gunung Api', en: 'Volcano Isle' }, '🌋', x, z, r, 2);
@@ -3179,17 +3283,31 @@ export function createMiniWorld(
     const keep = new THREE.Mesh(new RoundedBoxGeometry(6.2, 6.4, 6.2, 2, 0.12), stoneMat);
     keep.position.y = 1.2 + 3.2;
     g.add(keep);
+    const towerGeo = new THREE.CylinderGeometry(1.3, 1.5, 8.4, 10);
+    const towerRoofGeo = new THREE.ConeGeometry(1.85, 2.8, 10);
     for (const tx of [-4.4, 4.4]) {
       for (const tz of [-4.4, 4.4]) {
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 8.4, 10), stoneMat);
+        const tower = new THREE.Mesh(towerGeo, stoneMat);
         tower.position.set(tx, 1.2 + 4.2, tz);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(1.85, 2.8, 10), roofMat);
+        const roof = new THREE.Mesh(towerRoofGeo, roofMat);
         roof.position.set(tx, 1.2 + 8.4 + 1.4, tz);
         g.add(tower, roof);
       }
     }
     const gate = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, 2.2), woodMat);
     gate.position.set(-3.2, 1.2 + 1.6, 0);
+    const entryGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.75, 2.85),
+      new THREE.MeshBasicMaterial({ color: '#67e8f9', transparent: true, opacity: 0.78, side: THREE.DoubleSide }),
+    );
+    entryGlow.rotation.y = Math.PI / 2; // Flush with the -X fortress facade!
+    entryGlow.position.set(-3.38, 1.2 + 1.48, 0);
+    const entryArch = new THREE.Mesh(
+      new THREE.TorusGeometry(1.08, 0.16, 8, 16, Math.PI),
+      new THREE.MeshStandardMaterial({ color: '#a78bfa', emissive: '#7c3aed', emissiveIntensity: 0.65, metalness: 0.35, roughness: 0.3 }),
+    );
+    entryArch.rotation.y = Math.PI / 2; // Spans -Z..+Z cleanly over the -X portal!
+    entryArch.position.set(-3.36, 1.2 + 2.85, 0);
     const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.2, 6), steelMat);
     flagPole.position.set(0, 1.2 + 6.4 + 1.6, 0);
     const flag = new THREE.Mesh(
@@ -3197,9 +3315,9 @@ export function createMiniWorld(
       registerRgb(new THREE.MeshBasicMaterial({ color: '#a855f7', side: THREE.DoubleSide }), 0.6, 0.15, 0.95, 0.6),
     );
     flag.position.set(0.85, 1.2 + 6.4 + 2.7, 0);
-    g.add(gate, flagPole, flag);
-    addRocks(g, r, 6, 77);
-    addPalm(g, 7.5, 8.0, 4.2, 0.2, 2.0);
+    g.add(entryGlow, entryArch, gate, flagPole, flag);
+    queueIslandRocks(x, z, r, 6, 77);
+    queueIslandPalm(x, z, 7.5, 8.0, 4.2, 2.0, true);
     addIslandSign(g, x, z, r, '🏰 BENTENG KODE', '#6d28d9', 4.2);
     islandAnims.push({ kind: 'flag', mesh: flag });
     registerIsland('fortress', { id: 'Pulau Benteng Kode', en: 'Code Fortress Isle' }, '🏰', x, z, r, 3);
@@ -3214,6 +3332,8 @@ export function createMiniWorld(
     const whiteMat = new THREE.MeshLambertMaterial({ color: '#f8fafc' });
     const plinth = new THREE.Mesh(new RoundedBoxGeometry(9, 1.6, 9, 2, 0.1), whiteMat);
     plinth.position.y = 1.2 + 0.8;
+    const plinthBand = new THREE.Mesh(new THREE.BoxGeometry(9.08, 0.2, 9.08), antiqueGoldMat);
+    plinthBand.position.y = 1.2 + 1.32;
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 2.6, 1.4, 4), whiteMat);
     cup.rotation.y = Math.PI / 4;
     cup.position.y = 1.2 + 1.6 + 0.7;
@@ -3222,20 +3342,29 @@ export function createMiniWorld(
     obelisk.position.y = 1.2 + 3.0 + 9.5;
     const holder = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.75, 0.9, 8), antiqueGoldMat);
     holder.position.y = 1.2 + 22.0 + 0.45;
+    const flameGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.68, 10, 8),
+      new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    flameGlow.position.y = 1.2 + 22.9 + 1.05;
     const flame = new THREE.Mesh(
       new THREE.ConeGeometry(0.95, 2.6, 8),
       new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#facc15', emissiveIntensity: 1.5, metalness: 0.6, roughness: 0.25 }),
     );
     flame.position.y = 1.2 + 22.9 + 1.3;
-    g.add(plinth, cup, obelisk, holder, flame);
-    const pineMat = new THREE.MeshLambertMaterial({ color: '#3b7b56', flatShading: true });
+    g.add(plinth, plinthBand, cup, obelisk, holder, flameGlow, flame);
+    const monasPineInst = new THREE.InstancedMesh(new THREE.ConeGeometry(1.0, 3.0, 7), monasPineMat, 6);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.3;
-      const pine = new THREE.Mesh(new THREE.ConeGeometry(1.0, 3.0, 7), pineMat);
-      pine.position.set(Math.cos(a) * 7.4, 1.2 + 1.5, Math.sin(a) * 7.4);
-      g.add(pine);
+      islRockDummy.position.set(Math.cos(a) * 7.4, 1.2 + 1.5, Math.sin(a) * 7.4);
+      islRockDummy.rotation.set(0, a, 0);
+      islRockDummy.scale.setScalar(1);
+      islRockDummy.updateMatrix();
+      monasPineInst.setMatrixAt(i, islRockDummy.matrix);
     }
-    addRocks(g, r, 5, 62);
+    monasPineInst.instanceMatrix.needsUpdate = true;
+    g.add(monasPineInst);
+    queueIslandRocks(x, z, r, 5, 62);
     addIslandSign(g, x, z, r, '🗼 PULAU MONAS +62', '#dc2626', 4.2);
     islandAnims.push({ kind: 'flame', mesh: flame });
     registerIsland('monas', { id: 'Pulau Monas +62', en: 'Monas +62 Isle' }, '🗼', x, z, r, 4);
@@ -3247,31 +3376,41 @@ export function createMiniWorld(
     const z = -24;
     const r = 13;
     const g = makeIslandBase(x, z, r);
-    addPalm(g, -4.5, -5.5, 4.8, 0.2, 0.3);
-    addPalm(g, 5.0, -6.5, 4.4, -0.22, 1.4);
-    addPalm(g, -6.5, 4.5, 4.2, 0.25, 2.2);
-    addPalm(g, 3.5, 6.5, 5.0, -0.18, 3.1);
-    addPalm(g, 0.5, -1.0, 5.4, 0.08, 0.9);
+    queueIslandPalm(x, z, -4.5, -5.5, 4.8, 0.3, true);
+    queueIslandPalm(x, z, 5.0, -6.5, 4.4, 1.4, true);
+    queueIslandPalm(x, z, -6.5, 4.5, 4.2, 2.2, true);
+    queueIslandPalm(x, z, 3.5, 6.5, 5.0, 3.1, true);
+    queueIslandPalm(x, z, 0.5, -1.0, 5.4, 0.9, true);
     const umbColors = ['#ef4444', '#facc15', '#38bdf8'];
+    const umbPoleGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6);
+    const umbTopGeo = new THREE.ConeGeometry(1.55, 0.58, 12, 1, true);
+    const towelGeo = new THREE.BoxGeometry(0.95, 0.05, 1.85);
     umbColors.forEach((c, i) => {
       const a = (i / 3) * Math.PI * 1.1 - 0.4;
       const ux = Math.cos(a) * 8.2;
       const uz = Math.sin(a) * 8.2;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.4, 6), steelMat);
+      const pole = new THREE.Mesh(umbPoleGeo, steelMat);
       pole.position.set(ux, 1.2 + 1.2, uz);
-      const top = new THREE.Mesh(new THREE.ConeGeometry(1.5, 0.6, 10), new THREE.MeshLambertMaterial({ color: c }));
-      top.position.set(ux, 1.2 + 2.5, uz);
-      const towel = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 1.8), new THREE.MeshLambertMaterial({ color: c }));
-      towel.position.set(ux + 1.1, 1.22, uz);
+      const top = new THREE.Mesh(
+        umbTopGeo,
+        new THREE.MeshLambertMaterial({ map: createUmbrellaTexture(c, '#fffaf4'), side: THREE.DoubleSide }),
+      );
+      top.position.set(ux, 1.2 + 2.52, uz);
+      const towel = new THREE.Mesh(towelGeo, new THREE.MeshLambertMaterial({ color: c }));
+      towel.position.set(ux + 1.05, 1.23, uz);
       g.add(pole, top, towel);
     });
     const hut = new THREE.Mesh(new RoundedBoxGeometry(3.2, 2.2, 3.2, 2, 0.08), villaWoodMat);
     hut.position.set(-1.5, 1.2 + 1.1, 7.0);
+    const hutDoor = new THREE.Mesh(new RoundedBoxGeometry(0.82, 1.55, 0.08, 2, 0.04), darkMetalMat);
+    hutDoor.position.set(-1.95, 1.2 + 0.78, 5.36);
+    const hutWindow = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.62, 0.08), glassTrimMat);
+    hutWindow.position.set(-0.68, 1.2 + 1.36, 5.36); // Flush inside the hut's front wall!
     const thatch = new THREE.Mesh(new THREE.ConeGeometry(3.0, 1.8, 4), new THREE.MeshLambertMaterial({ color: '#d4a373' }));
     thatch.rotation.y = Math.PI / 4;
     thatch.position.set(-1.5, 1.2 + 2.2 + 0.9, 7.0);
-    g.add(hut, thatch);
-    addRocks(g, r, 5, 93);
+    g.add(hut, hutDoor, hutWindow, thatch);
+    queueIslandRocks(x, z, r, 5, 93);
     addIslandSign(g, x, z, r, '🏝 PANTAI SANTAI', '#0891b2', 4.2);
     registerIsland('beach', { id: 'Pulau Pantai Santai', en: 'Chill Beach Isle' }, '🏝', x, z, r, 5);
   }
@@ -3282,29 +3421,183 @@ export function createMiniWorld(
     const z = -98;
     const r = 8.5;
     const g = makeIslandBase(x, z, r, false);
+    const baseY = 0.94; // Flush on top of sandy beachShelf!
     const chest = new THREE.Mesh(new RoundedBoxGeometry(1.9, 1.1, 1.3, 2, 0.08), new THREE.MeshLambertMaterial({ color: '#7c2d12' }));
-    chest.position.y = 0.8 + 0.55;
+    chest.position.y = baseY + 0.55;
     const lid = new THREE.Mesh(new RoundedBoxGeometry(2.0, 0.35, 1.4, 2, 0.08), antiqueGoldMat);
-    lid.position.set(0, 0.8 + 1.25, -0.25);
+    lid.position.set(0, baseY + 1.25, -0.25);
     lid.rotation.x = -0.55;
-    const coins = new THREE.Mesh(
-      new THREE.SphereGeometry(0.75, 10, 8),
-      new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 1.2, metalness: 0.8, roughness: 0.25 }),
-    );
-    coins.scale.set(1.1, 0.5, 0.8);
-    coins.position.y = 0.8 + 1.15;
+    const chestTrimMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.82, roughness: 0.22 });
+    const chestBand = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.13, 1.38), chestTrimMat);
+    chestBand.position.y = baseY + 0.72;
+    const lock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.12), chestTrimMat);
+    lock.position.set(0, baseY + 0.86, 0.68); // Front clasp on +Z side (opposite the rear hinged lid!)
+    const coinMat = new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 0.7, metalness: 0.86, roughness: 0.2 });
+    const coinInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.22, 0.09, 10), coinMat, 7);
+    for (let coin = 0; coin < 7; coin++) {
+      islRockDummy.position.set(-0.55 + (coin % 4) * 0.35, baseY + 1.16 + Math.floor(coin / 4) * 0.11, -0.1 + (coin % 2) * 0.22);
+      islRockDummy.rotation.set(Math.PI / 2, coin * 0.35, 0);
+      islRockDummy.scale.setScalar(1);
+      islRockDummy.updateMatrix();
+      coinInst.setMatrixAt(coin, islRockDummy.matrix);
+    }
+    coinInst.instanceMatrix.needsUpdate = true;
+    const gemGeo = new THREE.OctahedronGeometry(0.18, 0);
+    const rubyGem = new THREE.Mesh(gemGeo, new THREE.MeshStandardMaterial({ color: '#f43f5e', emissive: '#e11d48', emissiveIntensity: 0.85, roughness: 0.15 }));
+    rubyGem.position.set(-0.34, baseY + 1.28, 0.24);
+    const emeraldGem = new THREE.Mesh(gemGeo, new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#059669', emissiveIntensity: 0.85, roughness: 0.15 }));
+    emeraldGem.position.set(0.36, baseY + 1.26, 0.22);
     const beam = new THREE.Mesh(
       new THREE.CylinderGeometry(0.7, 1.3, 26, 12, 1, true),
       new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     );
-    beam.position.y = 0.8 + 13;
-    g.add(chest, lid, coins, beam);
-    addPalm(g, 4.0, -3.0, 4.2, 0.24, 0.5);
-    addRocks(g, r, 6, 15);
+    beam.position.y = baseY + 13;
+    g.add(chest, lid, chestBand, lock, coinInst, rubyGem, emeraldGem, beam);
+    queueIslandPalm(x, z, 4.0, -3.0, 4.2, 0.5, false);
+    queueIslandRocks(x, z, r, 6, 15);
     addIslandSign(g, x, z, r, '💎 HARTA KARUN', '#ca8a04', 3.6);
     islandAnims.push({ kind: 'beam', mesh: beam });
     registerIsland('treasure', { id: 'Pulau Harta Karun', en: 'Treasure Isle' }, '💎', x, z, r, 6);
   }
+
+  // Batch ALL 9 Ocean-Island Palms (curved 5-seg trunks + coconuts + arched 2-seg fronds) into 3 InstancedMeshes!
+  {
+    const iTrunkMats = [];
+    const iFrondMats = [];
+    const iNutMats = [];
+    const pParent = new THREE.Object3D();
+    const pChild = new THREE.Object3D();
+    const pFrondPivot = new THREE.Object3D();
+    const pFrondChild = new THREE.Object3D();
+    pParent.add(pChild);
+    pFrondPivot.add(pFrondChild);
+
+    for (const sp of islandPalmSpecs) {
+      pParent.position.set(sp.wx, sp.wy, sp.wz);
+      pParent.rotation.set(0, sp.rotY, 0);
+      pParent.scale.setScalar(sp.scale);
+      pParent.updateMatrixWorld(true);
+
+      let curY = 0;
+      let curX = 0;
+      for (let s = 0; s < 5; s++) {
+        const segH = 0.72;
+        const taper = 1 - s * 0.11;
+        pChild.position.set(curX + s * 0.09, curY + segH * 0.48, 0);
+        pChild.rotation.set(0, 0, -0.09 * (s + 1));
+        pChild.scale.set(taper, 1, taper);
+        pChild.updateMatrixWorld(true);
+        iTrunkMats.push(pChild.matrixWorld.clone());
+        curX += Math.sin(0.09 * (s + 1)) * segH * 0.6;
+        curY += segH * 0.92;
+      }
+
+      const crownX = curX + 0.34;
+      const crownY = curY + 0.08;
+      for (let c = 0; c < 3; c++) {
+        const ca = (c / 3) * Math.PI * 2;
+        pChild.position.set(crownX + Math.cos(ca) * 0.16, crownY - 0.14, Math.sin(ca) * 0.16);
+        pChild.rotation.set(0, 0, 0);
+        pChild.scale.setScalar(1);
+        pChild.updateMatrixWorld(true);
+        iNutMats.push(pChild.matrixWorld.clone());
+      }
+
+      pParent.add(pFrondPivot);
+      pFrondPivot.position.set(crownX, crownY, 0);
+      for (let f = 0; f < 6; f++) {
+        pFrondPivot.rotation.set(0, (f / 6) * Math.PI * 2 + 0.25, 0);
+        pFrondPivot.updateMatrixWorld(true);
+
+        pFrondChild.position.set(0.72, 0.14, 0);
+        pFrondChild.rotation.set(0, 0, 0.2);
+        pFrondChild.scale.set(1.45, 0.07, 0.56);
+        pFrondChild.updateMatrixWorld(true);
+        iFrondMats.push(pFrondChild.matrixWorld.clone());
+
+        pFrondChild.position.set(1.86, 0.04, 0);
+        pFrondChild.rotation.set(0, 0, -0.42);
+        pFrondChild.scale.set(1.16, 0.06, 0.4);
+        pFrondChild.updateMatrixWorld(true);
+        iFrondMats.push(pFrondChild.matrixWorld.clone());
+      }
+      pParent.remove(pFrondPivot);
+    }
+
+    const islandPalmTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17, 0.2, 0.72, 6), palmTrunkMat2, iTrunkMats.length);
+    iTrunkMats.forEach((m, i) => islandPalmTrunkInst.setMatrixAt(i, m));
+    islandPalmTrunkInst.instanceMatrix.needsUpdate = true;
+
+    const islandPalmFrondInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), palmLeafMat2, iFrondMats.length);
+    iFrondMats.forEach((m, i) => islandPalmFrondInst.setMatrixAt(i, m));
+    islandPalmFrondInst.instanceMatrix.needsUpdate = true;
+
+    const islandPalmNutInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.14, 6, 6), palmNutMat2, iNutMats.length);
+    iNutMats.forEach((m, i) => islandPalmNutInst.setMatrixAt(i, m));
+    islandPalmNutInst.instanceMatrix.needsUpdate = true;
+
+    const islandRockInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), islandRockMat, islandRockMats.length);
+    islandRockMats.forEach((m, i) => islandRockInst.setMatrixAt(i, m));
+    islandRockInst.instanceMatrix.needsUpdate = true;
+
+    scene.add(islandPalmTrunkInst, islandPalmFrondInst, islandPalmNutInst, islandRockInst);
+  }
+
+  // ---- 8 Gliding Archipelago Seagulls (Only 3 InstancedMesh Draw Calls Total!)
+  const gullSpecs = [
+    { cx: 12, cz: -18, r: 34, y: 16.5, spd: 0.22, phase: 0.2 },
+    { cx: -16, cz: 10, r: 42, y: 18.8, spd: -0.19, phase: 1.7 },
+    { cx: 52, cz: 18, r: 28, y: 15.2, spd: 0.27, phase: 2.8 },
+    { cx: -15, cz: -102, r: 26, y: 21.5, spd: 0.24, phase: 0.9 },
+    { cx: 108, cz: 26, r: 24, y: 19.2, spd: -0.25, phase: 4.1 },
+    { cx: 26, cz: 112, r: 25, y: 22.0, spd: 0.21, phase: 5.0 },
+    { cx: -112, cz: -20, r: 24, y: 16.0, spd: -0.23, phase: 3.4 },
+    { cx: 92, cz: -92, r: 22, y: 17.4, spd: 0.28, phase: 2.1 },
+  ];
+  const gullMat = new THREE.MeshLambertMaterial({ color: '#fffaf4' });
+  const gullBodyGeo = new THREE.ConeGeometry(0.11, 0.52, 5);
+  gullBodyGeo.rotateX(Math.PI / 2);
+  const gullWingGeo = new THREE.BoxGeometry(0.62, 0.04, 0.18);
+  const gullBodyInst = new THREE.InstancedMesh(gullBodyGeo, gullMat, gullSpecs.length);
+  const gullWingLInst = new THREE.InstancedMesh(gullWingGeo, gullMat, gullSpecs.length);
+  const gullWingRInst = new THREE.InstancedMesh(gullWingGeo, gullMat, gullSpecs.length);
+  gullBodyInst.frustumCulled = false;
+  gullWingLInst.frustumCulled = false;
+  gullWingRInst.frustumCulled = false;
+  scene.add(gullBodyInst, gullWingLInst, gullWingRInst);
+  const gullParent = new THREE.Object3D();
+  const gullWingDummy = new THREE.Object3D();
+  gullParent.add(gullWingDummy);
+  function updateSeagulls(now) {
+    for (let i = 0; i < gullSpecs.length; i++) {
+      const g = gullSpecs[i];
+      const ang = now * g.spd + g.phase;
+      const gx = g.cx + Math.cos(ang) * g.r;
+      const gz = g.cz + Math.sin(ang) * g.r;
+      const gy = g.y + Math.sin(now * 1.4 + g.phase) * 0.85;
+      const heading = g.spd > 0 ? -ang : -ang + Math.PI;
+      const flap = Math.sin(now * 5.8 + g.phase * 3.1) * 0.42;
+
+      gullParent.position.set(gx, gy, gz);
+      gullParent.rotation.set(0, heading, g.spd > 0 ? -0.14 : 0.14);
+      gullParent.updateMatrixWorld(true);
+      gullBodyInst.setMatrixAt(i, gullParent.matrixWorld);
+
+      gullWingDummy.position.set(-0.31, Math.sin(flap) * 0.12, 0);
+      gullWingDummy.rotation.set(0, 0, -flap);
+      gullWingDummy.updateMatrixWorld(true);
+      gullWingLInst.setMatrixAt(i, gullWingDummy.matrixWorld);
+
+      gullWingDummy.position.set(0.31, Math.sin(flap) * 0.12, 0);
+      gullWingDummy.rotation.set(0, 0, flap);
+      gullWingDummy.updateMatrixWorld(true);
+      gullWingRInst.setMatrixAt(i, gullWingDummy.matrixWorld);
+    }
+    gullBodyInst.instanceMatrix.needsUpdate = true;
+    gullWingLInst.instanceMatrix.needsUpdate = true;
+    gullWingRInst.instanceMatrix.needsUpdate = true;
+  }
+  updateSeagulls(0);
 
   function pushBoatOutOfBox(minX, maxX, minZ, maxZ) {
     if (boat.x > minX && boat.x < maxX && boat.z > minZ && boat.z < maxZ) {
@@ -3570,6 +3863,9 @@ export function createMiniWorld(
     isletSandMat.color.set(p.sandRim);
     islandGrassMat.color.set(p.isletGrass);
     islandSandMat.color.set(p.sandRim);
+    islandBeachShelfMat.color.set(key === 'winter' ? '#e8f3fc' : key === 'autumn' ? '#ebd1a4' : key === 'spring' ? '#f7ebd4' : '#f5e3bd');
+    islandRockMat.color.set(key === 'winter' ? '#9cb8d1' : '#8b6a55');
+    monasPineMat.color.set(p.treeMain[2]);
     palmLeafMat2.color.set(p.palmFrond);
     hedgeMat.color.set(p.bushColors[0]);
     urnLeafMat.color.set(p.treeMain[0]);
@@ -3645,8 +3941,10 @@ export function createMiniWorld(
     lampHaloInst.material.opacity = tp.isNight ? 0.88 : 0.28;
 
     headlightBeams.visible = tp.isNight;
+    boatBeamGroup.visible = tp.isNight;
     headlightMat.emissiveIntensity = tp.isNight ? 3.2 : 1.8;
     carRgbGlow.scale.setScalar(tp.isNight ? 1.34 : 1.0);
+    boatGlow.scale.setScalar(tp.isNight ? 1.24 : 1.0);
     renderer.shadowMap.needsUpdate = true;
     if (paused) renderer.render(scene, camera);
   }
@@ -3998,9 +4296,7 @@ export function createMiniWorld(
   });
 
   let lastHoverCast = 0;
-  window.addEventListener(
-    'pointermove',
-    (e) => {
+  function onWindowPointerMove(e) {
       if (paused) {
         canvas.style.cursor = 'default';
         onHoverChange(null, e.clientX, e.clientY);
@@ -4063,9 +4359,8 @@ export function createMiniWorld(
         canvas.style.cursor = 'grab';
         onHoverChange(null, e.clientX, e.clientY);
       }
-    },
-    { passive: true },
-  );
+  }
+  window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
 
   function handlePointerRelease(e) {
     activeTouches.delete(e.pointerId);
@@ -4922,16 +5217,17 @@ export function createMiniWorld(
       coastalSailboat.rotation.z = Math.sin(now * 1.15) * 0.075;
       coastalSailboat.rotation.x = Math.cos(now * 0.95) * 0.05;
 
-      // Smoothly rotate single-draw-call cloud ring across the sky dome!
+      // Smoothly rotate single-draw-call cloud ring & glide archipelago seagulls across the sky!
       cloudRing.rotation.y += dt * 0.012;
+      updateSeagulls(now);
 
-      // Ocean island life: volcano smoke, Monas flame flicker, treasure beam pulse, fortress flag
+      // Ocean island life: smooth volcano smoke, Monas flame flicker, treasure beam pulse, fortress flag
       for (const a of islandAnims) {
         if (a.kind === 'smoke') {
-          const t = (now * 0.18 + a.phase) % 1;
-          a.mesh.position.set(Math.sin(t * 6 + a.phase * 9) * 1.4, a.baseY + t * 9, Math.cos(t * 5) * 1.0);
-          a.mesh.scale.setScalar(0.7 + t * 2.2);
-          a.mesh.material.opacity = 0.55;
+          const t = (now * 0.16 + a.phase) % 1;
+          const env = Math.sin(t * Math.PI);
+          a.mesh.position.set(Math.sin(t * 5.2 + a.phase * 9) * 1.5, a.baseY + t * 9.5, Math.cos(t * 4.6) * 1.1);
+          a.mesh.scale.setScalar(Math.max(0.01, env * (1.2 + t * 1.55)));
         } else if (a.kind === 'glow') {
           a.mesh.scale.setScalar(1 + Math.sin(now * 3.2) * 0.12);
         } else if (a.kind === 'flame') {
@@ -5053,6 +5349,10 @@ export function createMiniWorld(
     dispose() {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      window.removeEventListener('pointerup', handlePointerRelease);
+      window.removeEventListener('pointercancel', handlePointerRelease);
+      envRT.dispose();
       renderer.dispose();
     },
   };
