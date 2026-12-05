@@ -103,6 +103,35 @@ export function playSfx(kind) {
     playTone(520, 780, 0.11, 'triangle', 0.06, 0);
   } else if (kind === 'reset') {
     playTone(480, 260, 0.16, 'sine', 0.06, 0);
+  } else if (kind === 'rocketLaunch') {
+    // Epic procedural rocket thruster ignition + rising space warp hum (zero MP3!)
+    const ctx = getOrCreateContext();
+    if (!ctx) return;
+    const t0 = ctx.currentTime;
+    const dur = 2.4;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'bandpass';
+    lp.frequency.setValueAtTime(140, t0);
+    lp.frequency.exponentialRampToValueAtTime(680, t0 + dur);
+    lp.Q.value = 1.4;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.linearRampToValueAtTime(0.14, t0 + 0.35);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    noise.connect(lp);
+    lp.connect(g);
+    g.connect(ctx.destination);
+    noise.start(t0);
+    playTone(110, 420, 1.8, 'sawtooth', 0.045, 0.15);
+    playTone(440, 880, 0.32, 'triangle', 0.07, 1.9);
+  } else if (kind === 'spaceLand') {
+    playTone(720, 220, 0.75, 'sine', 0.08, 0);
+    playTone(392, 523.25, 0.25, 'triangle', 0.08, 0.55);
   }
 }
 

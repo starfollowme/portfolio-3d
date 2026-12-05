@@ -30,6 +30,7 @@ import {
   SEASON_PRESETS,
   TIME_PRESETS,
 } from './worldVisuals.js';
+import { createRocketLaunchpad, createSpaceRealm } from './spaceWorld.js';
 
 export const CAR_SKINS = {
   cobalt: {
@@ -96,6 +97,7 @@ export const ZONE_WARPS = {
   archive: { x: -12.5, z: 36.2, heading: Math.PI, label: { id: 'Garasi 24 Repo', en: '24-Repo Garage' } },
   contact: { x: 12.5, z: 36.2, heading: Math.PI, label: { id: 'Kotak Pos & Kontak', en: 'Contact Postbox' } },
   dock: { x: 44.0, z: 21.0, heading: -Math.PI / 2, label: { id: 'Dermaga Perahu', en: 'Boat Dock' } },
+  rocket: { x: 39.1, z: -28.6, heading: 0.08, label: { id: 'Landasan Roket', en: 'Rocket Launchpad' } },
 };
 
 function shortAngleDist(a0, a1) {
@@ -494,6 +496,8 @@ export function createMiniWorld(
     onSpeedPeak = () => {},
     onIslandVisited = () => {},
     onVehicleChange = () => {},
+    onSpaceStateChange = () => {},
+    onSpaceLandmarkVisited = () => {},
   } = {},
 ) {
   const isMobileGpu = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 860;
@@ -2317,7 +2321,7 @@ export function createMiniWorld(
     [25.8, 36.8, 1.22, 3],
     [26.8, 24.8, 1.02, 2],
     [0.2, 46.5, 1.28, 0],
-    [42.5, -34.5, 1.28, 1],
+    [48.2, -26.5, 1.22, 1],
     [44.5, 34.8, 1.22, 0],
     [-42.5, 34.5, 1.24, 3],
     [-16.5, 45.2, 1.15, 2],
@@ -4051,8 +4055,273 @@ export function createMiniWorld(
   }
 
   function toggleBoat() {
+    if (spacePhase !== 'earth') return;
     if (vehicleMode === 'boat') leaveBoat();
     else boardBoat();
+  }
+
+  // =========================================================================
+  // 11B-2. ROCKET LAUNCHPAD + OUTER SPACE GALAXY REALM (60 FPS SEPARATE SCENE!)
+  // =========================================================================
+  const rocketLaunchpad = createRocketLaunchpad({
+    scene,
+    x: 40.5,
+    z: -36.0,
+    addStaticCollider,
+    registerRgb,
+    createSignPlankTexture,
+    createInteractivePad,
+    clickableMeshes,
+  });
+  const spaceRealm = createSpaceRealm({
+    registerRgb,
+    createSignPlankTexture,
+    isMobileGpu,
+  });
+
+  let spacePhase = 'earth'; // 'earth' | 'launching' | 'space' | 'landing'
+  let launchStartNow = 0;
+  let warpOverlayTriggered = false;
+  let spaceVisitedCount = 0;
+  let currentSpaceLandmark = null;
+  const SPACE_LIMIT = 128;
+  const spaceCraft = {
+    x: 0,
+    y: 4.5,
+    z: 14,
+    heading: 0,
+    speed: 0,
+    steer: 0,
+    roll: 0,
+    pitch: 0,
+    ionTimer: 0,
+  };
+
+  function enterSpaceInstant() {
+    if (vehicleMode === 'boat') leaveBoat();
+    clearControls();
+    warpAnim = null;
+    autoDriveTarget = null;
+    waypointGroup.visible = false;
+    spacePhase = 'space';
+    launchStartNow = 0;
+    warpOverlayTriggered = false;
+    spaceCraft.x = 0;
+    spaceCraft.y = 4.5;
+    spaceCraft.z = 16;
+    spaceCraft.heading = 0;
+    spaceCraft.speed = 6;
+    spaceCraft.roll = 0;
+    spaceCraft.pitch = 0;
+    spaceRealm.spaceShip.root.position.set(spaceCraft.x, spaceCraft.y, spaceCraft.z);
+    spaceRealm.spaceShip.root.rotation.set(0, 0, 0, 'YXZ');
+    camDist = 25;
+    camPitch = 0.32;
+    camYaw = 0.0;
+    const off = computeCameraOffset(camDist, camYaw, camPitch);
+    camPos.set(spaceCraft.x + off.ox, spaceCraft.y + off.oy, spaceCraft.z + off.oz);
+    camLook.set(spaceCraft.x, spaceCraft.y + 1, spaceCraft.z - 8);
+    camera.position.copy(camPos);
+    camera.lookAt(camLook);
+    if (activePad) {
+      activePad = null;
+      onPadChange(null);
+    }
+    onSpaceStateChange({ state: 'space' });
+    onVehicleChange('space');
+  }
+
+  function launchRocket() {
+    if (spacePhase !== 'earth') return;
+    if (vehicleMode === 'boat') leaveBoat();
+    clearControls();
+    warpAnim = null;
+    autoDriveTarget = null;
+    waypointGroup.visible = false;
+    // Park Cyber-Rover safely at launch observation deck
+    car.x = ZONE_WARPS.rocket.x;
+    car.z = ZONE_WARPS.rocket.z;
+    car.y = 0;
+    car.speed = 0;
+    car.heading = ZONE_WARPS.rocket.heading;
+    carRoot.position.set(car.x, 0, car.z);
+    carRoot.rotation.y = car.heading;
+    rocketLaunchpad.rocketObj.root.position.copy(rocketLaunchpad.homePos);
+    rocketLaunchpad.rocketObj.flameGroup.visible = true;
+    spacePhase = 'launching';
+    launchStartNow = performance.now() / 1000;
+    warpOverlayTriggered = false;
+    if (activePad) {
+      activePad = null;
+      onPadChange(null);
+    }
+    onSoundEvent('rocketLaunch');
+    onSpaceStateChange({ state: 'launching' });
+  }
+
+  function landOnEarth(instant = false) {
+    if (spacePhase === 'earth') return;
+    if (!instant && spacePhase === 'landing') return;
+    clearControls();
+    autoDriveTarget = null;
+    waypointGroup.visible = false;
+    if (instant) {
+      spacePhase = 'earth';
+      rocketLaunchpad.rocketObj.root.position.copy(rocketLaunchpad.homePos);
+      rocketLaunchpad.rocketObj.flameGroup.visible = false;
+      car.x = ZONE_WARPS.rocket.x;
+      car.z = ZONE_WARPS.rocket.z;
+      car.y = 0;
+      car.speed = 0;
+      car.heading = ZONE_WARPS.rocket.heading;
+      camPitch = 0.6;
+      camYaw = 0.48;
+      camDist = 23.2;
+      currentSpaceLandmark = null;
+      onSpaceStateChange({ state: 'earth' });
+      onVehicleChange('car');
+      return;
+    }
+    spacePhase = 'landing';
+    launchStartNow = performance.now() / 1000;
+    onSoundEvent('spaceLand');
+    onSpaceStateChange({ state: 'loading', mode: 'toEarth' });
+  }
+
+  function toggleSpace() {
+    if (spacePhase === 'space') landOnEarth(false);
+    else if (spacePhase === 'earth') launchRocket();
+  }
+
+  function stepSpacePhysics(dt, now) {
+    let fwd = 0;
+    let turnIn = 0;
+    let direct = false;
+    if (!paused && !photoMode) {
+      let vx = 0;
+      let vy = 0;
+      if (joyInput.active) {
+        vx = joyInput.x;
+        vy = joyInput.y;
+        direct = true;
+      } else if (driveMode === 'easy') {
+        const kx = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
+        const ky = (controls.backward ? 1 : 0) - (controls.forward ? 1 : 0);
+        if (kx || ky) {
+          const km = Math.hypot(kx, ky);
+          vx = kx / km;
+          vy = ky / km;
+          direct = true;
+        }
+      } else {
+        fwd = (controls.forward ? 1 : 0) - (controls.backward ? 1 : 0);
+        turnIn = (controls.left ? 1 : 0) - (controls.right ? 1 : 0);
+      }
+
+      if (direct) {
+        const mag = Math.min(1, Math.hypot(vx, vy));
+        const sinY = Math.sin(camYaw);
+        const cosY = Math.cos(camYaw);
+        const wx = cosY * vx - sinY * -vy;
+        const wz = -sinY * vx - cosY * -vy;
+        const diff = shortAngleDist(spaceCraft.heading, Math.atan2(-wx, -wz));
+        spaceCraft.heading += THREE.MathUtils.clamp(diff, -2.7 * dt, 2.7 * dt);
+        turnIn = THREE.MathUtils.clamp(diff * 1.35, -1, 1);
+        fwd = mag * (Math.abs(diff) > 2.0 ? 0.45 : 1);
+      }
+    }
+
+    const boosting = !paused && !photoMode && controls.boost;
+    const maxSpeed = boosting ? 48 : 26;
+    if (fwd > 0 || boosting) {
+      spaceCraft.speed += (boosting ? 38 : 22) * Math.max(fwd, boosting ? 1 : 0) * dt;
+    } else if (fwd < 0) {
+      spaceCraft.speed -= 18 * dt;
+    } else {
+      spaceCraft.speed *= Math.exp(-1.1 * dt);
+    }
+    if (!paused && controls.brake) spaceCraft.speed *= Math.exp(-3.8 * dt);
+    spaceCraft.speed = THREE.MathUtils.clamp(spaceCraft.speed, -10, maxSpeed);
+
+    spaceCraft.steer = THREE.MathUtils.lerp(spaceCraft.steer, turnIn, 1 - Math.exp(-6 * dt));
+    if (!direct && Math.abs(spaceCraft.speed) > 0.3) {
+      spaceCraft.heading += spaceCraft.steer * 1.7 * dt;
+    }
+
+    const dirX = -Math.sin(spaceCraft.heading);
+    const dirZ = -Math.cos(spaceCraft.heading);
+    spaceCraft.x += dirX * spaceCraft.speed * dt;
+    spaceCraft.z += dirZ * spaceCraft.speed * dt;
+    spaceCraft.y = 4.5 + Math.sin(now * 1.3 + spaceCraft.x * 0.04) * 1.25;
+
+    // Gentle orbital boundary & planet collision deflection
+    const rr = Math.hypot(spaceCraft.x, spaceCraft.z);
+    if (rr > SPACE_LIMIT) {
+      spaceCraft.x *= SPACE_LIMIT / rr;
+      spaceCraft.z *= SPACE_LIMIT / rr;
+      spaceCraft.speed *= 0.6;
+    }
+    let nearestPad = null;
+    let nearestDist = Infinity;
+    let nearLandmark = null;
+    for (const lm of spaceRealm.spaceLandmarks) {
+      const dx = spaceCraft.x - lm.x;
+      const dz = spaceCraft.z - lm.z;
+      const d = Math.hypot(dx, dz);
+      const minD = lm.r * 0.82;
+      if (d < minD && d > 0.01) {
+        spaceCraft.x = lm.x + (dx / d) * minD;
+        spaceCraft.z = lm.z + (dz / d) * minD;
+        spaceCraft.speed *= 0.5;
+      }
+      if (d < lm.r + 18) nearLandmark = lm;
+      if (d < lm.r + 13 && d < nearestDist) {
+        nearestDist = d;
+        nearestPad = lm.pad;
+      }
+      if (!lm.visited && d < lm.r + 15) {
+        lm.visited = true;
+        spaceVisitedCount++;
+        onSoundEvent('star');
+        onSpaceLandmarkVisited({
+          id: lm.id,
+          name: lm.name,
+          icon: lm.icon,
+          count: spaceVisitedCount,
+          total: spaceRealm.spaceLandmarks.length - 1,
+        });
+      }
+    }
+    currentSpaceLandmark = nearLandmark ? nearLandmark.name : null;
+
+    if (nearestPad !== activePad) {
+      activePad = nearestPad;
+      if (activePad) onSoundEvent('padEnter');
+      onPadChange(activePad);
+    }
+
+    spaceCraft.roll = THREE.MathUtils.lerp(spaceCraft.roll, -spaceCraft.steer * 0.52, 1 - Math.exp(-5.5 * dt));
+    spaceCraft.pitch = THREE.MathUtils.lerp(spaceCraft.pitch, (boosting ? 0.14 : 0.04) * Math.sign(spaceCraft.speed), 1 - Math.exp(-5 * dt));
+    spaceRealm.spaceShip.root.position.set(spaceCraft.x, spaceCraft.y, spaceCraft.z);
+    spaceRealm.spaceShip.root.rotation.set(spaceCraft.pitch, spaceCraft.heading, spaceCraft.roll, 'YXZ');
+
+    spaceCraft.ionTimer -= dt;
+    if ((Math.abs(spaceCraft.speed) > 2 || boosting) && spaceCraft.ionTimer <= 0) {
+      spaceCraft.ionTimer = boosting ? 0.025 : 0.055;
+      const cols = boosting ? ['#00f5ff', '#a855f7', '#ec4899', '#fde047'] : ['#38bdf8', '#fb923c'];
+      const col = cols[Math.floor(now * 16) % cols.length];
+      spaceRealm.spawnIon(
+        spaceCraft.x - dirX * 3.4,
+        spaceCraft.y,
+        spaceCraft.z - dirZ * 3.4,
+        -dirX * 4 + (Math.random() - 0.5) * 1.4,
+        (Math.random() - 0.5) * 1.4,
+        -dirZ * 4 + (Math.random() - 0.5) * 1.4,
+        col,
+        boosting ? 0.95 : 0.62,
+      );
+    }
+    return boosting;
   }
 
   // =========================================================================
@@ -4212,7 +4481,7 @@ export function createMiniWorld(
   }
 
   function captureScreenshot() {
-    renderer.render(scene, camera);
+    renderer.render(spacePhase === 'space' ? spaceRealm.spaceScene : scene, camera);
     return canvas.toDataURL('image/png');
   }
 
@@ -4389,6 +4658,9 @@ export function createMiniWorld(
   }
 
   function resetWorld(alsoRebuildProps = true) {
+    if (spacePhase !== 'earth') {
+      landOnEarth(true);
+    }
     if (vehicleMode === 'boat') leaveBoat();
     warpAnim = null;
     autoDriveTarget = null;
@@ -4413,6 +4685,7 @@ export function createMiniWorld(
   }
 
   function startWarp(tx, tz, th) {
+    if (spacePhase !== 'earth') landOnEarth(true);
     if (vehicleMode === 'boat') leaveBoat();
     autoDriveTarget = null;
     waypointGroup.visible = false;
@@ -4440,6 +4713,7 @@ export function createMiniWorld(
   function warpToZone(zoneKey, instant = false) {
     const dest = ZONE_WARPS[zoneKey];
     if (!dest) return;
+    if (spacePhase !== 'earth') landOnEarth(true);
     if (instant) {
       if (vehicleMode === 'boat') leaveBoat();
       car.x = dest.x;
@@ -4679,6 +4953,7 @@ export function createMiniWorld(
   window.addEventListener('resize', resize);
 
   function computeZoneKey(x, z) {
+    if (x > 29 && z < -25) return 'rocket';
     if (x > 41 && z > 15 && z < 28) return 'dock';
     if (x < -19.5 && z < -13.0) return 'memes';
     if (z < -12.5) return 'projects';
@@ -5291,9 +5566,133 @@ export function createMiniWorld(
       }
     }
 
+    // ---- SPACE PHASE 1: CINEMATIC ROCKET LIFTOFF ON ISLAND -> COSMIC WARP LOAD
+    if (spacePhase === 'launching') {
+      const elapsed = Math.max(0, now - launchStartNow);
+      const liftY = 0.45 + Math.pow(elapsed, 2.35) * 16.5;
+      rocketLaunchpad.rocketObj.root.position.set(rocketLaunchpad.homePos.x, liftY, rocketLaunchpad.homePos.z);
+      const fl = 1.45 + Math.sin(now * 42) * 0.35 + elapsed * 0.5;
+      rocketLaunchpad.rocketObj.flameGroup.scale.set(1.18, fl, 1.18);
+
+      // Roaring exhaust smoke plumes across the launch deck
+      if (elapsed < 1.95) {
+        const exCols = ['#fef08a', '#fb923c', '#f8fafc', '#38bdf8'];
+        for (let k = 0; k < 2; k++) {
+          spawnParticle(
+            rocketLaunchpad.homePos.x + (Math.random() - 0.5) * 1.4,
+            Math.max(0.4, liftY - 1.2),
+            rocketLaunchpad.homePos.z + (Math.random() - 0.5) * 1.4,
+            (Math.random() - 0.5) * 6.5,
+            -2.5 + Math.random() * 2.5,
+            (Math.random() - 0.5) * 6.5,
+            exCols[(frames + k) % exCols.length],
+            0.85 + Math.random() * 0.65,
+            0.75,
+          );
+        }
+      }
+      stepParticles(dt);
+      oceanMat.uniforms.uTime.value = now;
+
+      // Dramatic unobstructed camera shake & skyward rocket tracking!
+      const shake = Math.max(0, 1 - elapsed * 0.45) * 0.24;
+      camera.position.set(
+        rocketLaunchpad.homePos.x + 11 + Math.sin(now * 55) * shake,
+        6.8 + Math.min(28, liftY * 0.38) + Math.cos(now * 48) * shake,
+        rocketLaunchpad.homePos.z + 20,
+      );
+      camera.lookAt(rocketLaunchpad.homePos.x, liftY + 3.2, rocketLaunchpad.homePos.z);
+
+      if (elapsed >= 1.55 && !warpOverlayTriggered) {
+        warpOverlayTriggered = true;
+        onSpaceStateChange({ state: 'loading', mode: 'toSpace' });
+      }
+      if (elapsed >= 2.45) {
+        enterSpaceInstant();
+        renderer.render(spaceRealm.spaceScene, camera);
+        return;
+      }
+      renderer.render(scene, camera);
+      return;
+    }
+
+    // ---- SPACE PHASE 2: ATMOSPHERIC RE-ENTRY LANDING BACK TO 3D ISLAND
+    if (spacePhase === 'landing') {
+      const elapsed = Math.max(0, now - launchStartNow);
+      if (elapsed >= 0.85) {
+        landOnEarth(true);
+        renderer.render(scene, camera);
+        return;
+      }
+      renderer.render(spaceRealm.spaceScene, camera);
+      return;
+    }
+
+    // ---- SPACE PHASE 3: FULL 60 FPS EXPLORABLE OUTER SPACE GALAXY REALM!
+    if (spacePhase === 'space') {
+      const spaceBoosting = stepSpacePhysics(dt, now);
+      if (photoMode && !isDraggingOrbit && !reducedMotion) camYaw += dt * 0.24;
+      const dirX = -Math.sin(spaceCraft.heading);
+      const dirZ = -Math.cos(spaceCraft.heading);
+      const pullback = photoMode ? 1.25 : spaceBoosting ? 1.18 : 1.0;
+      const { ox, oy, oz } = computeCameraOffset(camDist * pullback, camYaw, camPitch);
+      const ease = 1 - Math.exp(-5.8 * dt);
+      camPos.x = THREE.MathUtils.lerp(camPos.x, spaceCraft.x + ox, ease);
+      camPos.y = THREE.MathUtils.lerp(camPos.y, spaceCraft.y + oy * 0.72 + 2.5, ease);
+      camPos.z = THREE.MathUtils.lerp(camPos.z, spaceCraft.z + oz, ease);
+      camera.position.copy(camPos);
+      camLook.x = THREE.MathUtils.lerp(camLook.x, spaceCraft.x + dirX * 5.2, ease);
+      camLook.y = THREE.MathUtils.lerp(camLook.y, spaceCraft.y + 0.6, ease);
+      camLook.z = THREE.MathUtils.lerp(camLook.z, spaceCraft.z + dirZ * 5.2, ease);
+      camera.lookAt(camLook);
+
+      const baseFov = window.innerWidth < 640 ? 50 : 42;
+      const targetFov = baseFov + (spaceBoosting ? 7.5 : 0);
+      if (Math.abs(camera.fov - targetFov) > 0.02) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-6 * dt));
+        camera.updateProjectionMatrix();
+      }
+
+      spaceRealm.stepSpaceVisuals(dt, now, camera, camPos, spaceBoosting, spaceCraft.speed);
+
+      telemetryTimer += dt;
+      if (telemetryTimer >= 0.05) {
+        telemetryTimer = 0;
+        const kmhNow = Math.round(Math.abs(spaceCraft.speed) * 4.2);
+        onTelemetry({
+          kmh: kmhNow,
+          boosting: spaceBoosting,
+          drifting: false,
+          zone: 'space',
+          vehicle: 'space',
+          island: currentSpaceLandmark,
+          x: spaceCraft.x,
+          z: spaceCraft.z,
+          heading: spaceCraft.heading,
+        });
+      }
+
+      renderer.render(spaceRealm.spaceScene, camera);
+      if (++frames === 2) window.__ready = true;
+      window.__perf = {
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+        fps: currentFps,
+        dpr: renderer.getPixelRatio(),
+        season: currentSeason,
+        time: currentTime,
+        space: true,
+      };
+      return;
+    }
+
     oceanMat.uniforms.uTime.value = now;
     moteMat.uniforms.uTime.value = now;
     starMat.uniforms.uTime.value = now;
+    // Pulse launchpad gantry aviation beacon on Earth
+    rocketLaunchpad.gantryBeacon.scale.setScalar(0.85 + Math.sin(now * 5.5) * 0.25);
 
     let boatBoosting = false;
     if (vehicleMode === 'boat') {
@@ -5614,6 +6013,8 @@ export function createMiniWorld(
       flagPivot,
       dishGroup,
       snbtOrrery,
+      rocketLaunchpad.rocketObj.root,
+      rocketLaunchpad.gantryBeacon,
       groundMesh,
       upperCliff,
       lowerCliff,
@@ -5892,7 +6293,12 @@ export function createMiniWorld(
     boardBoat,
     leaveBoat,
     toggleBoat,
-    getVehicle: () => vehicleMode,
+    launchRocket,
+    landOnEarth,
+    toggleSpace,
+    enterSpaceInstant,
+    getSpacePhase: () => spacePhase,
+    getVehicle: () => (spacePhase === 'space' ? 'space' : vehicleMode),
     getIslandsVisited: () => islandsVisited,
     clearControls,
     setPaused,
