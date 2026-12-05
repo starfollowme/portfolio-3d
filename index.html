@@ -333,9 +333,11 @@
 
       <div class="keycap-panel" aria-label="Interactive driving keys">
         <div class="wasd-grid">
-          <span class="key-spacer"></span>
+          <span class="key-spacer earth-only-inline"></span>
+          <button type="button" class="keycap space-only-key" data-key="dive" title="Turun / Tukik Bawah (Q / Ctrl)">Q</button>
           <button type="button" class="keycap" data-key="forward">W</button>
-          <span class="key-spacer"></span>
+          <span class="key-spacer earth-only-inline"></span>
+          <button type="button" class="keycap space-only-key" data-key="climb" title="Naik / Terbang Atas (E / Space)">E</button>
           <button type="button" class="keycap" data-key="left">A</button>
           <button type="button" class="keycap" data-key="backward">S</button>
           <button type="button" class="keycap" data-key="right">D</button>
@@ -344,8 +346,10 @@
           <div class="aux-row">
             <button type="button" class="keycap keycap-wide" data-key="boost">SHIFT</button>
             <span id="hud-key-turbo-lbl" data-i18n="keyTurbo">Turbo</span>
-            <button type="button" class="keycap" data-action="horn" title="Klakson (H)">H</button>
-            <span data-i18n="keyHorn">Klakson</span>
+            <button type="button" class="keycap earth-only-inline" data-action="horn" title="Klakson (H)">H</button>
+            <span class="earth-only-inline" data-i18n="keyHorn">Klakson</span>
+            <button type="button" class="keycap space-only-key" data-key="dive" title="Turun / Tukik Bawah (Q / Ctrl)">CTRL</button>
+            <span class="space-only-key" id="hud-key-dive-lbl">▼ Turun</span>
           </div>
           <div class="aux-row">
             <button type="button" class="keycap keycap-wide" data-key="brake">SPACE</button>
@@ -419,10 +423,20 @@
         <button type="button" class="mob-mini-btn" id="btn-hud-reset" aria-label="Reset posisi" title="Reset">↻</button>
       </div>
       <div class="mob-arcade-row">
-        <button type="button" class="mob-round-btn mob-drift-btn pad-btn" data-ctrl="brake" aria-label="Drift atau Rem">
+        <button type="button" class="mob-round-btn mob-drift-btn pad-btn earth-only-mob" data-ctrl="brake" aria-label="Drift atau Rem">
           <span class="mob-btn-ico">🛞</span>
           <span class="mob-btn-lbl" id="mob-drift-lbl">DRIFT</span>
         </button>
+        <div class="mob-alt-stack space-only-mob" aria-label="Kontrol naik dan turun pesawat">
+          <button type="button" class="mob-alt-btn mob-climb-btn pad-btn" data-ctrl="climb" aria-label="Terbang Naik">
+            <span>▲</span>
+            <span id="mob-climb-lbl">NAIK</span>
+          </button>
+          <button type="button" class="mob-alt-btn mob-dive-btn pad-btn" data-ctrl="dive" aria-label="Terbang Turun">
+            <span>▼</span>
+            <span id="mob-dive-lbl">TURUN</span>
+          </button>
+        </div>
         <button type="button" class="mob-round-btn mob-turbo-btn pad-btn pad-turbo" data-ctrl="boost" aria-label="Turbo Boost">
           <span class="mob-btn-ico">⚡</span>
           <span class="mob-btn-lbl" id="mob-turbo-lbl">TURBO</span>

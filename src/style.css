@@ -429,20 +429,72 @@ body.is-boat-mode .warp-pill[data-warp='dock'] {
   box-shadow: 0 0 16px rgba(6, 182, 212, 0.45);
 }
 
-.space-only-pill {
-  display: none;
+.space-only-pill,
+.space-only-key,
+.space-only-mob {
+  display: none !important;
 }
 
 body.is-space-mode .earth-only-pill,
+body.is-space-mode .earth-only-inline,
+body.is-space-mode .earth-only-mob,
 body.is-space-mode #btn-steer-mode,
 body.is-space-mode #btn-desk-boat,
 body.is-space-mode #btn-mob-boat,
 body.is-space-mode #btn-hud-horn {
-  display: none;
+  display: none !important;
 }
 
 body.is-space-mode .space-only-pill {
+  display: inline-flex !important;
+}
+
+body.is-space-mode .space-only-key {
+  display: inline-flex !important;
+}
+
+body.is-space-mode .wasd-grid .space-only-key {
+  display: grid !important;
+  place-items: center;
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+}
+
+body.is-space-mode .space-only-mob {
+  display: flex !important;
+}
+
+.mob-alt-stack {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mob-alt-btn {
+  width: 60px;
+  height: 40px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(56, 189, 248, 0.65);
+  background: rgba(11, 16, 34, 0.88);
+  color: #e0f2fe;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font: 800 10.5px/1 var(--font-mono);
+  box-shadow: 0 8px 20px rgba(4, 8, 22, 0.45);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.mob-dive-btn {
+  border-color: rgba(168, 85, 247, 0.68);
+  color: #e9d5ff;
+}
+
+.mob-alt-btn.is-down {
+  transform: scale(0.93);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.42), rgba(168, 85, 247, 0.45));
+  color: #ffffff;
 }
 
 body.is-space-mode .space-only-pill:hover {

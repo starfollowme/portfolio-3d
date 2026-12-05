@@ -412,17 +412,23 @@ function syncSpaceLabels() {
   if (mobRocketBtn) mobRocketBtn.textContent = spaceModeActive ? '🌍' : '🚀';
   const keyTurboEl = document.getElementById('hud-key-turbo-lbl');
   const keyDriftEl = document.getElementById('hud-key-drift-lbl');
+  const keyDiveEl = document.getElementById('hud-key-dive-lbl');
   const deskTipEl = document.getElementById('hud-desk-tip');
   const mouseHintEl = document.getElementById('hud-mouse-hint');
   const mobTurboLbl = document.getElementById('mob-turbo-lbl');
+  const mobClimbLbl = document.getElementById('mob-climb-lbl');
+  const mobDiveLbl = document.getElementById('mob-dive-lbl');
   if (keyTurboEl) keyTurboEl.textContent = spaceModeActive ? 'Hyper' : t.keyTurbo;
-  if (keyDriftEl) keyDriftEl.textContent = spaceModeActive ? (lang === 'id' ? 'Rem' : 'Brake') : t.keyDrift;
+  if (keyDriftEl) keyDriftEl.textContent = spaceModeActive ? (lang === 'id' ? '▲ Naik' : '▲ Climb') : t.keyDrift;
+  if (keyDiveEl) keyDiveEl.textContent = lang === 'id' ? '▼ Turun' : '▼ Dive';
   if (mobTurboLbl) mobTurboLbl.textContent = spaceModeActive ? 'HYPER' : 'TURBO';
+  if (mobClimbLbl) mobClimbLbl.textContent = lang === 'id' ? 'NAIK' : 'UP';
+  if (mobDiveLbl) mobDiveLbl.textContent = lang === 'id' ? 'TURUN' : 'DOWN';
   if (deskTipEl) {
     deskTipEl.textContent = spaceModeActive
       ? lang === 'id'
-        ? 'W/S Gas-Rem · A/D Belok Pesawat · Q/E Naik-Turun · Klik Planet Auto-Terbang · L Pulang'
-        : 'W/S Thrust · A/D Bank Turn · Q/E Climb/Dive · Click Planet Auto-Fly · L Return'
+        ? 'W/S Gas · A/D Belok · SPACE/E Naik · Q/CTRL Turun · Klik Planet'
+        : 'W/S Thrust · A/D Turn · SPACE/E Climb · Q/CTRL Dive · Click Planet'
       : t.hudTip;
   }
   if (mouseHintEl) {
@@ -551,12 +557,13 @@ world = createMiniWorld(worldCanvas, {
   featuredProjects: FEATURED_PROJECTS,
   memeGallery: MEME_GALLERY,
   reducedMotion: REDUCED,
-  onTelemetry({ kmh, boosting, zone, island, x, z }) {
+  onTelemetry({ kmh, boosting, zone, island, altitude, x, z }) {
     const pct = Math.min(100, Math.round((kmh / (boosting ? 118 : 82)) * 100));
     activeZoneKey = zone;
+    const altStr = typeof altitude === 'number' ? ` · ALT ${altitude >= 0 ? '+' : ''}${altitude}m` : '';
     const zoneTxt =
       zone === 'space'
-        ? `🌌 ${island ? island[lang] : lang === 'id' ? 'Orbit Luar Angkasa' : 'Outer Space Orbit'}`
+        ? `🌌 ${island ? island[lang] : lang === 'id' ? 'Orbit Luar Angkasa' : 'Outer Space Orbit'}${altStr}`
         : zone === 'ocean'
           ? `🌊 ${island ? island[lang] : lang === 'id' ? 'Samudra Lepas' : 'Open Sea'}`
           : (ZONE_WARPS[zone] || ZONE_WARPS.spawn).label[lang];
@@ -762,8 +769,14 @@ const KEY_BINDINGS = {
   ArrowLeft: 'left',
   KeyD: 'right',
   ArrowRight: 'right',
-  KeyQ: 'climb',
-  KeyE: 'dive',
+  KeyE: 'climb',
+  PageUp: 'climb',
+  KeyQ: 'dive',
+  KeyF: 'dive',
+  ControlLeft: 'dive',
+  ControlRight: 'dive',
+  PageDown: 'dive',
+  KeyX: 'hoverStop',
   ShiftLeft: 'boost',
   ShiftRight: 'boost',
   Space: 'brake',
@@ -887,6 +900,8 @@ addEventListener('keydown', (e) => {
     return;
   }
 
+  if (e.metaKey || (e.ctrlKey && e.code !== 'ControlLeft' && e.code !== 'ControlRight')) return;
+
   const ctrl = KEY_BINDINGS[e.code];
   if (ctrl) {
     e.preventDefault();
@@ -906,7 +921,7 @@ addEventListener('keyup', (e) => {
 
 addEventListener('blur', () => {
   world.clearControls();
-  ['forward', 'backward', 'left', 'right', 'boost', 'brake'].forEach((k) => setKeyVisual(k, false));
+  ['forward', 'backward', 'left', 'right', 'boost', 'brake', 'climb', 'dive', 'hoverStop'].forEach((k) => setKeyVisual(k, false));
 });
 
 // Wire 360° Analog Virtual Joystick (Super smooth 1-thumb mobile & mouse-drag steering!)
