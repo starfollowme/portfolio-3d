@@ -498,6 +498,7 @@ export function createMiniWorld(
     onVehicleChange = () => {},
     onSpaceStateChange = () => {},
     onSpaceLandmarkVisited = () => {},
+    onAsteroidHit = () => {},
   } = {},
 ) {
   const isMobileGpu = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 860;
@@ -3969,6 +3970,7 @@ export function createMiniWorld(
         );
       }
     }
+    if (controls.fire) fireSpaceLaser();
     return boosting;
   }
 
@@ -4087,10 +4089,24 @@ export function createMiniWorld(
   let launchStartNow = 0;
   let warpOverlayTriggered = false;
   let spaceVisitedCount = 0;
+  let asteroidsDestroyed = 0;
   let currentSpaceLandmark = null;
   let spaceAutoTarget = null;
   let spaceOrbitOffset = 0;
   let ringBoostTimer = 0;
+
+  function fireSpaceLaser() {
+    if (spacePhase !== 'space' || paused || photoMode) return false;
+    const fired = spaceRealm.fireLasers(
+      spaceCraft.x,
+      spaceCraft.y,
+      spaceCraft.z,
+      spaceCraft.heading,
+      spaceCraft.pitch,
+    );
+    if (fired) onSoundEvent('laser');
+    return fired;
+  }
   const SPACE_LIMIT = 128;
   const spaceCraft = {
     x: 0,
@@ -4326,7 +4342,7 @@ export function createMiniWorld(
         br.cooldown = 3.0;
         ringBoostTimer = 1.65;
         spaceCraft.speed = Math.max(spaceCraft.speed, 66);
-        onSoundEvent('boost');
+        onSoundEvent('boostRing');
         const cols = ['#22d3ee', '#a855f7', '#f472b6', '#fde047'];
         for (let k = 0; k < 12; k++) {
           const a = (k / 12) * Math.PI * 2;
@@ -4418,6 +4434,7 @@ export function createMiniWorld(
         boosting ? 0.72 : 0.44,
       );
     }
+    if (controls.fire) fireSpaceLaser();
     return boosting;
   }
 
@@ -4559,7 +4576,10 @@ export function createMiniWorld(
     rollCageMat.color.set(sk.cage);
     rimMat.color.set(sk.rim);
     spareHub.material.color.set(sk.rim);
-    if (paused) renderer.render(scene, camera);
+    if (spaceRealm?.spaceShip?.applyShipSkin) {
+      spaceRealm.spaceShip.applyShipSkin(key);
+    }
+    if (paused) renderer.render(spacePhase === 'space' ? spaceRealm.spaceScene : scene, camera);
   }
 
   function setRgbMode(modeKey) {
@@ -4658,6 +4678,7 @@ export function createMiniWorld(
     climb: false,
     dive: false,
     hoverStop: false,
+    fire: false,
   };
 
   // Easy Camera-Relative Steering (default for effortless laptop & mobile control!) + 360° Analog Joystick
@@ -5804,12 +5825,33 @@ export function createMiniWorld(
         spaceCraft.pitch,
         spaceBoosting,
         spaceCraft.speed,
+        () => {
+          asteroidsDestroyed++;
+          onSoundEvent('asteroidBoom');
+          onAsteroidHit({ count: asteroidsDestroyed });
+        },
       );
 
       telemetryTimer += dt;
       if (telemetryTimer >= 0.05) {
         telemetryTimer = 0;
         const kmhNow = Math.round(Math.hypot(spaceCraft.speed, spaceCraft.vy) * 6.5);
+        // Compute live compass beacon target (autopilot target if set, else closest cosmic landmark!)
+        let compassLm = spaceAutoTarget;
+        let compassDist = Infinity;
+        if (compassLm) {
+          compassDist = Math.hypot(compassLm.x - spaceCraft.x, (compassLm.y ?? 4.5) - spaceCraft.y, compassLm.z - spaceCraft.z);
+        } else {
+          for (let i = 0; i < spaceRealm.spaceLandmarks.length; i++) {
+            const lm = spaceRealm.spaceLandmarks[i];
+            const dd = Math.hypot(lm.x - spaceCraft.x, (lm.y ?? 4.5) - spaceCraft.y, lm.z - spaceCraft.z);
+            if (dd < compassDist) {
+              compassDist = dd;
+              compassLm = lm;
+            }
+          }
+        }
+        const compassDy = compassLm ? (compassLm.y ?? 4.5) - spaceCraft.y : 0;
         onTelemetry({
           kmh: kmhNow,
           boosting: spaceBoosting,
@@ -5818,6 +5860,16 @@ export function createMiniWorld(
           vehicle: 'space',
           island: currentSpaceLandmark,
           altitude: Math.round(spaceCraft.y),
+          asteroids: asteroidsDestroyed,
+          compass: compassLm
+            ? {
+                icon: compassLm.icon,
+                name: compassLm.name,
+                dist: Math.max(0, Math.round(compassDist - compassLm.r)),
+                dy: Math.round(compassDy),
+                auto: Boolean(spaceAutoTarget),
+              }
+            : null,
           x: spaceCraft.x,
           z: spaceCraft.z,
           heading: spaceCraft.heading,
@@ -6450,6 +6502,7 @@ export function createMiniWorld(
     toggleSpace,
     enterSpaceInstant,
     flyToSpaceLandmark,
+    fireSpaceLaser,
     getSpaceLandmarks: () => spaceRealm.spaceLandmarks,
     getSpacePhase: () => spacePhase,
     getVehicle: () => (spacePhase === 'space' ? 'space' : vehicleMode),

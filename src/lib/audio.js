@@ -132,11 +132,66 @@ export function playSfx(kind) {
   } else if (kind === 'spaceLand') {
     playTone(720, 220, 0.75, 'sine', 0.08, 0);
     playTone(392, 523.25, 0.25, 'triangle', 0.08, 0.55);
+  } else if (kind === 'laser') {
+    // Crisp twin sci-fi plasma cannon bolt!
+    playTone(1380 + Math.random() * 140, 230, 0.11, 'sawtooth', 0.052, 0);
+    playTone(860, 180, 0.08, 'triangle', 0.04, 0.012);
+  } else if (kind === 'asteroidBoom') {
+    // Deep filtered noise asteroid shatter + sub-bass thump!
+    const ctx = getOrCreateContext();
+    if (!ctx) return;
+    const t0 = ctx.currentTime;
+    const dur = 0.42;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.14));
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(620, t0);
+    lp.frequency.exponentialRampToValueAtTime(95, t0 + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.16, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    noise.connect(lp);
+    lp.connect(g);
+    g.connect(ctx.destination);
+    noise.start(t0);
+    playTone(135, 38, 0.28, 'sine', 0.12, 0);
+  } else if (kind === 'boostRing') {
+    // Shimmering cosmic hyper-gate surge whoosh + triad chime!
+    const ctx = getOrCreateContext();
+    if (ctx) {
+      const t0 = ctx.currentTime;
+      const dur = 0.52;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(280, t0);
+      bp.frequency.exponentialRampToValueAtTime(1950, t0 + dur);
+      bp.Q.value = 2.4;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.09, t0 + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      noise.connect(bp);
+      bp.connect(g);
+      g.connect(ctx.destination);
+      noise.start(t0);
+    }
+    playTone(440, 660, 0.14, 'sine', 0.065, 0);
+    playTone(660, 990, 0.18, 'triangle', 0.065, 0.06);
+    playTone(880, 1320, 0.26, 'sine', 0.055, 0.12);
   }
 }
 
-// Smooth Procedural Car Engine Hum (Zero-MP3, Pitch Follows KM/H!)
-export function updateEngineSound(kmh, active) {
+// Smooth Procedural Car / Sci-Fi Ion Starfighter Engine Hum (Zero-MP3, Tracks Live KM/H!)
+export function updateEngineSound(kmh, active, mode = 'car') {
   if (!sfxEnabled || !audioCtx || audioCtx.state !== 'running') {
     if (engineGain && audioCtx) {
       engineGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.06);
@@ -177,12 +232,22 @@ export function updateEngineSound(kmh, active) {
   }
 
   const now = audioCtx.currentTime;
-  const speedRatio = Math.min(1, kmh / 115);
-  const baseHz = 56 + speedRatio * 108;
-  engineOsc.frequency.setTargetAtTime(baseHz, now, 0.07);
-  engineSub.frequency.setTargetAtTime(baseHz * 0.5, now, 0.07);
-  engineFilter.frequency.setTargetAtTime(190 + speedRatio * 340, now, 0.08);
-  engineGain.gain.setTargetAtTime(0.015 + speedRatio * 0.022, now, 0.09);
+  if (mode === 'space') {
+    // Sleek futuristic dual-detuned Ion Starfighter turbine hum!
+    const speedRatio = Math.min(1, kmh / 420);
+    const baseHz = 112 + speedRatio * 185;
+    engineOsc.frequency.setTargetAtTime(baseHz, now, 0.08);
+    engineSub.frequency.setTargetAtTime(baseHz * 1.498, now, 0.08); // Ethereal sci-fi fifth harmonic!
+    engineFilter.frequency.setTargetAtTime(340 + speedRatio * 920, now, 0.09);
+    engineGain.gain.setTargetAtTime(0.011 + speedRatio * 0.018, now, 0.1);
+  } else {
+    const speedRatio = Math.min(1, kmh / 115);
+    const baseHz = 56 + speedRatio * 108;
+    engineOsc.frequency.setTargetAtTime(baseHz, now, 0.07);
+    engineSub.frequency.setTargetAtTime(baseHz * 0.5, now, 0.07);
+    engineFilter.frequency.setTargetAtTime(190 + speedRatio * 340, now, 0.08);
+    engineGain.gain.setTargetAtTime(0.015 + speedRatio * 0.022, now, 0.09);
+  }
 }
 
 // Chill Procedural Lo-Fi Electric Piano Chord Loop (Default Muted for HRD Etiquette)

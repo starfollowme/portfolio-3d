@@ -169,6 +169,53 @@ function createEarthMaps(isMobile) {
   });
 }
 
+function createEarthNightLightsTexture(isMobile) {
+  const w = isMobile ? 256 : 512;
+  const h = isMobile ? 128 : 256;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+
+  for (let y = 0; y < h; y++) {
+    const phi = ((y + 0.5) / h) * Math.PI;
+    const sinPhi = Math.sin(phi);
+    const ny = Math.cos(phi);
+    const lat = Math.abs(ny);
+    for (let x = 0; x < w; x++) {
+      const theta = (x / w) * Math.PI * 2;
+      const nx = sinPhi * Math.cos(theta);
+      const nz = sinPhi * Math.sin(theta);
+      const idx = (y * w + x) * 4;
+      const cont = fbm3(nx * 2.25 + 3.1, ny * 2.25 + 1.4, nz * 2.25 - 2.2, 4);
+      const detail = fbm3(nx * 7.5 - 1.2, ny * 7.5 + 4.3, nz * 7.5 + 2.8, 3);
+      const elev = cont * 0.78 + detail * 0.22;
+      // Cities cluster on low/temperate habitable coastal continents!
+      if (elev > 0.515 && elev < 0.67 && lat < 0.72) {
+        const urban = fbm3(nx * 26.0 + 2.2, ny * 26.0 - 1.1, nz * 26.0 + 5.7, 3);
+        const speck = hash3(x * 0.73, y * 0.91, 4.2);
+        const glow = Math.max(0, (urban - 0.56) * 4.2) * (0.45 + speck * 0.85);
+        if (glow > 0.06) {
+          const b = Math.min(1, glow);
+          d[idx] = Math.round(255 * b);
+          d[idx + 1] = Math.round(196 * b);
+          d[idx + 2] = Math.round(92 * b);
+          d[idx + 3] = Math.round(255 * b);
+          continue;
+        }
+      }
+      d[idx] = d[idx + 1] = d[idx + 2] = d[idx + 3] = 0;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
 function createEarthCloudsTexture(isMobile) {
   const w = isMobile ? 256 : 512;
   const h = isMobile ? 128 : 256;
@@ -862,7 +909,27 @@ export function buildCyberSpaceship({ registerRgb = null } = {}) {
   craft.add(flameGroup);
 
   root.add(craft);
-  return { root, craft, flameGroup, thrusterFlames, enginePlasmaMat };
+
+  const SHIP_SKINS = {
+    cobalt: { hull: '#f4f7fb', armor: '#334155', trim: '#2563eb', wingTip: '#e11d48', canopy: '#0c4a6e', canopyEm: '#0284c7', metal: 0.54, rough: 0.24 },
+    stealth: { hull: '#181c28', armor: '#090b12', trim: '#06b6d4', wingTip: '#22d3ee', canopy: '#083344', canopyEm: '#06b6d4', metal: 0.42, rough: 0.48 },
+    jdm: { hull: '#ffffff', armor: '#1f2937', trim: '#dc2626', wingTip: '#f59e0b', canopy: '#1e1b4b', canopyEm: '#ef4444', metal: 0.36, rough: 0.16 },
+    sultan: { hull: '#eab308', armor: '#1c1917', trim: '#fef08a', wingTip: '#f97316', canopy: '#451a03', canopyEm: '#f59e0b', metal: 0.9, rough: 0.16 },
+  };
+
+  function applyShipSkin(skinKey) {
+    const sk = SHIP_SKINS[skinKey] || SHIP_SKINS.cobalt;
+    titaniumWhite.color.set(sk.hull);
+    titaniumWhite.metalness = sk.metal;
+    titaniumWhite.roughness = sk.rough;
+    slateArmor.color.set(sk.armor);
+    cobaltTrim.color.set(sk.trim);
+    accentCrimson.color.set(sk.wingTip);
+    canopyGlass.color.set(sk.canopy);
+    canopyGlass.emissive.set(sk.canopyEm);
+  }
+
+  return { root, craft, flameGroup, thrusterFlames, enginePlasmaMat, applyShipSkin };
 }
 
 // =========================================================================
@@ -985,7 +1052,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
   // Cinematic Deep-Space 3-Point Lighting (Warm Solar Key + Deep Blue Ambient Fill + Subtle Cosmic Rim!)
   const spaceHemi = new THREE.HemisphereLight('#7dd3fc', '#1e1b4b', 0.68);
   const spaceSunLight = new THREE.DirectionalLight('#fff8e6', 3.1);
-  spaceSunLight.position.set(0, 42, -195);
+  spaceSunLight.position.set(-58, 46, -205);
   const spaceRimLight = new THREE.DirectionalLight('#818cf8', 0.95);
   spaceRimLight.position.set(-75, 22, 110);
   const spaceCyanFill = new THREE.DirectionalLight('#38bdf8', 0.65);
@@ -1139,7 +1206,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
 
   // ---- 3. Custom GLSL Blazing Plasma Sun + Soft Volumetric Solar Corona + Lens Flare Rays
   const sunGroup = new THREE.Group();
-  sunGroup.position.set(0, 36, -215);
+  sunGroup.position.set(-58, 46, -205);
   const sunCoreMat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     vertexShader: `
@@ -1207,13 +1274,14 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
   sunGroup.add(sunCore, sunCorona);
   spaceScene.add(sunGroup);
 
-  // ---- 4. 95 Sculpted Orbiting Rocky Asteroids (1 InstancedMesh Draw Call!)
-  const asteroidCount = isMobileGpu ? 52 : 95;
+  // ---- 4. 95 Sculpted Destructible Orbiting Rocky Asteroids (1 InstancedMesh Draw Call!)
+  const asteroidCount = isMobileGpu ? 56 : 95;
   const asteroidInst = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(1, 1),
     new THREE.MeshStandardMaterial({ color: '#64748b', metalness: 0.18, roughness: 0.86, flatShading: true }),
     asteroidCount,
   );
+  asteroidInst.frustumCulled = false;
   // Roughen asteroid vertices procedurally so rocks look genuinely jagged & craggy!
   const aPosAttr = asteroidInst.geometry.attributes.position;
   for (let i = 0; i < aPosAttr.count; i++) {
@@ -1227,15 +1295,39 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
 
   const aDummy = new THREE.Object3D();
   const aCol = new THREE.Color();
+  const aZero = new THREE.Matrix4().makeScale(0, 0, 0);
   const rockHexes = ['#64748b', '#52525b', '#78716c', '#57534e', '#475569'];
+  const asteroidData = [];
   for (let i = 0; i < asteroidCount; i++) {
+    // Mix inner-belt targets (rad 34..72) + outer scenic belt (72..120) so players always have fun targets to blast!
     const ang = (i / asteroidCount) * Math.PI * 2 + rand() * 0.25;
-    const rad = 76 + rand() * 48;
-    const ay = (rand() - 0.5) * 44; // True 3D vertical asteroid belt spread!
-    const sc = 0.55 + rand() * 1.85;
-    aDummy.position.set(Math.cos(ang) * rad, ay, Math.sin(ang) * rad);
-    aDummy.rotation.set(rand() * 3, rand() * 3, rand() * 3);
-    aDummy.scale.set(sc * (0.75 + rand() * 0.55), sc * (0.65 + rand() * 0.45), sc);
+    const rad = i < 24 ? 32 + rand() * 38 : 70 + rand() * 52;
+    const ay = (rand() - 0.5) * 40;
+    const sc = 0.85 + rand() * 1.95;
+    const sx = sc * (0.78 + rand() * 0.5);
+    const sy = sc * (0.68 + rand() * 0.45);
+    const sz = sc;
+    const ad = {
+      ang,
+      orbitSpeed: 0.015 + rand() * 0.016,
+      rad,
+      y: ay,
+      sc,
+      sx,
+      sy,
+      sz,
+      rx: rand() * 3,
+      ry: rand() * 3,
+      rz: rand() * 3,
+      x: Math.cos(ang) * rad,
+      z: Math.sin(ang) * rad,
+      alive: true,
+      respawn: 0,
+    };
+    asteroidData.push(ad);
+    aDummy.position.set(ad.x, ad.y, ad.z);
+    aDummy.rotation.set(ad.rx, ad.ry, ad.rz);
+    aDummy.scale.set(ad.sx, ad.sy, ad.sz);
     aDummy.updateMatrix();
     asteroidInst.setMatrixAt(i, aDummy.matrix);
     asteroidInst.setColorAt(i, aCol.set(rockHexes[i % rockHexes.length]));
@@ -1243,6 +1335,40 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
   asteroidInst.instanceMatrix.needsUpdate = true;
   if (asteroidInst.instanceColor) asteroidInst.instanceColor.needsUpdate = true;
   spaceScene.add(asteroidInst);
+
+  // ---- 4B. 2 Sweeping Luminous Comets Gliding Across Deep Space!
+  const cometEntries = [];
+  const cometConfigs = [
+    { rx: 108, rz: 96, yAmp: 24, yOff: 16, speed: 0.14, phase: 0.4, col: '#67e8f9' },
+    { rx: 122, rz: 82, yAmp: 20, yOff: -10, speed: -0.11, phase: 3.7, col: '#c084fc' },
+  ];
+  cometConfigs.forEach((cc) => {
+    const cg = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.95, 14, 10),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
+    );
+    const coma = new THREE.Mesh(
+      new THREE.SphereGeometry(2.1, 12, 10),
+      new THREE.MeshBasicMaterial({ color: cc.col, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    const ionTail = new THREE.Mesh(
+      new THREE.ConeGeometry(1.65, 22, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: cc.col, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    ionTail.rotation.x = Math.PI / 2;
+    ionTail.position.z = 11.2;
+    const dustTail = new THREE.Mesh(
+      new THREE.ConeGeometry(2.6, 15, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    dustTail.rotation.x = Math.PI / 2;
+    dustTail.rotation.z = 0.18;
+    dustTail.position.set(0.8, 0.2, 7.6);
+    cg.add(core, coma, ionTail, dustTail);
+    spaceScene.add(cg);
+    cometEntries.push({ group: cg, ...cc });
+  });
 
   // ---- 5. 120 3D Hyperspace Speed-Dust & Warp Streaks (1 InstancedMesh Draw Call!)
   const warpCount = isMobileGpu ? 64 : 120;
@@ -1343,6 +1469,42 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
         metalness: 0.08,
       }),
     );
+    // Golden City Lights glowing ONLY on the Dark Night Hemisphere of Planet Earth!
+    const earthSunDir = new THREE.Vector3(-58, 46, -205).sub(new THREE.Vector3(0, 0, 56)).normalize();
+    const nightCityShell = new THREE.Mesh(
+      new THREE.SphereGeometry(11.07, 32, 22),
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uNightMap: { value: createEarthNightLightsTexture(isMobileGpu) },
+          uSunDir: { value: earthSunDir },
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vWorldNormal;
+          void main() {
+            vUv = uv;
+            vWorldNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uNightMap;
+          uniform vec3 uSunDir;
+          varying vec2 vUv;
+          varying vec3 vWorldNormal;
+          void main() {
+            float ndl = dot(normalize(vWorldNormal), uSunDir);
+            float nightMask = smoothstep(0.18, -0.22, ndl);
+            vec4 city = texture2D(uNightMap, vUv);
+            gl_FragColor = vec4(city.rgb * 1.65 * nightMask, city.a * nightMask);
+          }
+        `,
+      }),
+    );
+
     const clouds = new THREE.Mesh(
       new THREE.SphereGeometry(11.24, 32, 22),
       new THREE.MeshStandardMaterial({
@@ -1370,10 +1532,11 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     luna.position.set(18.5, 3.8, -6.0);
     moonPivot.add(luna);
 
-    g.add(globe, clouds, atmo, dockRing, moonPivot);
+    g.add(globe, nightCityShell, clouds, atmo, dockRing, moonPivot);
     const lbl = addHoloTag(g, 14.8, '🌍 PLANET BUMI', 'Mendarat ke Pulau 3D Irham', '#34d399');
     spaceScene.add(g);
     spaceAnims.push({ kind: 'spinY', mesh: globe, speed: 0.12 });
+    spaceAnims.push({ kind: 'spinY', mesh: nightCityShell, speed: 0.12 });
     spaceAnims.push({ kind: 'spinY', mesh: clouds, speed: 0.17 });
     spaceAnims.push({ kind: 'spinY', mesh: moonPivot, speed: 0.24 });
 
@@ -1426,7 +1589,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
       depthWrite: false,
       uniforms: {
         uPlanetPos: { value: new THREE.Vector3(38, 8.5, -38) },
-        uSunDir: { value: new THREE.Vector3(0, 36, -215).sub(new THREE.Vector3(38, 8.5, -38)).normalize() },
+        uSunDir: { value: new THREE.Vector3(-58, 46, -205).sub(new THREE.Vector3(38, 8.5, -38)).normalize() },
       },
       vertexShader: `
         varying vec3 vLocalPos;
@@ -1720,10 +1883,181 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     registerSpaceClickable([centerC, portalOuter, lbl], lm);
   }
 
+  // 6. 🕳 BLACK HOLE GARGANTUA (Interstellar Relativistic Accretion Disk + Einstein Photon Ring + Gravitational Lensing!)
+  let blackHoleDiskMat = null;
+  let blackHoleLensMat = null;
+  let blackHoleLensMesh = null;
+  {
+    const g = new THREE.Group();
+    g.position.set(0, 16.5, -94);
+
+    // Absolute pitch-black Event Horizon singularity sphere
+    const horizon = new THREE.Mesh(
+      new THREE.SphereGeometry(6.2, 28, 20),
+      new THREE.MeshBasicMaterial({ color: '#000000' }),
+    );
+    // Razor-sharp glowing Einstein Photon Ring right around event horizon
+    const photonRing = new THREE.Mesh(
+      new THREE.SphereGeometry(6.85, 24, 16),
+      createSoftAtmosphereMaterial('#fef08a', 2.4, 5.2),
+    );
+
+    // Swirling Relativistic Plasma Accretion Disk (GLSL Shader!)
+    blackHoleDiskMat = new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `
+        varying vec2 vPos;
+        void main() {
+          vPos = position.xy;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vPos;
+        void main() {
+          float r = length(vPos);
+          float t = clamp((r - 7.0) / 16.5, 0.0, 1.0);
+          float ang = atan(vPos.y, vPos.x);
+          // Swirling relativistic plasma spirals (faster near event horizon!)
+          float swirl1 = 0.5 + 0.5 * sin(ang * 5.0 - uTime * 2.8 + (1.0 - t) * 14.0);
+          float swirl2 = 0.5 + 0.5 * cos(ang * 9.0 - uTime * 4.2 + (1.0 - t) * 24.0);
+          float streak = 0.52 + 0.48 * swirl1 * (0.65 + 0.35 * swirl2);
+          float innerHot = exp(-t * 4.5);
+          float outerFade = smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.55, 1.0, t));
+          vec3 whiteHot = vec3(1.0, 0.98, 0.88);
+          vec3 plasmaOrange = vec3(1.0, 0.48, 0.12);
+          vec3 outerViolet = vec3(0.58, 0.16, 0.88);
+          vec3 col = mix(outerViolet, plasmaOrange, smoothstep(0.95, 0.2, t));
+          col = mix(col, whiteHot, innerHot * 0.95);
+          float alpha = outerFade * streak * (0.65 + innerHot * 0.65);
+          gl_FragColor = vec4(col * (1.15 + innerHot * 0.8), alpha);
+        }
+      `,
+    });
+    const disk = new THREE.Mesh(new THREE.RingGeometry(7.0, 23.5, 84, 1), blackHoleDiskMat);
+    disk.rotation.set(Math.PI / 2 - 0.18, 0, 0);
+
+    // Billboarded Gravitational Lensing Arch (Curves plasma light OVER & UNDER the black hole silhouette!)
+    blackHoleLensMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float r = length(p);
+          // Bent light ring hugging outside r ~ 0.36..0.62!
+          float ring = exp(-pow((r - 0.44) * 9.5, 2.0));
+          float halo = exp(-pow((r - 0.52) * 4.2, 2.0)) * 0.42;
+          float ang = atan(p.y, p.x);
+          float shimmer = 0.8 + 0.2 * sin(ang * 6.0 - uTime * 2.4);
+          vec3 col = mix(vec3(0.95, 0.42, 0.12), vec3(1.0, 0.94, 0.72), ring);
+          float alpha = (ring * 0.92 + halo) * shimmer * smoothstep(0.28, 0.38, r) * (1.0 - smoothstep(0.85, 1.0, r));
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+    blackHoleLensMesh = new THREE.Mesh(new THREE.PlaneGeometry(34, 34), blackHoleLensMat);
+
+    g.add(horizon, photonRing, disk, blackHoleLensMesh);
+    const lbl = addHoloTag(g, 13.8, '🕳 GARGANTUA BLACK HOLE', 'Portal Kontak · CV & Feedback', '#f97316');
+    spaceScene.add(g);
+
+    const lm = {
+      id: 'blackhole',
+      icon: '🕳',
+      x: 0,
+      y: 16.5,
+      z: -94,
+      r: 14.5,
+      visited: false,
+      color: '#f97316',
+      name: { id: 'Black Hole Gargantua', en: 'Gargantua Black Hole' },
+      pad: {
+        id: 'space-blackhole',
+        type: 'drawer',
+        payload: 'contact',
+        color: '#f97316',
+        label: { id: '🕳 Portal Gargantua · Kontak & CV', en: '🕳 Gargantua Portal · Contact & CV' },
+        sublabel: { id: 'Buka Kontak, Download CV & Feedback', en: 'Open Contact, Download CV & Feedback' },
+      },
+    };
+    spaceLandmarks.push(lm);
+    registerSpaceClickable([horizon, lbl], lm);
+  }
+
   // ---- 8. Drivable Player MK-IX Phantom Cyber Starfighter!
   const spaceShip = buildCyberSpaceship({ registerRgb });
   spaceShip.root.scale.setScalar(0.92);
   spaceScene.add(spaceShip.root);
+
+  // ---- 8B. 24-Bolt Instanced Wingtip Twin Plasma Laser System (1 Draw Call!)
+  const MAX_LASERS = 24;
+  const laserInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.14, 0.14, 3.4),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
+    MAX_LASERS,
+  );
+  laserInst.frustumCulled = false;
+  spaceScene.add(laserInst);
+  const lDummy = new THREE.Object3D();
+  const lCol = new THREE.Color();
+  const lZero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const lasers = [];
+  for (let i = 0; i < MAX_LASERS; i++) {
+    laserInst.setMatrixAt(i, lZero);
+    laserInst.setColorAt(i, lCol.set('#22d3ee'));
+    lasers.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, heading: 0, pitch: 0, life: 0 });
+  }
+  laserInst.instanceMatrix.needsUpdate = true;
+  if (laserInst.instanceColor) laserInst.instanceColor.needsUpdate = true;
+  let laserCursor = 0;
+  let laserCooldown = 0;
+
+  function fireLasers(shipX, shipY, shipZ, heading, pitch) {
+    if (laserCooldown > 0) return false;
+    laserCooldown = 0.16;
+    const cosP = Math.cos(pitch);
+    const dx = -Math.sin(heading) * cosP;
+    const dy = Math.sin(pitch);
+    const dz = -Math.cos(heading) * cosP;
+    const rx = Math.cos(heading);
+    const rz = -Math.sin(heading);
+    const boltSpeed = 168;
+
+    [-3.6, 3.6].forEach((wingOff, idx) => {
+      const slot = laserCursor;
+      laserCursor = (laserCursor + 1) % MAX_LASERS;
+      const b = lasers[slot];
+      b.x = shipX + rx * wingOff + dx * 1.4;
+      b.y = shipY + dy * 1.4;
+      b.z = shipZ + rz * wingOff + dz * 1.4;
+      b.vx = dx * boltSpeed;
+      b.vy = dy * boltSpeed;
+      b.vz = dz * boltSpeed;
+      b.heading = heading;
+      b.pitch = pitch;
+      b.life = 1.45;
+      laserInst.setColorAt(slot, lCol.set(idx === 0 ? '#22d3ee' : '#f43f5e'));
+    });
+    if (laserInst.instanceColor) laserInst.instanceColor.needsUpdate = true;
+    return true;
+  }
 
   const autoBeacon = new THREE.Group();
   const abRing = new THREE.Mesh(
@@ -1774,16 +2108,119 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     if (ionInst.instanceColor) ionInst.instanceColor.needsUpdate = true;
   }
 
-  function stepSpaceVisuals(dt, now, camera, camPos, shipPos, shipHeading, shipPitch, boosting, speed) {
+  function stepSpaceVisuals(dt, now, camera, camPos, shipPos, shipHeading, shipPitch, boosting, speed, onAsteroidDestroyed) {
     nebulaDome.material.uniforms.uTime.value = now;
     spaceStarMat.uniforms.uTime.value = now;
     sunCoreMat.uniforms.uTime.value = now;
     coronaMat.uniforms.uTime.value = now;
     sunCorona.lookAt(camera.position);
+    if (blackHoleDiskMat) blackHoleDiskMat.uniforms.uTime.value = now;
+    if (blackHoleLensMat) blackHoleLensMat.uniforms.uTime.value = now;
+    if (blackHoleLensMesh) blackHoleLensMesh.lookAt(camera.position);
 
     nebulaDome.position.copy(camPos);
     spaceStars.position.copy(camPos);
-    asteroidInst.rotation.y = now * 0.022;
+
+    // Update Orbiting & Destructible Asteroids
+    for (let i = 0; i < asteroidCount; i++) {
+      const a = asteroidData[i];
+      if (!a.alive) {
+        a.respawn -= dt;
+        if (a.respawn <= 0) a.alive = true;
+        else {
+          asteroidInst.setMatrixAt(i, aZero);
+          continue;
+        }
+      }
+      a.ang += a.orbitSpeed * dt;
+      a.x = Math.cos(a.ang) * a.rad;
+      a.z = Math.sin(a.ang) * a.rad;
+      a.rx += 0.24 * dt;
+      a.ry += 0.18 * dt;
+      aDummy.position.set(a.x, a.y, a.z);
+      aDummy.rotation.set(a.rx, a.ry, a.rz);
+      aDummy.scale.set(a.sx, a.sy, a.sz);
+      aDummy.updateMatrix();
+      asteroidInst.setMatrixAt(i, aDummy.matrix);
+    }
+    asteroidInst.instanceMatrix.needsUpdate = true;
+
+    // Update 2 Sweeping Luminous Comets!
+    for (let i = 0; i < cometEntries.length; i++) {
+      const cm = cometEntries[i];
+      const t = now * cm.speed + cm.phase;
+      const cx = Math.cos(t) * cm.rx;
+      const cy = cm.yOff + Math.sin(t * 1.5) * cm.yAmp;
+      const cz = Math.sin(t) * cm.rz;
+      const nx = Math.cos(t + 0.05) * cm.rx;
+      const ny = cm.yOff + Math.sin((t + 0.05) * 1.5) * cm.yAmp;
+      const nz = Math.sin(t + 0.05) * cm.rz;
+      cm.group.position.set(cx, cy, cz);
+      cm.group.lookAt(nx, ny, nz);
+    }
+
+    // Update Wingtip Twin Plasma Lasers + Asteroid Shatter Collision!
+    laserCooldown = Math.max(0, laserCooldown - dt);
+    let laserDirty = false;
+    for (let i = 0; i < MAX_LASERS; i++) {
+      const b = lasers[i];
+      if (b.life <= 0) continue;
+      b.life -= dt;
+      laserDirty = true;
+      if (b.life <= 0) {
+        laserInst.setMatrixAt(i, lZero);
+        continue;
+      }
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.z += b.vz * dt;
+
+      // Check collision against all alive destructible asteroids!
+      let hit = false;
+      for (let j = 0; j < asteroidCount; j++) {
+        const a = asteroidData[j];
+        if (!a.alive) continue;
+        const ddx = b.x - a.x;
+        const ddy = b.y - a.y;
+        const ddz = b.z - a.z;
+        const hitR = a.sc * 1.55 + 1.65;
+        if (ddx * ddx + ddy * ddy + ddz * ddz < hitR * hitR) {
+          a.alive = false;
+          a.respawn = 14.0;
+          asteroidInst.setMatrixAt(j, aZero);
+          asteroidInst.instanceMatrix.needsUpdate = true;
+          b.life = 0;
+          laserInst.setMatrixAt(i, lZero);
+          hit = true;
+          const boomCols = ['#fde047', '#f97316', '#ef4444', '#38bdf8', '#ffffff'];
+          for (let k = 0; k < 14; k++) {
+            const th = Math.random() * Math.PI * 2;
+            const ph = Math.acos(2 * Math.random() - 1);
+            const spd = 7 + Math.random() * 14;
+            spawnIon(
+              a.x,
+              a.y,
+              a.z,
+              Math.sin(ph) * Math.cos(th) * spd,
+              Math.cos(ph) * spd,
+              Math.sin(ph) * Math.sin(th) * spd,
+              boomCols[k % boomCols.length],
+              0.78 + Math.random() * 0.5,
+            );
+          }
+          if (onAsteroidDestroyed) onAsteroidDestroyed({ x: a.x, y: a.y, z: a.z });
+          break;
+        }
+      }
+      if (hit) continue;
+
+      lDummy.position.set(b.x, b.y, b.z);
+      lDummy.rotation.set(b.pitch, b.heading, 0, 'YXZ');
+      lDummy.scale.set(1, 1, 1);
+      lDummy.updateMatrix();
+      laserInst.setMatrixAt(i, lDummy.matrix);
+    }
+    if (laserDirty) laserInst.instanceMatrix.needsUpdate = true;
 
     // Update Starfighter Mach-diamond plasma afterburners
     spaceShip.enginePlasmaMat.uniforms.uTime.value = now;
@@ -1872,6 +2309,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     boostRings,
     autoBeacon,
     spawnIon,
+    fireLasers,
     stepSpaceVisuals,
   };
 }
