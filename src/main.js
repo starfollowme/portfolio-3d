@@ -53,7 +53,7 @@ const UI_TEXT = {
     warpMemes: 'Meme +62',
     warpSkills: 'Skills',
     warpAbout: 'Tentang',
-    warpArchive: '22 Repo',
+    warpArchive: '24 Repo',
     warpContact: 'Kontak',
     warpBoat: '⛵ Perahu',
     quickModeBtn: 'Mode Cepat',
@@ -72,16 +72,16 @@ const UI_TEXT = {
     drawerBadge: 'MODE CEPAT HRD · RINGKASAN LENGKAP',
     backToDrive: 'Kembali Mengemudi',
     ctaDriveWorld: 'Jelajahi Pulau 3D →',
-    navProjects: 'Proyek (6)',
+    navProjects: 'Proyek (8)',
     navSkills: 'Keahlian',
     navJourney: 'Perjalanan',
-    navArchive: '22 Repo',
+    navArchive: '24 Repo',
     navMemes: 'Meme +62',
     navContact: 'Kontak & Feedback',
     sec01Eyebrow: '01 / STUDI KASUS PILIHAN',
-    sec01Title: 'Proyek Unggulan Web & Mobile',
+    sec01Title: 'Proyek Unggulan Web, 3D & Mobile',
     sec01Sub:
-      'Enam karya representatif dari 22 repositori publik — mencakup sistem absensi lintas platform, marketplace, web interaktif, dan aplikasi mobile.',
+      'Delapan karya unggulan dari 24 repositori publik — termasuk RuangSNBT 3D, Portofolio Pulau 3D, sistem absensi lintas platform, marketplace, dan aplikasi mobile.',
     sec02Eyebrow: '02 / KEAHLIAN & TENTANG SAYA',
     sec02Title: 'Teknologi & Pendekatan Engineering',
     sec02Sub:
@@ -91,7 +91,7 @@ const UI_TEXT = {
     sec03Sub:
       'Perkembangan kronologis dari fondasi web di SMK Coding hingga pengembangan sistem full-stack dan mobile lintas platform.',
     sec04Eyebrow: '04 / KATALOG LENGKAP',
-    sec04Title: 'Arsip 22 Repositori GitHub',
+    sec04Title: 'Arsip 24 Repositori GitHub',
     sec04Sub:
       'Klik baris mana saja untuk membuka detail fitur & arsitektur, atau langsung kunjungi source code di GitHub.',
     thDate: 'Periode',
@@ -117,10 +117,12 @@ const UI_TEXT = {
     btnDetails: 'Detail Arsitektur',
     btnWarp3d: 'Ke Billboard 3D →',
     btnGithub: 'GitHub ↗',
+    btnLiveDemo: 'Live Demo ↗',
     docFeatures: 'Fitur Utama',
     docArch: 'Arsitektur & Stack',
     openGithub: 'Buka Repositori GitHub ↗',
-    filterAll: 'Semua (22)',
+    openLiveDemo: 'Buka Live Demo ↗',
+    filterAll: 'Semua (24)',
     promptHint: 'Tekan ENTER atau Klik untuk Buka',
     secMemeEyebrow: 'EASTER EGG · POJOK SANTAI DEVELOPER',
     secMemeTitle: 'Museum Meme +62 (Koleksi HD)',
@@ -149,7 +151,7 @@ const UI_TEXT = {
     warpMemes: 'Meme +62',
     warpSkills: 'Skills',
     warpAbout: 'About',
-    warpArchive: '22 Repos',
+    warpArchive: '24 Repos',
     warpContact: 'Contact',
     warpBoat: '⛵ Boat',
     quickModeBtn: 'Quick View',
@@ -168,16 +170,16 @@ const UI_TEXT = {
     drawerBadge: 'RECRUITER QUICK VIEW · FULL DIRECTORY',
     backToDrive: 'Back to Driving',
     ctaDriveWorld: 'Explore 3D Island →',
-    navProjects: 'Projects (6)',
+    navProjects: 'Projects (8)',
     navSkills: 'Skills',
     navJourney: 'Journey',
-    navArchive: '22 Repos',
+    navArchive: '24 Repos',
     navMemes: 'Meme +62',
     navContact: 'Contact & Feedback',
     sec01Eyebrow: '01 / SELECTED CASE STUDIES',
-    sec01Title: 'Featured Web & Mobile Builds',
+    sec01Title: 'Featured Web, 3D & Mobile Builds',
     sec01Sub:
-      'Six flagship works selected from 22 public repositories — spanning cross-platform attendance, e-commerce marketplaces, interactive web utilities, and mobile apps.',
+      'Eight flagship works selected from 24 public repositories — featuring RuangSNBT 3D, 3D Island Portfolio, cross-platform attendance, marketplaces, and mobile apps.',
     sec02Eyebrow: '02 / SKILLS & ABOUT ME',
     sec02Title: 'Tech Stack & Engineering Approach',
     sec02Sub:
@@ -187,7 +189,7 @@ const UI_TEXT = {
     sec03Sub:
       'Chronological progression from foundational web builds in SMK Coding to cross-platform full-stack and mobile engineering.',
     sec04Eyebrow: '04 / COMPLETE DIRECTORY',
-    sec04Title: 'All 22 GitHub Repositories',
+    sec04Title: 'All 24 GitHub Repositories',
     sec04Sub: 'Click any row to inspect features & architecture, or jump directly to the source repository on GitHub.',
     thDate: 'Date',
     thRepo: 'Repository',
@@ -212,10 +214,12 @@ const UI_TEXT = {
     btnDetails: 'Architecture Docs',
     btnWarp3d: 'Warp to 3D →',
     btnGithub: 'GitHub ↗',
+    btnLiveDemo: 'Live Demo ↗',
     docFeatures: 'Key Features',
     docArch: 'Architecture & Stack',
     openGithub: 'Open GitHub Repository ↗',
-    filterAll: 'All (22)',
+    openLiveDemo: 'Open Live Demo ↗',
+    filterAll: 'All (24)',
     promptHint: 'Press ENTER or Click to Open',
     secMemeEyebrow: 'EASTER EGG · DEVELOPER LOUNGE',
     secMemeTitle: '+62 Meme Museum (HD Collection)',
@@ -339,7 +343,7 @@ const ACHIEVEMENTS = [
     id: 'sailor',
     ico: '⛵',
     title: { id: 'Penjelajah Samudra', en: 'Ocean Voyager' },
-    desc: { id: 'Kunjungi 5 pulau pakai perahu', en: 'Sail to all 5 ocean islands' },
+    desc: { id: 'Kunjungi 6 pulau pakai perahu', en: 'Sail to all 6 ocean islands' },
     unlocked: false,
   },
 ];
@@ -368,7 +372,7 @@ function renderAchievementsList() {
     let statusTxt = a.unlocked ? '✓' : '—';
     if (!a.unlocked && a.id === 'starhunter') statusTxt = `${starsCollected}/8`;
     if (!a.unlocked && a.id === 'explorer') statusTxt = `${visitedZones.size}/6`;
-    if (!a.unlocked && a.id === 'sailor') statusTxt = `${islandsFound}/5`;
+    if (!a.unlocked && a.id === 'sailor') statusTxt = `${islandsFound}/6`;
     return `
       <div class="ach-row ${a.unlocked ? 'is-unlocked' : ''}">
         <span class="ach-ico" aria-hidden="true">${a.ico}</span>
@@ -553,8 +557,8 @@ world = createMiniWorld(worldCanvas, {
         '⛵',
         lang === 'id' ? 'Mode Speedboat!' : 'Speedboat Mode!',
         lang === 'id'
-          ? 'Jelajahi 5 pulau · SHIFT turbo · B / ENTER di dermaga untuk turun'
-          : 'Explore 5 islands · SHIFT turbo · B / ENTER at dock to disembark',
+          ? 'Jelajahi 6 pulau · SHIFT turbo · B / ENTER di dermaga untuk turun'
+          : 'Explore 6 islands · SHIFT turbo · B / ENTER at dock to disembark',
       );
     }
   },
@@ -1123,8 +1127,8 @@ function renderPage() {
   document.getElementById('hero-role').textContent = PROFILE.role[lang];
   document.getElementById('hero-lead').innerHTML =
     lang === 'id'
-      ? 'Merancang sistem aplikasi utuh dari skema database &amp; REST API <strong>Laravel</strong> hingga web modern <strong>Next.js / TypeScript</strong> dan aplikasi mobile <strong>Flutter &amp; Kotlin</strong>.'
-      : 'Engineering end-to-end software from relational schemas &amp; <strong>Laravel</strong> REST APIs to modern <strong>Next.js / TypeScript</strong> web UIs and <strong>Flutter &amp; Kotlin</strong> mobile apps.';
+      ? 'Merancang sistem aplikasi utuh dari skema database, Firebase &amp; REST API <strong>Laravel</strong> hingga web modern <strong>Next.js / Three.js 3D</strong> dan aplikasi mobile <strong>Flutter &amp; Kotlin</strong>.'
+      : 'Engineering end-to-end software from relational schemas, Firebase &amp; <strong>Laravel</strong> REST APIs to modern <strong>Next.js / Three.js 3D</strong> web apps and <strong>Flutter &amp; Kotlin</strong> mobile clients.';
 
   renderHeroStats();
 
@@ -1158,6 +1162,7 @@ function renderPage() {
           </div>
           <div class="case-actions">
             <button class="btn-primary btn-sm" type="button" data-open-doc="${item.repoName}">${t.btnDetails}</button>
+            ${item.demoUrl ? `<a class="btn-outline btn-sm" href="${item.demoUrl}" target="_blank" rel="noopener noreferrer">${t.btnLiveDemo}</a>` : ''}
             <button class="btn-outline btn-sm" type="button" data-visit-repo="${item.repoName}">${t.btnWarp3d}</button>
             <a class="btn-outline btn-sm" href="${item.url}" target="_blank" rel="noopener noreferrer">${t.btnGithub}</a>
           </div>
@@ -1280,6 +1285,7 @@ function renderArchiveTable() {
         </td>
         <td class="td-actions">
           <button class="btn-outline btn-sm" type="button" data-doc-btn="${r.name}">${t.btnDetails}</button>
+          ${r.demoUrl ? `<a class="btn-outline btn-sm" href="${r.demoUrl}" target="_blank" rel="noopener noreferrer" data-ext-link="1">Demo ↗</a>` : ''}
           <a class="btn-primary btn-sm" href="${r.url}" target="_blank" rel="noopener noreferrer" data-ext-link="1">GitHub ↗</a>
         </td>
       </tr>`,
@@ -1381,7 +1387,8 @@ function openProjectModal(repoName) {
         </div>
       </div>
     </div>
-    <div style="display:flex;justify-content:flex-end;gap:10px">
+    <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap">
+      ${r.demoUrl ? `<a class="btn-outline" href="${r.demoUrl}" target="_blank" rel="noopener noreferrer">${t.openLiveDemo}</a>` : ''}
       <a class="btn-primary" href="${r.url}" target="_blank" rel="noopener noreferrer">${t.openGithub}</a>
     </div>
   `;

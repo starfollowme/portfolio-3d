@@ -11,7 +11,7 @@ function esc(str) {
 
 export function openPrintableCV({ profile, featuredProjects, skillGroups, timeline, lang = 'id', liveStats = null }) {
   const isId = lang === 'id';
-  const repoCount = liveStats?.publicRepos || 22;
+  const repoCount = liveStats?.publicRepos || 24;
   const starBadge = liveStats?.totalStars ? ` · ${liveStats.totalStars} GitHub Stars` : '';
 
   const html = `<!doctype html>
@@ -117,7 +117,7 @@ export function openPrintableCV({ profile, featuredProjects, skillGroups, timeli
   <section>
     <h2>${isId ? 'Proyek Unggulan (Terpilih dari ' + repoCount + ' Repositori Publik)' : 'Selected Engineering Projects (' + repoCount + ' Public Repos)'}</h2>
     ${featuredProjects
-      .slice(0, 5)
+      .slice(0, 6)
       .map(
         (p) => `
       <div class="item">

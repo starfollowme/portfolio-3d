@@ -2,7 +2,7 @@
 // Caches profile repo count, total stars & latest commit timestamp in localStorage for 1 hour
 // so GitHub API rate limits are never exceeded and offline mode falls back seamlessly.
 
-const CACHE_KEY = 'portfolio3d_gh_live_v1';
+const CACHE_KEY = 'portfolio3d_gh_live_v2';
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 export async function fetchLiveGitHubStats(username = 'starfollowme') {
@@ -38,7 +38,7 @@ export async function fetchLiveGitHubStats(username = 'starfollowme') {
     const latestRepo = Array.isArray(repos) && repos.length > 0 ? repos[0] : null;
 
     const payload = {
-      publicRepos: Number(user.public_repos) || 22,
+      publicRepos: Number(user.public_repos) || 24,
       followers: Number(user.followers) || 0,
       totalStars,
       latestRepoName: latestRepo?.name || '',
