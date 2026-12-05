@@ -124,6 +124,7 @@ const UI_TEXT = {
     openLiveDemo: 'Buka Live Demo ↗',
     filterAll: 'Semua (24)',
     promptHint: 'Tekan ENTER atau Klik untuk Buka',
+    promptHintMobile: 'Ketuk untuk Buka',
     secMemeEyebrow: 'EASTER EGG · POJOK SANTAI DEVELOPER',
     secMemeTitle: 'Museum Meme +62 (Koleksi HD)',
     secMemeSub:
@@ -137,6 +138,10 @@ const UI_TEXT = {
     secSeasonLabel: 'GANTI MUSIM BEBAS',
     secSkinLabel: 'SKIN CYBER-ROVER',
     secRgbLabel: 'POLA NEON RGB',
+    secPerfLabel: 'GRAFIS & KONTROL',
+    deskMouseHint: '🖱 Drag Putar · Scroll Zoom · Klik Tanah Auto-Jalan',
+    deskBoatBtn: 'Perahu (B)',
+    deskPhotoBtn: 'Foto (P)',
     photoModeBtn: 'Mode Foto 360°',
     photoSnapBtn: 'Simpan PNG',
     photoExitBtn: 'Keluar (ESC)',
@@ -221,6 +226,7 @@ const UI_TEXT = {
     openLiveDemo: 'Open Live Demo ↗',
     filterAll: 'All (24)',
     promptHint: 'Press ENTER or Click to Open',
+    promptHintMobile: 'Tap to Open',
     secMemeEyebrow: 'EASTER EGG · DEVELOPER LOUNGE',
     secMemeTitle: '+62 Meme Museum (HD Collection)',
     secMemeSub:
@@ -234,6 +240,10 @@ const UI_TEXT = {
     secSeasonLabel: 'FREE 4-SEASON SWITCH',
     secSkinLabel: 'CYBER-ROVER SKIN',
     secRgbLabel: 'RGB NEON PATTERN',
+    secPerfLabel: 'GRAPHICS & CONTROLS',
+    deskMouseHint: '🖱 Drag Orbit · Scroll Zoom · Click Ground Auto-Drive',
+    deskBoatBtn: 'Boat (B)',
+    deskPhotoBtn: 'Photo (P)',
     photoModeBtn: '360° Photo Mode',
     photoSnapBtn: 'Save PNG',
     photoExitBtn: 'Exit (ESC)',
@@ -272,12 +282,32 @@ const projectModal = document.getElementById('project-modal');
 const memeModal = document.getElementById('meme-modal');
 const adminModal = document.getElementById('admin-modal');
 const promptBtn = document.getElementById('proximity-prompt');
+const promptKeyEl = promptBtn?.querySelector('.prompt-key');
 const promptTitle = document.getElementById('prompt-title');
 const promptSub = document.getElementById('prompt-sub');
 const hudSpeed = document.getElementById('hud-speed');
 const hudZone = document.getElementById('hud-zone');
 const hudTurboFill = document.getElementById('hud-turbo-fill');
+const mobSpeed = document.getElementById('mob-speed');
+const mobZone = document.getElementById('mob-zone');
+const mobTurboFill = document.getElementById('mob-turbo-fill');
+const mobDriftLbl = document.getElementById('mob-drift-lbl');
 const mmCar = document.getElementById('mm-car');
+
+// Distinct Input-Platform Mode: Mobile Dual-Thumb Gamepad vs Desktop Keyboard+Mouse Cockpit
+let inputUiPref = 'auto'; // 'auto' | 'desktop' | 'mobile'
+let isMobileUi = false;
+function syncInputPlatformUI() {
+  const coarse = window.matchMedia('(hover: none) and (pointer: coarse)').matches || window.innerWidth <= 860;
+  isMobileUi = inputUiPref === 'mobile' ? true : inputUiPref === 'desktop' ? false : coarse;
+  document.body.classList.toggle('is-mobile-ui', isMobileUi);
+  document.body.classList.toggle('is-desktop-ui', !isMobileUi);
+  document.querySelectorAll('[data-input-ui]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.inputUi === inputUiPref);
+  });
+}
+syncInputPlatformUI();
+window.addEventListener('resize', syncInputPlatformUI, { passive: true });
 const tooltipEl = document.getElementById('world-tooltip');
 const goalToast = document.getElementById('goal-toast');
 const goalScoreText = document.getElementById('goal-score-text');
@@ -425,8 +455,10 @@ function renderPrompt() {
     return;
   }
   promptBtn.style.setProperty('--prompt-accent', currentPad.color || '#38bdf8');
+  if (promptKeyEl) promptKeyEl.textContent = isMobileUi ? 'TAP' : 'ENTER';
   promptTitle.textContent = currentPad.label?.[lang] || currentPad.payload;
-  promptSub.textContent = `${UI_TEXT[lang].promptHint} · ${currentPad.sublabel?.[lang] || ''}`;
+  const hint = isMobileUi ? UI_TEXT[lang].promptHintMobile : UI_TEXT[lang].promptHint;
+  promptSub.textContent = `${hint} · ${currentPad.sublabel?.[lang] || ''}`;
   promptBtn.hidden = false;
 }
 
@@ -448,21 +480,55 @@ function handleTriggerPad(pad) {
 // =========================================================================
 // 2. MOUNT DRIVABLE 3D MINI-WORLD ENGINE
 // =========================================================================
+// Cached telemetry values so HUD NEVER triggers needless DOM writes or CSS layout reflows!
+let lastHudKmh = -1;
+let lastHudPct = -1;
+let lastHudZoneTxt = '';
+let lastMmX = -999;
+let lastMmZ = -999;
+
 const worldCanvas = document.getElementById('world-gl');
 world = createMiniWorld(worldCanvas, {
   featuredProjects: FEATURED_PROJECTS,
   memeGallery: MEME_GALLERY,
   reducedMotion: REDUCED,
   onTelemetry({ kmh, boosting, zone, island, x, z }) {
-    hudSpeed.textContent = String(kmh);
     const pct = Math.min(100, Math.round((kmh / (boosting ? 118 : 82)) * 100));
-    hudTurboFill.style.width = `${pct}%`;
     activeZoneKey = zone;
-    if (zone === 'ocean') {
-      hudZone.textContent = `🌊 ${island ? island[lang] : lang === 'id' ? 'Samudra Lepas' : 'Open Sea'}`;
-    } else {
-      const zInfo = ZONE_WARPS[zone] || ZONE_WARPS.spawn;
-      hudZone.textContent = zInfo.label[lang];
+    const zoneTxt =
+      zone === 'ocean'
+        ? `🌊 ${island ? island[lang] : lang === 'id' ? 'Samudra Lepas' : 'Open Sea'}`
+        : (ZONE_WARPS[zone] || ZONE_WARPS.spawn).label[lang];
+
+    if (kmh !== lastHudKmh) {
+      lastHudKmh = kmh;
+      const kmhStr = String(kmh);
+      if (isMobileUi) {
+        if (mobSpeed) mobSpeed.textContent = kmhStr;
+      } else {
+        hudSpeed.textContent = kmhStr;
+      }
+    }
+    if (pct !== lastHudPct) {
+      lastHudPct = pct;
+      const scaleVal = `scaleX(${(pct / 100).toFixed(3)})`;
+      if (isMobileUi) {
+        if (mobTurboFill) mobTurboFill.style.transform = scaleVal;
+      } else {
+        hudTurboFill.style.transform = scaleVal;
+      }
+    }
+    if (zoneTxt !== lastHudZoneTxt) {
+      lastHudZoneTxt = zoneTxt;
+      if (isMobileUi) {
+        if (mobZone) mobZone.textContent = zoneTxt;
+      } else {
+        hudZone.textContent = zoneTxt;
+      }
+      warpButtons.forEach((b) => {
+        const isActive = b.dataset.warp === zone || (b.dataset.warp === 'dock' && zone === 'ocean');
+        b.classList.toggle('is-active', isActive);
+      });
     }
 
     // Smooth RPM-tracked Web Audio engine purr (silent when idle/paused/photo mode)
@@ -476,18 +542,16 @@ world = createMiniWorld(worldCanvas, {
       else renderAchievementsList();
     }
 
-    warpButtons.forEach((b) => {
-      const isActive = b.dataset.warp === zone || (b.dataset.warp === 'dock' && zone === 'ocean');
-      b.classList.toggle('is-active', isActive);
-    });
-
-    // Update live car/boat dot on Mini-Map Radar (zooms out cleanly to archipelago range while sailing!)
-    if (mmCar) {
+    // GPU-composited translate3d Mini-Map Radar update (Desktop only — zero layout reflow!)
+    if (!isMobileUi && mmCar) {
       const span = zone === 'ocean' ? 168 : ISLAND_HALF;
-      const mx = 50 + (x / span) * 42;
-      const mz = 50 + (z / span) * 42;
-      mmCar.style.left = `${Math.max(8, Math.min(92, mx))}%`;
-      mmCar.style.top = `${Math.max(8, Math.min(92, mz))}%`;
+      const mx = Math.round(Math.max(4, Math.min(50, 24.5 + (x / span) * 24)));
+      const mz = Math.round(Math.max(4, Math.min(50, 24.5 + (z / span) * 24)));
+      if (mx !== lastMmX || mz !== lastMmZ) {
+        lastMmX = mx;
+        lastMmZ = mz;
+        mmCar.style.transform = `translate3d(${mx}px, ${mz}px, 0)`;
+      }
     }
   },
   onPadChange(pad) {
@@ -552,6 +616,9 @@ world = createMiniWorld(worldCanvas, {
   },
   onVehicleChange(mode) {
     document.body.classList.toggle('is-boat-mode', mode === 'boat');
+    if (mobDriftLbl) {
+      mobDriftLbl.textContent = mode === 'boat' ? (lang === 'id' ? 'REM' : 'BRAKE') : 'DRIFT';
+    }
     if (mode === 'boat') {
       showAchievementToast(
         '⛵',
@@ -828,12 +895,33 @@ document.querySelectorAll('.keycap[data-action]').forEach((btn) => {
   });
 });
 
-document.getElementById('btn-hud-horn').addEventListener('click', () => {
+document.getElementById('btn-hud-horn')?.addEventListener('click', () => {
   ensureAudio();
   world.honkHorn();
 });
 
-document.getElementById('btn-hud-reset').addEventListener('click', () => {
+document.getElementById('btn-hud-reset')?.addEventListener('click', () => {
+  ensureAudio();
+  world.resetWorld(true);
+});
+
+document.getElementById('btn-mob-boat')?.addEventListener('click', () => {
+  ensureAudio();
+  world.toggleBoat();
+});
+
+document.getElementById('btn-desk-boat')?.addEventListener('click', () => {
+  ensureAudio();
+  world.toggleBoat();
+});
+
+document.getElementById('btn-desk-photo')?.addEventListener('click', () => {
+  ensureAudio();
+  playSfx('open');
+  setPhotoModeUI(true);
+});
+
+document.getElementById('btn-desk-reset')?.addEventListener('click', () => {
   ensureAudio();
   world.resetWorld(true);
 });
@@ -986,6 +1074,34 @@ document.querySelectorAll('[data-rgb]').forEach((btn) => {
   btn.addEventListener('click', () => {
     ensureAudio();
     applyRgbSelection(btn.dataset.rgb);
+  });
+});
+
+function syncQualityButtons() {
+  const q = world.getQuality();
+  document.querySelectorAll('[data-quality]').forEach((b) => {
+    b.classList.toggle('is-active', b.dataset.quality === q);
+  });
+}
+syncQualityButtons();
+document.querySelectorAll('[data-quality]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    world.setQuality(btn.dataset.quality);
+    syncQualityButtons();
+    playSfx('padEnter');
+  });
+});
+
+document.querySelectorAll('[data-input-ui]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    inputUiPref = btn.dataset.inputUi;
+    lastHudKmh = -1;
+    lastHudPct = -1;
+    lastHudZoneTxt = '';
+    syncInputPlatformUI();
+    playSfx('padEnter');
   });
 });
 

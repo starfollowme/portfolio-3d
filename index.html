@@ -229,6 +229,19 @@
         </div>
       </div>
 
+      <div class="studio-section">
+        <span class="studio-sec-label" data-i18n="secPerfLabel">GRAFIS &amp; KONTROL</span>
+        <div class="studio-grid-2" id="studio-quality-grid">
+          <button type="button" class="studio-pill" data-quality="low">⚡ Hemat FPS</button>
+          <button type="button" class="studio-pill is-active" data-quality="high">✨ Grafis Tinggi</button>
+        </div>
+        <div class="studio-grid-3" id="studio-input-grid" style="margin-top:6px">
+          <button type="button" class="studio-pill is-active" data-input-ui="auto">Auto</button>
+          <button type="button" class="studio-pill" data-input-ui="desktop">🖥 Desktop</button>
+          <button type="button" class="studio-pill" data-input-ui="mobile">📱 Mobile</button>
+        </div>
+      </div>
+
       <div class="studio-section studio-tools-row">
         <button id="btn-toggle-bgm" class="studio-action-btn" type="button" aria-pressed="false">
           <span>🎵</span>
@@ -259,8 +272,8 @@
       <span class="prompt-arrow" aria-hidden="true">↗</span>
     </button>
 
-    <!-- Bottom-Left Driving HUD: Mini-Map Radar, Speedometer & Clickable Keycaps -->
-    <aside class="hud-bottom-left" aria-label="Driving telemetry and controls">
+    <!-- DESKTOP Bottom-Left Driving Cockpit: Mini-Map Radar, Speedometer & Keyboard Cluster -->
+    <aside class="hud-bottom-left hud-desktop-only" id="hud-desktop-left" aria-label="Desktop driving telemetry and keyboard controls">
       <div class="speed-cluster">
         <!-- Live Island Mini-Map Radar -->
         <div class="minimap" id="minimap" title="Klik zona di atas untuk warp cepat">
@@ -323,28 +336,62 @@
       <p class="hud-tip" data-i18n="hudTip">WASD / Panah ikut arah layar · Angka 1–6 warp cepat · Klik tanah auto-jalan!</p>
     </aside>
 
-    <!-- Bottom-Right Ergonomic 360° RGB Virtual Joystick + Action Buttons (HP & Mouse) -->
-    <aside class="hud-touchpad" aria-label="On-screen 360 degree driving controls">
-      <div class="joystick-wrap">
-        <div id="drive-joystick" class="joystick-base" role="application" aria-label="Geser joystick untuk mengemudi 360 derajat">
-          <span class="joy-ring" aria-hidden="true"></span>
-          <span class="joy-dir joy-n" aria-hidden="true">▲</span>
-          <span class="joy-dir joy-s" aria-hidden="true">▼</span>
-          <span class="joy-dir joy-w" aria-hidden="true">◀</span>
-          <span class="joy-dir joy-e" aria-hidden="true">▶</span>
-          <div id="joystick-knob" class="joystick-knob" aria-hidden="true"></div>
-        </div>
-        <span class="joy-caption" data-i18n="joyLabel">GESER 360°</span>
+    <!-- DESKTOP Bottom-Right Sleek Mouse & Quick-Action Strip (Zero Touch Joystick on Desktop!) -->
+    <aside class="hud-desktop-dock hud-desktop-only" id="hud-desktop-right" aria-label="Desktop mouse hints and quick actions">
+      <span class="desk-mouse-hint" data-i18n="deskMouseHint">🖱 Drag Putar · Scroll Zoom · Klik Tanah Auto-Jalan</span>
+      <div class="desk-quick-btns">
+        <button type="button" class="desk-chip-btn" id="btn-desk-boat" title="Naik / Turun Speedboat (B)">
+          <span>⛵</span><span data-i18n="deskBoatBtn">Perahu (B)</span>
+        </button>
+        <button type="button" class="desk-chip-btn" id="btn-desk-photo" title="Mode Foto 360° (P)">
+          <span>📸</span><span data-i18n="deskPhotoBtn">Foto (P)</span>
+        </button>
+        <button type="button" class="desk-chip-btn" id="btn-desk-reset" title="Reset Posisi (R)">
+          <span>↻</span><span>Reset</span>
+        </button>
       </div>
-      <div class="pad-extras">
-        <button type="button" class="pad-btn pad-turbo" data-ctrl="boost" aria-label="Turbo Boost">
-          <span>⚡ TURBO</span>
+    </aside>
+
+    <!-- MOBILE ONLY: Slim Top-Left Telemetry Chip (Clear of Both Thumbs!) -->
+    <div class="mob-telemetry hud-mobile-only" id="hud-mobile-telemetry" aria-label="Mobile speed and zone readout">
+      <div class="mob-speed-row">
+        <strong id="mob-speed">0</strong>
+        <span class="mob-unit">KM/H</span>
+        <span class="mob-sep">·</span>
+        <span id="mob-zone" class="mob-zone">Spawn Plaza</span>
+      </div>
+      <div class="mob-turbo-track" aria-hidden="true">
+        <div id="mob-turbo-fill" class="turbo-fill"></div>
+      </div>
+    </div>
+
+    <!-- MOBILE ONLY: LEFT-THUMB 360° Ergonomic Analog Gamepad Joystick -->
+    <aside class="mob-left-stick hud-mobile-only" id="hud-mobile-left" aria-label="Left thumb 360 analog joystick">
+      <div id="drive-joystick" class="joystick-base mob-stick-ring" role="application" aria-label="Geser joystick untuk mengemudi 360 derajat">
+        <span class="joy-ring" aria-hidden="true"></span>
+        <span class="joy-dir joy-n" aria-hidden="true">▲</span>
+        <span class="joy-dir joy-s" aria-hidden="true">▼</span>
+        <span class="joy-dir joy-w" aria-hidden="true">◀</span>
+        <span class="joy-dir joy-e" aria-hidden="true">▶</span>
+        <div id="joystick-knob" class="joystick-knob" aria-hidden="true"></div>
+      </div>
+    </aside>
+
+    <!-- MOBILE ONLY: RIGHT-THUMB Ergonomic Arcade Action Buttons (Big Turbo + Drift + Quick Boat/Horn/Reset) -->
+    <aside class="mob-right-actions hud-mobile-only" id="hud-mobile-right" aria-label="Right thumb driving action buttons">
+      <div class="mob-util-row">
+        <button type="button" class="mob-mini-btn" id="btn-mob-boat" aria-label="Naik atau turun perahu" title="Perahu">⛵</button>
+        <button type="button" class="mob-mini-btn" id="btn-hud-horn" aria-label="Klakson" title="Klakson">📯</button>
+        <button type="button" class="mob-mini-btn" id="btn-hud-reset" aria-label="Reset posisi" title="Reset">↻</button>
+      </div>
+      <div class="mob-arcade-row">
+        <button type="button" class="mob-round-btn mob-drift-btn pad-btn" data-ctrl="brake" aria-label="Drift atau Rem">
+          <span class="mob-btn-ico">🛞</span>
+          <span class="mob-btn-lbl" id="mob-drift-lbl">DRIFT</span>
         </button>
-        <button type="button" class="pad-btn" id="btn-hud-horn" aria-label="Horn">
-          <span data-i18n="btnHornShort">BEEP!</span>
-        </button>
-        <button type="button" class="pad-btn pad-reset" id="btn-hud-reset" aria-label="Reset Car and Blocks">
-          <span data-i18n="btnResetShort">RESET</span>
+        <button type="button" class="mob-round-btn mob-turbo-btn pad-btn pad-turbo" data-ctrl="boost" aria-label="Turbo Boost">
+          <span class="mob-btn-ico">⚡</span>
+          <span class="mob-btn-lbl">TURBO</span>
         </button>
       </div>
     </aside>
