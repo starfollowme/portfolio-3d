@@ -1351,10 +1351,7 @@ document.getElementById('btn-brand-home').addEventListener('click', () => {
 });
 
 document.getElementById('btn-top-feedback').addEventListener('click', () => {
-  openQuickDrawer('qv-contact');
-  setTimeout(() => {
-    document.getElementById('fb-name')?.focus();
-  }, 320);
+  openFeedbackDirectly({ focusInput: true });
 });
 
 warpButtons.forEach((btn) => {
@@ -1390,13 +1387,16 @@ warpButtons.forEach((btn) => {
 // =========================================================================
 // 4. QUICK VIEW (MODE CEPAT HRD) DRAWER
 // =========================================================================
-function jumpDrawerSection(sectionId) {
+function jumpDrawerSection(sectionId, instant = false) {
   const target = document.getElementById(sectionId);
-  if (target) {
-    target.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+  if (target && drawerScroll) {
+    const top = target.getBoundingClientRect().top - drawerScroll.getBoundingClientRect().top + drawerScroll.scrollTop - 10;
+    drawerScroll.scrollTo({ top: Math.max(0, top), behavior: instant || REDUCED ? 'auto' : 'smooth' });
   }
   document.querySelectorAll('#drawer-tabs button').forEach((b) => {
-    b.setAttribute('aria-selected', String(b.dataset.jump === sectionId));
+    const active = b.dataset.jump === sectionId;
+    b.setAttribute('aria-selected', String(active));
+    if (active) b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   });
 }
 
@@ -1405,7 +1405,8 @@ function openQuickDrawer(sectionId = null) {
   syncWorldPause();
   renderPrompt();
   if (sectionId) {
-    requestAnimationFrame(() => jumpDrawerSection(sectionId));
+    jumpDrawerSection(sectionId, true);
+    requestAnimationFrame(() => jumpDrawerSection(sectionId, true));
   } else {
     drawerScroll.scrollTop = 0;
   }
@@ -1573,7 +1574,7 @@ function renderMemeGallery() {
     (m) => `
       <article class="meme-qv-card">
         <div class="meme-qv-media" data-open-meme="${m.id}" title="${escapeHtml(m.title[lang])}">
-          <img src="${m.image}" alt="${escapeHtml(m.title[lang])}" loading="lazy" />
+          <img src="${m.image}" alt="${escapeHtml(m.title[lang])}" />
         </div>
         <div class="meme-qv-body">
           <span class="chip chip-warm" style="align-self:flex-start">${escapeHtml(m.tag)}</span>
@@ -1689,6 +1690,35 @@ function triggerCvDownload() {
 }
 document.getElementById('btn-download-cv')?.addEventListener('click', triggerCvDownload);
 document.getElementById('btn-contact-cv')?.addEventListener('click', triggerCvDownload);
+document.getElementById('btn-drawer-mob-cv')?.addEventListener('click', triggerCvDownload);
+
+function openFeedbackDirectly({ focusInput = false } = {}) {
+  ensureAudio();
+  playSfx('open');
+  setStudioOpen(false);
+  quickDrawer.hidden = false;
+  syncWorldPause();
+  renderPrompt();
+  document.querySelectorAll('#drawer-tabs button').forEach((b) => {
+    const active = b.dataset.jump === 'qv-contact';
+    b.setAttribute('aria-selected', String(active));
+    if (active) b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  });
+  const scrollToFeedback = () => {
+    const fbCard = document.querySelector('.feedback-box') || document.getElementById('qv-contact');
+    if (fbCard && drawerScroll) {
+      const top = fbCard.getBoundingClientRect().top - drawerScroll.getBoundingClientRect().top + drawerScroll.scrollTop - 10;
+      drawerScroll.scrollTop = Math.max(0, top);
+    }
+  };
+  scrollToFeedback();
+  requestAnimationFrame(() => {
+    scrollToFeedback();
+    if (focusInput) document.getElementById('fb-name')?.focus({ preventScroll: true });
+  });
+}
+document.getElementById('btn-mob-feedback')?.addEventListener('click', () => openFeedbackDirectly());
+document.getElementById('btn-drawer-mob-feedback')?.addEventListener('click', () => openFeedbackDirectly());
 
 document.getElementById('btn-copy-portfolio')?.addEventListener('click', async (e) => {
   const btn = e.currentTarget;
@@ -1766,7 +1796,7 @@ function renderMemeThumbs() {
         data-meme-idx="${i}"
         title="${escapeHtml(m.title[lang])}"
       >
-        <img src="${m.image}" alt="${escapeHtml(m.shortLabel)}" loading="lazy" />
+        <img src="${m.image}" alt="${escapeHtml(m.shortLabel)}" />
       </button>`,
   ).join('');
   memeThumbStrip.querySelectorAll('[data-meme-idx]').forEach((btn) => {
@@ -1804,6 +1834,9 @@ function openMemeModal(idOrIdx = 'bergizi-hd') {
   memeModal.hidden = false;
   syncWorldPause();
   renderPrompt();
+  requestAnimationFrame(() => {
+    memeThumbStrip?.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  });
 }
 
 function closeMemeModal() {

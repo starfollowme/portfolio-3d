@@ -1195,6 +1195,40 @@ body.is-boat-mode #btn-mob-boat {
   background: linear-gradient(135deg, #06b6d4, #6366f1, #ec4899);
 }
 
+/* ---- MOBILE ONLY: Ergonomic Thumb-Zone Feedback Pill (Right Above Left Stick!) ---- */
+.mob-feedback-fab {
+  position: absolute;
+  left: 12px;
+  bottom: max(144px, calc(env(safe-area-inset-bottom, 16px) + 128px));
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background: linear-gradient(rgba(13, 18, 34, 0.92), rgba(13, 18, 34, 0.92)) padding-box, var(--rgb-gradient) border-box;
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 26px rgba(4, 7, 18, 0.45);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease;
+}
+
+.mob-feedback-fab:active {
+  transform: scale(0.94);
+}
+
+.mob-feedback-fab .ico {
+  width: 14px;
+  height: 14px;
+  color: #38bdf8;
+}
+
 /* =========================================================================
    2. QUICK VIEW (MODE CEPAT HRD) EDITORIAL PAPER DRAWER
    ========================================================================= */
@@ -1203,6 +1237,7 @@ body.is-boat-mode #btn-mob-boat {
   inset: 0;
   z-index: 60;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 18px;
   user-select: text;
@@ -1219,6 +1254,8 @@ body.is-boat-mode #btn-mob-boat {
 .drawer-sheet {
   position: relative;
   width: min(1180px, 100%);
+  max-width: 100%;
+  min-width: 0;
   height: min(92vh, 880px);
   border-radius: 24px;
   background: var(--paper-bg);
@@ -1271,6 +1308,13 @@ body.is-boat-mode #btn-mob-boat {
   padding: 4px;
   border-radius: 999px;
   border: 1px solid var(--paper-border);
+  scrollbar-width: none;
+}
+
+.drawer-tabs::-webkit-scrollbar,
+.hud-warps::-webkit-scrollbar,
+.meme-thumbs::-webkit-scrollbar {
+  display: none;
 }
 
 .drawer-tabs button {
@@ -1281,6 +1325,8 @@ body.is-boat-mode #btn-mob-boat {
   color: var(--ink-soft);
   font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -1310,9 +1356,15 @@ body.is-boat-mode #btn-mob-boat {
 
 .drawer-scroll {
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   padding: 24px 26px 40px;
-  scroll-behavior: smooth;
+}
+
+.drawer-mobile-footer {
+  display: none;
 }
 
 /* ---- Shared Drawer Buttons & Chips ---- */
@@ -1642,12 +1694,15 @@ body.is-boat-mode #btn-mob-boat {
   border-radius: 18px;
   background: var(--paper-card);
   border: 1px solid var(--paper-border);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .bento-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+  min-width: 0;
 }
 
 .bento-span-2 {
@@ -1661,11 +1716,24 @@ body.is-boat-mode #btn-mob-boat {
   margin-bottom: 12px;
 }
 
+.bio-header > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.bio-header .chip {
+  white-space: normal;
+  line-height: 1.3;
+  max-width: 100%;
+}
+
 .bio-avatar {
   width: 52px;
   height: 52px;
+  flex-shrink: 0;
   border-radius: 14px;
   border: 1px solid var(--paper-border-strong);
+  object-fit: cover;
 }
 
 .bio-header h4 {
@@ -2132,6 +2200,7 @@ body.is-boat-mode #btn-mob-boat {
   inset: 0;
   z-index: 90;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 20px;
   user-select: text;
@@ -2147,6 +2216,8 @@ body.is-boat-mode #btn-mob-boat {
 .modal-panel {
   position: relative;
   width: min(780px, 100%);
+  max-width: 100%;
+  min-width: 0;
   max-height: 88vh;
   border-radius: 22px;
   background: var(--paper-bg);
@@ -2352,8 +2423,8 @@ body.is-boat-mode #btn-mob-boat {
 }
 
 .meme-qv-media img {
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   border-radius: 8px;
   border: 2px solid #eab308;
@@ -2398,10 +2469,21 @@ body.is-boat-mode #btn-mob-boat {
 
 .meme-modal-header {
   background: linear-gradient(90deg, #fffdf9 0%, #fef3c7 100%);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.meme-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .meme-eyebrow {
   color: #b45309;
+  margin: 0;
 }
 
 .meme-header-actions {
@@ -2420,17 +2502,19 @@ body.is-boat-mode #btn-mob-boat {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 320px;
-  max-height: 52vh;
+  min-height: 280px;
+  max-height: 50vh;
   padding: 14px 54px;
   border-radius: 16px;
   background: radial-gradient(circle at 50% 42%, #3f0d1c 0%, #18060c 100%);
   border: 2px solid #d97706;
   box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
 }
 
 .meme-figure {
   margin: 0;
+  width: 100%;
   height: 100%;
   display: flex;
   align-items: center;
@@ -2439,7 +2523,7 @@ body.is-boat-mode #btn-mob-boat {
 
 .meme-stage-img {
   max-width: 100%;
-  max-height: calc(52vh - 32px);
+  max-height: calc(50vh - 34px);
   width: auto;
   height: auto;
   object-fit: contain;
@@ -2504,6 +2588,9 @@ body.is-boat-mode #btn-mob-boat {
 }
 
 .meme-thumb-btn {
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
   aspect-ratio: 1 / 1;
   padding: 3px;
   border-radius: 10px;
@@ -2527,8 +2614,11 @@ body.is-boat-mode #btn-mob-boat {
 }
 
 .meme-thumb-btn img {
+  display: block;
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   object-fit: cover;
   border-radius: 6px;
 }
@@ -2996,6 +3086,9 @@ body.is-photo-mode .hud-layer * {
     order: 3;
     max-width: 100%;
     overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
   }
   .qv-hero,
   .featured-grid,
@@ -3003,7 +3096,7 @@ body.is-photo-mode .hud-layer * {
   .timeline-list,
   .contact-grid,
   .doc-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .bento-span-2 {
     grid-column: span 1;
@@ -3012,9 +3105,12 @@ body.is-photo-mode .hud-layer * {
     order: 3;
     width: 100%;
     overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
   }
   .proximity-prompt {
-    bottom: 162px;
+    bottom: 192px;
     left: 50%;
     max-width: calc(100vw - 24px);
     padding: 10px 14px 10px 10px;
@@ -3022,8 +3118,46 @@ body.is-photo-mode .hud-layer * {
   .brand-meta small {
     display: none;
   }
-  .btn-quick span {
+}
+
+@media (max-width: 680px) {
+  .drawer-header {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .drawer-badge,
+  .esc-pill {
     display: none;
+  }
+  .drawer-head-left h2 {
+    font-size: 15.5px;
+    line-height: 1.15;
+  }
+  .handle-muted {
+    display: block;
+    font-size: 11px;
+  }
+  .drawer-tabs {
+    padding: 3px;
+    gap: 3px;
+  }
+  .drawer-tabs button {
+    padding: 6px 11px;
+    font-size: 11.5px;
+  }
+  .drawer-mobile-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px max(10px, env(safe-area-inset-bottom, 10px));
+    background: rgba(255, 252, 248, 0.96);
+    border-top: 1px solid var(--paper-border);
+    flex-shrink: 0;
+  }
+  .drawer-mob-cta {
+    flex: 1;
+    min-height: 42px;
+    font-size: 12.5px;
   }
 }
 
@@ -3035,39 +3169,53 @@ body.is-photo-mode .hud-layer * {
     gap: 6px;
   }
   .hud-brand {
-    padding: 4px;
+    padding: 3px;
     gap: 0;
   }
   .brand-avatar {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
   }
   .brand-meta {
     display: none;
   }
   .hud-actions {
-    gap: 4px;
+    flex: 1;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+  /* Hide crowded unlabeled Feedback icon in mobile topbar — Feedback now lives ergonomically right above Left Thumbstick! */
+  .top-feedback-btn {
+    display: none;
   }
   .btn-quick {
-    padding: 7px 10px;
+    padding: 7px 11px;
+    gap: 4px;
+    min-height: 34px;
+  }
+  .btn-quick .quick-lbl {
+    display: inline;
+    font-size: 10.5px;
   }
   .hud-btn {
     padding: 7px 8px;
+    min-height: 34px;
     font-size: 11px;
   }
   .hud-btn span {
     display: none;
   }
   .btn-studio {
-    padding: 6px 9px;
+    padding: 6px 10px;
     gap: 4px;
+    margin-right: auto;
   }
   .btn-studio .studio-ico,
   .btn-studio .studio-label {
     display: inline;
   }
   .btn-studio .studio-label {
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 700;
   }
   .btn-studio .star-pill {
@@ -3102,15 +3250,16 @@ body.is-photo-mode .hud-layer * {
   }
   .hud-warps {
     width: 100%;
-    padding: 4px;
-    gap: 3px;
+    padding: 4px 6px;
+    gap: 4px;
   }
   .warp-pill {
-    padding: 5px 9px;
+    padding: 6px 10px;
     font-size: 11px;
+    flex-shrink: 0;
   }
   .mob-telemetry {
-    top: 92px;
+    top: 94px;
     left: 10px;
   }
   .space-compass {
@@ -3123,11 +3272,11 @@ body.is-photo-mode .hud-layer * {
   }
   .mob-left-stick {
     left: 12px;
-    bottom: max(16px, env(safe-area-inset-bottom, 16px));
+    bottom: max(18px, env(safe-area-inset-bottom, 18px));
   }
   .mob-right-actions {
     right: 12px;
-    bottom: max(16px, env(safe-area-inset-bottom, 16px));
+    bottom: max(18px, env(safe-area-inset-bottom, 18px));
   }
   .joystick-base {
     width: 116px;
@@ -3149,7 +3298,7 @@ body.is-photo-mode .hud-layer * {
     left: 12px;
     right: 12px;
     transform: none;
-    bottom: 156px;
+    bottom: max(194px, calc(env(safe-area-inset-bottom, 18px) + 176px));
     max-width: none;
     justify-content: space-between;
     animation: none;
@@ -3163,18 +3312,180 @@ body.is-photo-mode .hud-layer * {
     padding: 8px;
   }
   .drawer-sheet {
-    height: 96vh;
+    height: 95dvh;
     border-radius: 18px;
   }
   .drawer-scroll {
-    padding: 16px;
+    padding: 14px 14px 24px;
+  }
+  .qv-hero {
+    padding: 15px 14px;
+    gap: 14px;
+  }
+  .qv-identity {
+    gap: 11px;
+  }
+  .qv-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+  }
+  .qv-name {
+    font-size: 20px;
+  }
+  .qv-role {
+    font-size: 13.5px;
+  }
+  .status-pill {
+    white-space: normal;
+    line-height: 1.35;
+    font-size: 11px;
+    padding: 6px 11px;
+  }
+  .qv-sec-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .paper-card {
+    padding: 15px 14px;
+  }
+  .bio-header {
+    align-items: flex-start;
+    gap: 11px;
+  }
+  .bio-avatar {
+    width: 46px;
+    height: 46px;
+  }
+  .bio-header h4 {
+    font-size: 16.5px;
+  }
+  .bio-header .chip {
+    font-size: 10px;
+    padding: 3px 8px;
+  }
+  .muted-mono {
+    font-size: 11px;
+    word-break: break-word;
+  }
+  .arch-flow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .arch-step {
+    min-width: 0;
+  }
+  .arch-arrow {
+    align-self: center;
+    transform: rotate(90deg);
+    line-height: 1;
+  }
+  .bento-gh-top {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .search-wrap {
+    min-width: 0;
+    width: 100%;
   }
   .skills-subgrid,
   .meme-qv-grid,
   .form-row-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Crisp Mobile Meme Lightbox Modal (Zero Stage Overflow & Full Bottom Thumbs!) */
+  .modal {
+    padding: 10px;
+  }
+  .modal-panel {
+    max-height: 92dvh;
+    border-radius: 18px;
+  }
+  .modal-header {
+    padding: 12px 14px;
+  }
+  .modal-header h2 {
+    font-size: 17px;
+    line-height: 1.25;
+  }
+  .meme-modal-body {
+    padding: 12px 14px 16px;
+    gap: 10px;
+  }
+  .meme-stage {
+    min-height: 220px;
+    max-height: 44dvh;
+    padding: 10px 44px;
+  }
+  .meme-stage-img {
+    max-height: calc(44dvh - 24px);
+  }
+  .meme-nav-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+  }
+  .meme-nav-prev { left: 6px; }
+  .meme-nav-next { right: 6px; }
+  .meme-plaque-card {
+    flex-shrink: 0;
+    padding: 10px 12px;
+  }
+  .meme-plaque-text {
+    font-size: 12.8px;
   }
   .meme-thumbs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: flex;
+    flex-shrink: 0;
+    overflow-x: auto;
+    gap: 8px;
+    padding: 2px 2px 6px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .meme-thumbs::-webkit-scrollbar {
+    display: none;
+  }
+  .meme-thumb-btn {
+    flex: 0 0 56px;
+    width: 56px;
+    height: 56px;
+  }
+}
+
+@media (max-width: 430px) {
+  .hud-topbar {
+    gap: 5px;
+  }
+  .hud-actions {
+    gap: 4px;
+  }
+  .btn-studio {
+    padding: 5px 8px;
+    gap: 3px;
+  }
+  .btn-studio .studio-label {
+    font-size: 10px;
+  }
+  .btn-quick {
+    padding: 6px 8px;
+    gap: 3px;
+  }
+  .btn-quick .quick-lbl {
+    font-size: 10px;
+  }
+  .hud-btn {
+    padding: 6px 7px;
+  }
+  #btn-lang {
+    padding: 6px 7px;
+    font-size: 9.5px;
+  }
+  .drawer-head-right .btn-sm {
+    padding: 5px 9px;
+    font-size: 11px;
+    min-height: 32px;
   }
 }

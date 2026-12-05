@@ -169,10 +169,10 @@
           <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />
           </svg>
-          <span data-i18n="quickModeBtn">Mode Cepat</span>
+          <span class="quick-lbl" data-i18n="quickModeBtn">Mode Cepat</span>
         </button>
 
-        <button id="btn-top-feedback" class="hud-btn" type="button">
+        <button id="btn-top-feedback" class="hud-btn top-feedback-btn" type="button">
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
           </svg>
@@ -426,6 +426,14 @@
         <div id="mob-turbo-fill" class="turbo-fill"></div>
       </div>
     </div>
+
+    <!-- MOBILE ONLY: Thumb-Zone Quick Feedback Pill right above Left Stick! -->
+    <button id="btn-mob-feedback" class="mob-feedback-fab hud-mobile-only" type="button" aria-label="Buka form feedback privat">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+      <span data-i18n="feedbackNavBtn">Feedback</span>
+    </button>
 
     <!-- MOBILE ONLY: LEFT-THUMB 360° Ergonomic Analog Gamepad Joystick -->
     <aside class="mob-left-stick hud-mobile-only" id="hud-mobile-left" aria-label="Left thumb 360 analog joystick">
@@ -783,6 +791,17 @@
           </div>
         </section>
       </div>
+
+      <!-- MOBILE Sticky Bottom Action Bar inside Mode Cepat HRD (Feedback & CV always 1 tap away!) -->
+      <footer class="drawer-mobile-footer" aria-label="Aksi cepat mobile">
+        <button id="btn-drawer-mob-feedback" class="btn-primary btn-sm drawer-mob-cta" type="button">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          <span data-i18n="feedbackNavBtn">Feedback</span>
+        </button>
+        <button id="btn-drawer-mob-cv" class="btn-outline btn-sm drawer-mob-cta" type="button" data-i18n="downloadCvBtn">Download CV (PDF)</button>
+      </footer>
     </section>
   </div>
 
@@ -810,14 +829,14 @@
     <div class="modal-backdrop" id="meme-backdrop"></div>
     <section class="modal-panel meme-modal-panel">
       <header class="modal-header meme-modal-header">
-        <div>
+        <div class="meme-header-top">
           <p class="eyebrow meme-eyebrow" id="meme-modal-code">KOLEKSI #02 · ULTRA-HD REMASTER</p>
-          <h2 id="meme-modal-title">Museum Meme +62</h2>
+          <div class="meme-header-actions">
+            <button id="btn-meme-warp3d" class="btn-outline btn-sm" type="button" data-i18n="btnMemeWarp3d">Lihat di Pulau 3D →</button>
+            <button id="btn-close-meme" class="icon-close" type="button" aria-label="Close">✕</button>
+          </div>
         </div>
-        <div class="meme-header-actions">
-          <button id="btn-meme-warp3d" class="btn-outline btn-sm" type="button" data-i18n="btnMemeWarp3d">Lihat di Pulau 3D →</button>
-          <button id="btn-close-meme" class="icon-close" type="button" aria-label="Close">✕</button>
-        </div>
+        <h2 id="meme-modal-title">Museum Meme +62</h2>
       </header>
 
       <div class="modal-body meme-modal-body">
