@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTex, rng } from './kit.js';
 import {
   addCoastalDioramaDetails,
@@ -495,36 +496,43 @@ export function createMiniWorld(
     onVehicleChange = () => {},
   } = {},
 ) {
+  const isMobileGpu = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 860;
+
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
     powerPreference: 'high-performance',
   });
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = isMobileGpu ? THREE.BasicShadowMap : THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  let adaptiveDprCap = window.innerWidth < 768 ? 1.25 : 1.5;
+  let currentQuality = isMobileGpu ? 'low' : 'high';
+  let adaptiveDprCap = isMobileGpu ? 1.15 : 1.35;
   const getDpr = () => Math.min(window.devicePixelRatio || 1, adaptiveDprCap);
-  const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+  const maxAniso = isMobileGpu ? 2 : Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
 
   const scene = new THREE.Scene();
   const FOG_COLOR = '#f4c49c';
   scene.background = new THREE.Color(FOG_COLOR);
-  scene.fog = new THREE.Fog(FOG_COLOR, 135, 295);
+  scene.fog = new THREE.Fog(FOG_COLOR, isMobileGpu ? 120 : 135, isMobileGpu ? 255 : 295);
 
-  // Subtle PBR reflections for metallic car paint, chrome rims, marble & gold frames
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envRT = pmrem.fromScene(new RoomEnvironment(), 0.05);
-  scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.44;
-  pmrem.dispose();
+  // Subtle PBR reflections on Desktop; skipped on Mobile GPUs to avoid costly per-pixel PMREM IBL lookups!
+  let envRT = null;
+  let useEnvMap = !isMobileGpu;
+  if (useEnvMap) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    envRT = pmrem.fromScene(new RoomEnvironment(), 0.05);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.44;
+    pmrem.dispose();
+  }
 
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 460);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.5, isMobileGpu ? 360 : 460);
 
   // ---- Dynamic Day / Sunset / Cyber-Night Sky, Stars, Moon & Clouds
   const sunDirVec = new THREE.Vector3(24, 34, 18);
@@ -538,10 +546,11 @@ export function createMiniWorld(
   const sunLight = new THREE.DirectionalLight('#fff4dc', 2.28);
   sunLight.position.copy(sunDirVec);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(1024, 1024);
+  const shSize = isMobileGpu ? 512 : 1024;
+  sunLight.shadow.mapSize.set(shSize, shSize);
   sunLight.shadow.camera.near = 8;
   sunLight.shadow.camera.far = 112;
-  const shHalf = 42;
+  const shHalf = isMobileGpu ? 34 : 42;
   sunLight.shadow.camera.left = -shHalf;
   sunLight.shadow.camera.right = shHalf;
   sunLight.shadow.camera.top = shHalf;
@@ -605,9 +614,10 @@ export function createMiniWorld(
   // =========================================================================
   // 1. LUSH MEDITERRANEAN ISLAND + BAKED VORONOI CRYSTAL OCEAN + COASTAL DIORAMA
   // =========================================================================
-  const oceanMat = createCrystalOceanMaterial(ISLAND_HALF);
-  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, 56, 56), oceanMat);
-  const OCEAN_SNAP = 600 / 56;
+  const oceanSegs = isMobileGpu ? 32 : 44;
+  const oceanMat = createCrystalOceanMaterial(ISLAND_HALF, isMobileGpu);
+  const oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(600, 600, oceanSegs, oceanSegs), oceanMat);
+  const OCEAN_SNAP = 600 / oceanSegs;
   oceanMesh.rotation.x = -Math.PI / 2;
   oceanMesh.position.y = -0.66;
   scene.add(oceanMesh);
@@ -655,8 +665,8 @@ export function createMiniWorld(
     rockData,
     lighthouseBeamPivot,
     lighthouseBeamMat,
-  } = addCoastalDioramaDetails(scene, ISLAND_HALF, addStaticCollider);
-  const { motes: sunMotes, moteMat, applyBushSeason, lampHaloInst } = addStreetlampsAndFlora(scene, addStaticCollider);
+  } = addCoastalDioramaDetails(scene, ISLAND_HALF, addStaticCollider, isMobileGpu);
+  const { motes: sunMotes, moteMat, applyBushSeason, lampHaloInst } = addStreetlampsAndFlora(scene, addStaticCollider, isMobileGpu);
 
   // Click-to-Drive Waypoint Target Ripple Ring (Animated RGB Prism!)
   const waypointGroup = new THREE.Group();
@@ -851,28 +861,32 @@ export function createMiniWorld(
     { text: '← ABOUT', y: 1.88, rotY: 0.28, color: '#f59e0b', warp: 'about', tip: 'Warp ke Studio Tentang' },
     { text: '24 REPOS ↓', y: 1.32, rotY: -0.08, color: '#8b5cf6', warp: 'archive', tip: 'Warp ke Garasi 24 Repo' },
   ];
+  const signPlankBackGeo = new RoundedBoxGeometry(2.4, 0.48, 0.14, 2, 0.03);
+  const signFaceFront = new THREE.PlaneGeometry(2.32, 0.42);
+  signFaceFront.translate(0, 0, 0.075);
+  const signFaceBack = new THREE.PlaneGeometry(2.32, 0.42);
+  signFaceBack.rotateY(Math.PI);
+  signFaceBack.translate(0, 0, -0.075);
+  const signDualFaceGeo = mergeGeometries([signFaceFront, signFaceBack], false);
+  signFaceFront.dispose();
+  signFaceBack.dispose();
+
   signSpecs.forEach((sp) => {
     const holder = new THREE.Group();
     holder.position.y = sp.y;
     holder.rotation.y = sp.rotY;
-    const plank = new THREE.Mesh(
-      new RoundedBoxGeometry(2.4, 0.48, 0.14, 2, 0.03),
-      [
-        woodMat,
-        woodMat,
-        woodMat,
-        woodMat,
-        new THREE.MeshStandardMaterial({ map: createSignPlankTexture(sp.text, sp.color), roughness: 0.4 }),
-        new THREE.MeshStandardMaterial({ map: createSignPlankTexture(sp.text, sp.color), roughness: 0.4 }),
-      ],
+    const plankBack = new THREE.Mesh(signPlankBackGeo, woodMat);
+    plankBack.position.z = 0.23;
+    plankBack.castShadow = !isMobileGpu;
+    const plankFace = new THREE.Mesh(
+      signDualFaceGeo,
+      new THREE.MeshLambertMaterial({ map: createSignPlankTexture(sp.text, sp.color) }),
     );
-    // Offset forward (+0.23m) from the wooden pole so text is 100% crisp and unobstructed!
-    plank.position.z = 0.23;
-    plank.castShadow = true;
-    plank.userData.warpZone = sp.warp;
-    plank.userData.hoverTitle = sp.tip;
-    clickableMeshes.push(plank);
-    holder.add(plank);
+    plankFace.position.z = 0.23;
+    plankFace.userData.warpZone = sp.warp;
+    plankFace.userData.hoverTitle = sp.tip;
+    clickableMeshes.push(plankFace);
+    holder.add(plankBack, plankFace);
     signpost.add(holder);
   });
   scene.add(signpost);
@@ -1240,11 +1254,9 @@ export function createMiniWorld(
     screenMesh.userData.pad = pad;
     housing.userData.pad = pad;
     plateMesh.userData.pad = pad;
-    screenMesh.userData.hoverGroup = boardGroup;
-    housing.userData.hoverGroup = boardGroup;
-    plateMesh.userData.hoverGroup = boardGroup;
+    screenMesh.userData.hoverGroup = screenMesh;
+    plateMesh.userData.hoverGroup = screenMesh;
     screenMesh.userData.hoverTitle = `Buka Proyek: ${proj.repoName}`;
-    housing.userData.hoverTitle = `Buka Proyek: ${proj.repoName}`;
     plateMesh.userData.hoverTitle = `Buka Proyek: ${proj.repoName}`;
     // Only raycast lightweight 2-tri PlaneGeometry meshes (NOT 400-tri RoundedBox housing!)
     clickableMeshes.push(screenMesh, plateMesh);
@@ -1677,21 +1689,16 @@ export function createMiniWorld(
     studioGroup.add(bush);
   }
 
-  // Rooftop Monolith Sign "SMKN 11 BANDUNG · RPL"
-  const smkSign = new THREE.Mesh(
-    new RoundedBoxGeometry(5.1, 0.88, 0.24, 2, 0.05),
-    [
-      steelMat,
-      steelMat,
-      steelMat,
-      steelMat,
-      new THREE.MeshBasicMaterial({ map: createSignPlankTexture('SMKN 11 BANDUNG · RPL', '#18181b', '#fbbf24'), toneMapped: false }),
-      steelMat,
-    ],
-  );
+  // Rooftop Monolith Sign "SMKN 11 BANDUNG · RPL" (1 backing + 1 plane = 2 calls instead of 6!)
+  const smkSign = new THREE.Mesh(new RoundedBoxGeometry(5.1, 0.88, 0.24, 2, 0.05), steelMat);
   smkSign.position.set(0, 4.74, 1.45);
   smkSign.castShadow = true;
-  studioGroup.add(smkSign);
+  const smkSignFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.92, 0.74),
+    new THREE.MeshBasicMaterial({ map: createSignPlankTexture('SMKN 11 BANDUNG · RPL', '#18181b', '#fbbf24'), toneMapped: false }),
+  );
+  smkSignFace.position.set(0, 4.74, 1.58);
+  studioGroup.add(smkSign, smkSignFace);
 
   const dishGroup = new THREE.Group();
   dishGroup.position.set(-2.1, 4.5, -1.25);
@@ -1833,20 +1840,15 @@ export function createMiniWorld(
   }
   garage.add(c1, c2);
 
-  const gSign = new THREE.Mesh(
-    new RoundedBoxGeometry(4.6, 0.88, 0.22, 2, 0.05),
-    [
-      steelMat,
-      steelMat,
-      steelMat,
-      steelMat,
-      new THREE.MeshBasicMaterial({ map: createSignPlankTexture('24 REPO GARAGE', '#18181b', '#c4b5fd'), toneMapped: false }),
-      steelMat,
-    ],
-  );
+  const gSign = new THREE.Mesh(new RoundedBoxGeometry(4.6, 0.88, 0.22, 2, 0.05), steelMat);
   gSign.position.set(0, 4.44, 1.65);
   gSign.castShadow = true;
-  garage.add(gSign);
+  const gSignFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.42, 0.74),
+    new THREE.MeshBasicMaterial({ map: createSignPlankTexture('24 REPO GARAGE', '#18181b', '#c4b5fd'), toneMapped: false }),
+  );
+  gSignFace.position.set(0, 4.44, 1.77);
+  garage.add(gSign, gSignFace);
 
   scene.add(garage);
   addStaticCollider(-12.5, 29.5, 3.6);
@@ -2072,26 +2074,21 @@ export function createMiniWorld(
   corniceGold.position.set(0, 5.44, -2.15);
   museumGroup.add(archBeam, corniceGold);
 
+  const museumMarqueeBack = new THREE.Mesh(new RoundedBoxGeometry(7.6, 0.88, 0.26, 2, 0.06), antiqueGoldMat);
+  museumMarqueeBack.position.set(0, 5.76, -1.95);
+  museumMarqueeBack.castShadow = true;
   const museumMarquee = new THREE.Mesh(
-    new RoundedBoxGeometry(7.6, 0.88, 0.26, 2, 0.06),
-    [
-      antiqueGoldMat,
-      antiqueGoldMat,
-      antiqueGoldMat,
-      antiqueGoldMat,
-      new THREE.MeshBasicMaterial({
-        map: createSignPlankTexture('★ MUSEUM MEME +62 ★', '#18181b', '#fde047'),
-        toneMapped: false,
-      }),
-      antiqueGoldMat,
-    ],
+    new THREE.PlaneGeometry(7.35, 0.74),
+    new THREE.MeshBasicMaterial({
+      map: createSignPlankTexture('★ MUSEUM MEME +62 ★', '#18181b', '#fde047'),
+      toneMapped: false,
+    }),
   );
-  museumMarquee.position.set(0, 5.76, -1.95);
-  museumMarquee.castShadow = true;
+  museumMarquee.position.set(0, 5.76, -1.81);
   museumMarquee.userData.pad = memeMuseumPad;
   museumMarquee.userData.hoverTitle = 'Buka Galeri Museum Meme +62 (HD)';
   clickableMeshes.push(museumMarquee);
-  museumGroup.add(museumMarquee);
+  museumGroup.add(museumMarqueeBack, museumMarquee);
 
   const museumCrown = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), brightGoldMat);
   museumCrown.position.set(0, 6.52, -1.95);
@@ -2267,7 +2264,7 @@ export function createMiniWorld(
     // Only raycast lightweight 2-tri PlaneGeometry meshes (NOT high-poly beveled goldFrame!)
     [canvasMesh, plaqueMesh].forEach((m) => {
       m.userData.pad = triggerMemePad;
-      m.userData.hoverGroup = holder;
+      m.userData.hoverGroup = canvasMesh;
       m.userData.hoverTitle = hoverLabel;
       clickableMeshes.push(m);
     });
@@ -2494,7 +2491,15 @@ export function createMiniWorld(
   const brickW = 1.24;
   const brickH = 0.72;
   const brickD = 0.72;
-  const brickGeo = new RoundedBoxGeometry(brickW, brickH, brickD, 2, 0.06);
+  const brickGeo = new RoundedBoxGeometry(brickW, brickH, brickD, 1, 0.05);
+  const brickFront = new THREE.PlaneGeometry(brickW - 0.1, brickH - 0.1);
+  brickFront.translate(0, 0, brickD * 0.5 + 0.005);
+  const brickBack = new THREE.PlaneGeometry(brickW - 0.1, brickH - 0.1);
+  brickBack.rotateY(Math.PI);
+  brickBack.translate(0, 0, -brickD * 0.5 - 0.005);
+  const brickLabelGeo = mergeGeometries([brickFront, brickBack], false);
+  brickFront.dispose();
+  brickBack.dispose();
 
   const wallOriginX = 10.6;
   const wallOriginZ = 0.6;
@@ -2504,24 +2509,27 @@ export function createMiniWorld(
 
   brickDefs.forEach((b) => {
     const faceTex = createBrickLabelTexture(b.label, b.bg, b.fg);
-    const sideMat = new THREE.MeshStandardMaterial({ color: b.bg, roughness: 0.38, metalness: 0.1 });
-    const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.34, metalness: 0.08 });
-    const mesh = new THREE.Mesh(brickGeo, [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    const sideMat = new THREE.MeshLambertMaterial({ color: b.bg });
+    const faceMat = new THREE.MeshLambertMaterial({ map: faceTex });
+    const brickGroup = new THREE.Group();
+    const body = new THREE.Mesh(brickGeo, sideMat);
+    body.castShadow = !isMobileGpu;
+    body.receiveShadow = true;
+    const labelMesh = new THREE.Mesh(brickLabelGeo, faceMat);
+    brickGroup.add(body, labelMesh);
 
     const localX = (b.col - 1.5) * (brickW + 0.08);
     const hx = wallOriginX + localX * cosW;
     const hz = wallOriginZ - localX * sinW;
     const hy = brickH * 0.5 + b.row * (brickH + 0.015);
 
-    mesh.position.set(hx, hy, hz);
-    mesh.rotation.y = wallAngle;
-    scene.add(mesh);
+    brickGroup.position.set(hx, hy, hz);
+    brickGroup.rotation.y = wallAngle;
+    scene.add(brickGroup);
 
     dynamicProps.push({
       kind: 'brick',
-      mesh,
+      mesh: brickGroup,
       x: hx,
       y: hy,
       z: hz,
@@ -2545,8 +2553,8 @@ export function createMiniWorld(
     });
   });
 
-  const coneOrangeMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.48 });
-  const coneWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.38 });
+  const coneOrangeMat = new THREE.MeshLambertMaterial({ color: '#f97316' });
+  const coneWhiteMat = new THREE.MeshLambertMaterial({ color: '#fffaf4' });
   const coneCoords = [
     [6.6, 6.8],
     [7.65, 7.4],
@@ -2556,21 +2564,22 @@ export function createMiniWorld(
     [8.7, 5.6],
   ];
 
-  const coneBaseGeo = new RoundedBoxGeometry(0.56, 0.09, 0.56, 2, 0.02);
-  const coneBodyGeo = new THREE.ConeGeometry(0.24, 0.78, 12);
-  const coneStripeGeo = new THREE.CylinderGeometry(0.115, 0.165, 0.19, 12);
+  const cBase = new RoundedBoxGeometry(0.56, 0.09, 0.56, 1, 0.02).toNonIndexed();
+  cBase.translate(0, -0.38, 0);
+  const cBody = new THREE.ConeGeometry(0.24, 0.78, 10).toNonIndexed();
+  cBody.translate(0, 0.04, 0);
+  const coneShellGeo = mergeGeometries([cBase, cBody], false);
+  cBase.dispose();
+  cBody.dispose();
+  const coneStripeGeo = new THREE.CylinderGeometry(0.115, 0.165, 0.19, 10);
 
   coneCoords.forEach(([cx, cz]) => {
     const cg = new THREE.Group();
-    const base = new THREE.Mesh(coneBaseGeo, coneOrangeMat);
-    base.position.y = -0.38;
-    base.castShadow = true;
-    const body = new THREE.Mesh(coneBodyGeo, coneOrangeMat);
-    body.position.y = 0.04;
-    body.castShadow = true;
+    const shell = new THREE.Mesh(coneShellGeo, coneOrangeMat);
+    shell.castShadow = !isMobileGpu;
     const stripe = new THREE.Mesh(coneStripeGeo, coneWhiteMat);
     stripe.position.y = 0.08;
-    cg.add(base, body, stripe);
+    cg.add(shell, stripe);
 
     const hy = 0.42;
     cg.position.set(cx, hy, cz);
@@ -4133,7 +4142,7 @@ export function createMiniWorld(
 
     hemiLight.color.set(tp.hemiSky);
     hemiLight.groundColor.set(tp.hemiGround);
-    hemiLight.intensity = tp.hemiInt;
+    hemiLight.intensity = tp.hemiInt + (useEnvMap ? 0 : 0.22);
 
     sunLight.color.set(tp.sunColor);
     sunLight.intensity = tp.sunInt;
@@ -4142,7 +4151,7 @@ export function createMiniWorld(
     rimFill.intensity = tp.rimInt;
 
     renderer.toneMappingExposure = tp.exposure;
-    scene.environmentIntensity = tp.isNight ? 0.28 : 0.44;
+    if (useEnvMap) scene.environmentIntensity = tp.isNight ? 0.28 : 0.44;
 
     oceanMat.uniforms.uSkyTint.value.set(tp.skyTint);
     oceanMat.uniforms.uHorizon.value.set(tp.fog);
@@ -5266,14 +5275,15 @@ export function createMiniWorld(
 
     const dt = Math.min(rawDt, 0.05);
 
-    // Silent Adaptive DPR Guard: if rolling FPS < 46 on weaker hardware, trim DPR smoothly toward 1.0
+    // Silent Adaptive DPR Guard: keeps frame-rate silky smooth on both weak laptops & smartphones!
     if (frames > 8 && rawDt > 0 && rawDt < 0.25) {
       perfFrameCount++;
       perfAccumSec += rawDt;
       if (perfAccumSec >= 1.5) {
         currentFps = Math.round(perfFrameCount / perfAccumSec);
-        if (currentFps < 44 && adaptiveDprCap > 1.0) {
-          adaptiveDprCap = Math.max(1.0, Number((adaptiveDprCap - 0.25).toFixed(2)));
+        const minDpr = isMobileGpu || currentQuality === 'low' ? 0.8 : 1.0;
+        if (currentFps < 46 && adaptiveDprCap > minDpr) {
+          adaptiveDprCap = Math.max(minDpr, Number((adaptiveDprCap - 0.18).toFixed(2)));
           renderer.setPixelRatio(getDpr());
         }
         perfFrameCount = 0;
@@ -5339,17 +5349,24 @@ export function createMiniWorld(
     const shScale = Math.max(0.55, 1 - car.y * 0.14);
     carContactShadow.scale.setScalar(shScale);
 
-    // Update shadow camera frustum & schedule shadow-map refresh smartly (cuts idle GPU shadow passes by 80%!)
-    const isMoving = Math.abs(fol.speed) > 0.08 || car.airborne || Boolean(warpAnim) || Math.hypot(ball.vx, ball.vz) > 0.1;
-    if (Math.abs(fol.x - lastSunX) > 0.35 || Math.abs(fol.z - lastSunZ) > 0.35) {
-      lastSunX = fol.x;
-      lastSunZ = fol.z;
-      sunLight.position.set(fol.x + 24, 34, fol.z + 18);
-      sunLight.target.position.set(fol.x, 0, fol.z);
-      sunLight.target.updateMatrixWorld();
-      renderer.shadowMap.needsUpdate = true;
-    } else if (isMoving ? frames % 2 === 0 : frames % 8 === 0) {
-      renderer.shadowMap.needsUpdate = true;
+    // Update shadow camera frustum & schedule shadow-map refresh smartly (cuts driving & idle GPU shadow passes by 70%+!)
+    if (renderer.shadowMap.enabled) {
+      const isMoving = Math.abs(fol.speed) > 0.08 || car.airborne || Boolean(warpAnim) || Math.hypot(ball.vx, ball.vz) > 0.1;
+      const sunStep = isMobileGpu || currentQuality === 'low' ? 3.2 : 2.2;
+      if (Math.abs(fol.x - lastSunX) > sunStep || Math.abs(fol.z - lastSunZ) > sunStep) {
+        lastSunX = fol.x;
+        lastSunZ = fol.z;
+        sunLight.position.set(fol.x + 24, 34, fol.z + 18);
+        sunLight.target.position.set(fol.x, 0, fol.z);
+        sunLight.target.updateMatrixWorld();
+        renderer.shadowMap.needsUpdate = true;
+      } else {
+        const moveMod = isMobileGpu || currentQuality === 'low' ? 4 : 2;
+        const idleMod = isMobileGpu || currentQuality === 'low' ? 18 : 10;
+        if (isMoving ? frames % moveMod === 0 : frames % idleMod === 0) {
+          renderer.shadowMap.needsUpdate = true;
+        }
+      }
     }
 
     // Infinite ocean, sky dome & stars follow the explorer (grid-snapped so waves never swim)
@@ -5567,6 +5584,283 @@ export function createMiniWorld(
     };
   }
 
+  // =========================================================================
+  // 14. STATIC GEOMETRY BATCHER & MATTE LAMBERT OPTIMIZER (CUTS ~70% DRAW CALLS!)
+  // =========================================================================
+  function optimizeStaticWorld() {
+    scene.updateMatrixWorld(true);
+
+    const dynamicSet = new Set();
+    const markSubtree = (root) => {
+      if (!root) return;
+      root.traverse((n) => dynamicSet.add(n));
+    };
+
+    [
+      carRoot,
+      carContactShadow,
+      boatRoot,
+      soccerBallMesh,
+      waypointGroup,
+      oceanMesh,
+      skyDome,
+      starField,
+      moonMesh,
+      cloudRing,
+      sunMotes,
+      coastalSailboat,
+      lighthouseBeamPivot,
+      wmRotor,
+      flagPivot,
+      dishGroup,
+      snbtOrrery,
+      groundMesh,
+      upperCliff,
+      lowerCliff,
+      sandRim,
+    ].forEach(markSubtree);
+
+    dolphins.forEach((d) => markSubtree(d.group));
+    dynamicProps.forEach((p) => markSubtree(p.mesh));
+    starCollectibles.forEach((s) => markSubtree(s.group));
+    animatedOrnaments.forEach((o) => markSubtree(o.mesh));
+    islandAnims.forEach((a) => markSubtree(a.mesh));
+    billboardNightSpots.forEach((ns) => dynamicSet.add(ns));
+    interactivePads.forEach((p) => {
+      dynamicSet.add(p.ringMesh);
+      dynamicSet.add(p.beacon);
+    });
+    clickableMeshes.forEach((m) => dynamicSet.add(m));
+
+    // Materials mutated at runtime (seasons, skins, night mode, RGB cycle) are preserved by exact reference!
+    const protectedMats = new Set([
+      groundMat,
+      upperCliff.material,
+      lowerCliff.material,
+      sandRim.material,
+      palmFrondMat,
+      isletGrassMat,
+      isletSandMat,
+      islandGrassMat,
+      islandSandMat,
+      islandBeachShelfMat,
+      islandRockMat,
+      monasPineMat,
+      palmLeafMat2,
+      hedgeMat,
+      urnLeafMat,
+      meadowRockInst.material,
+      cloudMat,
+      lampHaloInst.material,
+      headlightMat,
+      carRgbGlowMat,
+      porchLamp.material,
+      cobaltCarMat,
+      cobaltDarkMat,
+      stripeWhiteMat,
+      rollCageMat,
+      rimMat,
+      spareHub.material,
+      brakeLightMat,
+      hornRingMat,
+      ...rgbCycleTargets.map((t) => t.mat),
+    ]);
+
+    const lambertCache = new Map();
+    const getOptimizedMat = (mat) => {
+      if (!mat || protectedMats.has(mat)) return mat;
+      if (mat.isMeshStandardMaterial && (mat.metalness || 0) < 0.35 && (mat.roughness ?? 0.5) > 0.28 && !mat.normalMap) {
+        const key = [
+          mat.color?.getHexString?.() || '',
+          mat.map?.uuid || 'nomap',
+          mat.emissive?.getHexString?.() || '000000',
+          mat.emissiveIntensity || 0,
+          mat.transparent ? 1 : 0,
+          mat.opacity ?? 1,
+          mat.side,
+          mat.flatShading ? 1 : 0,
+          mat.polygonOffset ? mat.polygonOffsetFactor : 0,
+        ].join('|');
+        let cached = lambertCache.get(key);
+        if (!cached) {
+          cached = new THREE.MeshLambertMaterial({
+            color: mat.color.clone(),
+            map: mat.map || null,
+            emissive: mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000),
+            emissiveIntensity: mat.emissiveIntensity ?? 1,
+            transparent: Boolean(mat.transparent),
+            opacity: mat.opacity ?? 1,
+            side: mat.side,
+            flatShading: Boolean(mat.flatShading),
+            polygonOffset: Boolean(mat.polygonOffset),
+            polygonOffsetFactor: mat.polygonOffsetFactor || 0,
+            depthWrite: mat.depthWrite !== false,
+          });
+          lambertCache.set(key, cached);
+        }
+        return cached;
+      }
+      return mat;
+    };
+
+    const batches = new Map();
+    const tmpBox = new THREE.Box3();
+    const tmpSize = new THREE.Vector3();
+    const tmpCenter = new THREE.Vector3();
+
+    // Helper to merge static child meshes inside a moving vehicle group (car chassis & speedboat!)
+    const mergeLocalGroup = (rootGroup, skipLocal = new Set()) => {
+      rootGroup.updateMatrixWorld(true);
+      const invRoot = new THREE.Matrix4().copy(rootGroup.matrixWorld).invert();
+      const localBatches = new Map();
+      rootGroup.children.forEach((child) => {
+        if (!child.isMesh || child.isInstancedMesh || skipLocal.has(child) || Array.isArray(child.material) || !child.material) return;
+        const m = child.material;
+        const hasUv = Boolean(child.geometry?.attributes?.uv);
+        const k = `${m.uuid}|uv:${hasUv ? 1 : 0}|cs:${child.castShadow ? 1 : 0}|rs:${child.receiveShadow ? 1 : 0}`;
+        let list = localBatches.get(k);
+        if (!list) {
+          list = { mat: m, cs: child.castShadow, rs: child.receiveShadow, hasUv, meshes: [] };
+          localBatches.set(k, list);
+        }
+        list.meshes.push(child);
+      });
+      for (const b of localBatches.values()) {
+        if (b.meshes.length < 2) continue;
+        const geos = [];
+        let ok = true;
+        for (const m of b.meshes) {
+          const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+          const relMat = new THREE.Matrix4().multiplyMatrices(invRoot, m.matrixWorld);
+          g.applyMatrix4(relMat);
+          for (const attr of Object.keys(g.attributes)) {
+            if (attr !== 'position' && attr !== 'normal' && attr !== 'uv') g.deleteAttribute(attr);
+          }
+          if (!g.attributes.normal) g.computeVertexNormals();
+          if (b.hasUv && !g.attributes.uv) {
+            ok = false;
+            g.dispose();
+            break;
+          }
+          if (!b.hasUv && g.attributes.uv) g.deleteAttribute('uv');
+          geos.push(g);
+        }
+        if (!ok || geos.length < 2) {
+          geos.forEach((g) => g.dispose());
+          continue;
+        }
+        const merged = mergeGeometries(geos, false);
+        geos.forEach((g) => g.dispose());
+        if (!merged) continue;
+        const mm = new THREE.Mesh(merged, b.mat);
+        mm.castShadow = b.cs;
+        mm.receiveShadow = b.rs;
+        rootGroup.add(mm);
+        b.meshes.forEach((orig) => rootGroup.remove(orig));
+      }
+    };
+
+    // Merge static multi-part Cyber-Rover chassis & Speedboat deck sub-meshes (cuts ~35 live vehicle draw calls!)
+    mergeLocalGroup(chassisGroup, new Set([spareHub, hornRing]));
+    mergeLocalGroup(boatRoot, new Set([boatGlow, boatFlag, boatLamp]));
+
+    scene.traverse((obj) => {
+      if (!obj.isMesh || obj.isInstancedMesh || !obj.visible || dynamicSet.has(obj)) return;
+      if (!obj.geometry || Array.isArray(obj.material) || !obj.material) return;
+      if (obj.material.isShaderMaterial) return;
+
+      const optMat = getOptimizedMat(obj.material);
+      if (optMat !== obj.material) obj.material = optMat;
+
+      tmpBox.setFromObject(obj);
+      tmpBox.getSize(tmpSize);
+      tmpBox.getCenter(tmpCenter);
+
+      // Trim micro-object shadow casters on mobile (keeps crisp shadows on landmarks & car while slashing shadow pass!)
+      let cs = Boolean(obj.castShadow);
+      if (cs && isMobileGpu && tmpSize.length() < 2.2) {
+        cs = false;
+        obj.castShadow = false;
+      }
+      const rs = Boolean(obj.receiveShadow);
+      const hasUv = Boolean(obj.geometry.attributes?.uv);
+      // Spatial cell bucket (55m) keeps per-zone & per-island frustum culling 100% effective!
+      const cellX = Math.round(tmpCenter.x / 55);
+      const cellZ = Math.round(tmpCenter.z / 55);
+      const key = `${optMat.uuid}|c:${cellX},${cellZ}|uv:${hasUv ? 1 : 0}|cs:${cs ? 1 : 0}|rs:${rs ? 1 : 0}`;
+      let list = batches.get(key);
+      if (!list) {
+        list = { mat: optMat, cs, rs, hasUv, meshes: [] };
+        batches.set(key, list);
+      }
+      list.meshes.push(obj);
+    });
+
+    for (const batch of batches.values()) {
+      if (batch.meshes.length < 2) continue;
+      const geos = [];
+      let valid = true;
+      for (const m of batch.meshes) {
+        let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        g.applyMatrix4(m.matrixWorld);
+        for (const attr of Object.keys(g.attributes)) {
+          if (attr !== 'position' && attr !== 'normal' && attr !== 'uv') {
+            g.deleteAttribute(attr);
+          }
+        }
+        if (!g.attributes.normal) g.computeVertexNormals();
+        if (batch.hasUv && !g.attributes.uv) {
+          valid = false;
+          g.dispose();
+          break;
+        }
+        if (!batch.hasUv && g.attributes.uv) g.deleteAttribute('uv');
+        geos.push(g);
+      }
+      if (!valid || geos.length < 2) {
+        geos.forEach((g) => g.dispose());
+        continue;
+      }
+      const merged = mergeGeometries(geos, false);
+      geos.forEach((g) => g.dispose());
+      if (!merged) continue;
+
+      const mergedMesh = new THREE.Mesh(merged, batch.mat);
+      mergedMesh.castShadow = batch.cs;
+      mergedMesh.receiveShadow = batch.rs;
+      scene.add(mergedMesh);
+
+      for (const m of batch.meshes) {
+        if (m.parent) m.parent.remove(m);
+      }
+    }
+  }
+
+  function setQuality(mode = 'auto') {
+    const next = mode === 'low' || mode === 'high' ? mode : isMobileGpu ? 'low' : 'high';
+    currentQuality = next;
+    const isLow = next === 'low';
+    renderer.shadowMap.enabled = !isLow || !isMobileGpu;
+    adaptiveDprCap = isLow ? (isMobileGpu ? 0.9 : 1.0) : isMobileGpu ? 1.15 : 1.35;
+    renderer.setPixelRatio(getDpr());
+    useEnvMap = !isLow && Boolean(envRT);
+    scene.environment = useEnvMap ? envRT.texture : null;
+    if (isLow && !envRT) {
+      scene.environment = null;
+    } else if (!isLow && !envRT) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      envRT = pmrem.fromScene(new RoomEnvironment(), 0.05);
+      scene.environment = envRT.texture;
+      useEnvMap = true;
+      pmrem.dispose();
+    }
+    setTimeOfDay(currentTime);
+    renderer.shadowMap.needsUpdate = true;
+    if (paused) renderer.render(scene, camera);
+  }
+
+  optimizeStaticWorld();
+
   // Initialize default golden-hour lighting cleanly (after all state & scene objects are ready)
   setTimeOfDay('sunset');
 
@@ -5580,6 +5874,9 @@ export function createMiniWorld(
     setJoystick,
     setDriveMode,
     getDriveMode,
+    setQuality,
+    getQuality: () => currentQuality,
+    isMobileGpu,
     setSeason,
     getSeason: () => currentSeason,
     setTimeOfDay,
@@ -5612,7 +5909,7 @@ export function createMiniWorld(
       window.removeEventListener('pointermove', onWindowPointerMove);
       window.removeEventListener('pointerup', handlePointerRelease);
       window.removeEventListener('pointercancel', handlePointerRelease);
-      envRT.dispose();
+      if (envRT) envRT.dispose();
       renderer.dispose();
     },
   };

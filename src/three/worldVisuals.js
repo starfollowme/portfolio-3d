@@ -625,7 +625,7 @@ function createBakedWaterLookupTexture() {
   return tex;
 }
 
-export function createCrystalOceanMaterial(islandHalf) {
+export function createCrystalOceanMaterial(islandHalf, lowQuality = false) {
   const waterMap = createBakedWaterLookupTexture();
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -688,7 +688,11 @@ export function createCrystalOceanMaterial(islandHalf) {
         vec2 p = vWorldPos.xz;
 
         vec4 s1 = texture2D(uWaterMap, p * 0.042 + vec2(uTime * 0.018, uTime * 0.012));
-        vec4 s2 = texture2D(uWaterMap, p * 0.064 + vec2(-uTime * 0.015, uTime * 0.021));
+        ${
+          lowQuality
+            ? 'vec4 s2 = s1;'
+            : 'vec4 s2 = texture2D(uWaterMap, p * 0.064 + vec2(-uTime * 0.015, uTime * 0.021));'
+        }
         vec4 sCoast = texture2D(uWaterMap, p * 0.022);
 
         float coastNoise = (sCoast.g - 0.5) * 2.3;
@@ -712,32 +716,42 @@ export function createCrystalOceanMaterial(islandHalf) {
         col = mix(col, uShallow, shallowT);
         col *= uBright;
 
-        float caustics = clamp(s1.r * 0.65 + s2.r * 0.5, 0.0, 1.0);
-        float causticFade = (1.0 - smoothstep(4.0, 42.0, dAnyShore)) * (0.35 + shallowT * 0.65);
-        col += vec3(0.45, 0.88, 0.92) * caustics * 0.25 * causticFade * (0.55 + uBright * 0.45);
+        if (dAnyShore < 42.0) {
+          float caustics = clamp(s1.r * 0.65 + s2.r * 0.5, 0.0, 1.0);
+          float causticFade = (1.0 - smoothstep(4.0, 42.0, dAnyShore)) * (0.35 + shallowT * 0.65);
+          col += vec3(0.45, 0.88, 0.92) * caustics * 0.25 * causticFade * (0.55 + uBright * 0.45);
+        }
 
         vec2 slope = (s1.ba + s2.ba - 1.0) * 0.22;
         vec3 N = normalize(vNormal + vec3(slope.x, 0.0, slope.y));
-        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 camDelta = cameraPosition - vWorldPos;
+        float camDist = length(camDelta);
+        vec3 V = camDelta / max(camDist, 0.001);
         vec3 H = normalize(uSunDir + V);
 
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+        float nv = 1.0 - max(dot(N, V), 0.0);
+        float fresnel = nv * nv * nv;
         col = mix(col, uSkyTint, clamp(fresnel * 0.44, 0.0, 0.46));
 
-        float camDist = length(vWorldPos - cameraPosition);
-        float spec = pow(max(dot(N, H), 0.0), 84.0);
+        float nh = max(dot(N, H), 0.0);
+        float sp2 = nh * nh;
+        float sp4 = sp2 * sp2;
+        float sp8 = sp4 * sp4;
+        float sp16 = sp8 * sp8;
+        float spec = sp16 * sp16 * sp16;
         vec3 specCol = mix(vec3(0.68, 0.86, 1.0), vec3(1.0, 0.96, 0.88), clamp(uBright, 0.0, 1.0));
         col += specCol * spec * 0.68 * (1.0 - smoothstep(35.0, 118.0, camDist));
 
-        float waveLap = sin(uTime * 2.1 + sCoast.g * 5.2) * 0.42;
-        float foamEdge = 1.0 - smoothstep(0.0, 1.35, abs(dAnyShore - 0.65 - waveLap));
-        float foamInner = 1.0 - smoothstep(-0.4, 0.95, dAnyShore);
-        float foamOuter = 1.0 - smoothstep(0.0, 0.72, abs(dAnyShore - 2.85 - waveLap * 1.15));
-        float foamTex = smoothstep(0.32, 0.72, (s1.g + s2.g) * 0.5);
-        float foamMask = clamp(foamInner * 0.78 + foamEdge * (0.45 + 0.55 * foamTex) + foamOuter * foamTex * 0.48, 0.0, 0.92);
-        foamMask *= step(-1.1, dAnyShore);
-        vec3 foamColor = mix(vec3(0.55, 0.72, 0.95), vec3(0.99, 0.98, 0.96), clamp(uBright, 0.35, 1.0));
-        col = mix(col, foamColor, foamMask);
+        if (dAnyShore < 6.0 && dAnyShore > -1.1) {
+          float waveLap = sin(uTime * 2.1 + sCoast.g * 5.2) * 0.42;
+          float foamEdge = 1.0 - smoothstep(0.0, 1.35, abs(dAnyShore - 0.65 - waveLap));
+          float foamInner = 1.0 - smoothstep(-0.4, 0.95, dAnyShore);
+          float foamOuter = 1.0 - smoothstep(0.0, 0.72, abs(dAnyShore - 2.85 - waveLap * 1.15));
+          float foamTex = smoothstep(0.32, 0.72, (s1.g + s2.g) * 0.5);
+          float foamMask = clamp(foamInner * 0.78 + foamEdge * (0.45 + 0.55 * foamTex) + foamOuter * foamTex * 0.48, 0.0, 0.92);
+          vec3 foamColor = mix(vec3(0.55, 0.72, 0.95), vec3(0.99, 0.98, 0.96), clamp(uBright, 0.35, 1.0));
+          col = mix(col, foamColor, foamMask);
+        }
 
         float fogFactor = smoothstep(135.0, 295.0, camDist);
         col = mix(col, uHorizon, fogFactor);
@@ -911,7 +925,7 @@ export function addDriftingClouds(scene) {
 // =========================================================================
 // 4. INSTANCED COASTAL CLIFFS, ARCHED PALMS, ISLETS, PIER & BOBBING SAILBOAT
 // =========================================================================
-export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
+export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider, lowQuality = false) {
   const rand = rng(512);
   const dummy = new THREE.Object3D();
   const colorTmp = new THREE.Color();
@@ -1047,13 +1061,13 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
     new THREE.MeshLambertMaterial({ color: '#9b6b43' }),
     trunkMats.length,
   );
-  palmTrunkInst.castShadow = true;
+  palmTrunkInst.castShadow = !lowQuality;
   trunkMats.forEach((m, i) => palmTrunkInst.setMatrixAt(i, m));
   palmTrunkInst.instanceMatrix.needsUpdate = true;
 
   const palmFrondMat = new THREE.MeshLambertMaterial({ color: '#4d9b52' });
   const palmFrondInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), palmFrondMat, frondMats.length);
-  palmFrondInst.castShadow = true;
+  palmFrondInst.castShadow = !lowQuality;
   frondMats.forEach((m, i) => palmFrondInst.setMatrixAt(i, m));
   palmFrondInst.instanceMatrix.needsUpdate = true;
 
@@ -1213,7 +1227,7 @@ function createLampHaloTexture() {
   });
 }
 
-export function addStreetlampsAndFlora(scene, addStaticCollider) {
+export function addStreetlampsAndFlora(scene, addStaticCollider, lowQuality = false) {
   const dummy = new THREE.Object3D();
   const colorTmp = new THREE.Color();
 
@@ -1235,7 +1249,7 @@ export function addStreetlampsAndFlora(scene, addStaticCollider) {
   ];
 
   const poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.11, 3.2, 6), ironMat, lampCoords.length);
-  poleInst.castShadow = true;
+  poleInst.castShadow = !lowQuality;
   const armInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.08, 0.08), ironMat, lampCoords.length);
   const capInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.16, 6), ironMat, lampCoords.length);
   const bulbInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.11, 0.3, 6), warmGlassMat, lampCoords.length);
@@ -1358,7 +1372,7 @@ export function addStreetlampsAndFlora(scene, addStaticCollider) {
   scene.add(puffInst, bloomInst);
 
   // ---- 4-Season GPU Weather Particle System (ZERO CPU Loop! Motes / Sakura / Leaves / Snow!)
-  const weatherCount = 320;
+  const weatherCount = lowQuality ? 120 : 240;
   const wPos = new Float32Array(weatherCount * 3);
   const wPhase = new Float32Array(weatherCount);
   const wMix = new Float32Array(weatherCount);
