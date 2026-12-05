@@ -100,35 +100,51 @@
         </span>
       </button>
 
-      <!-- Zone Quick-Warp Pills (Click once to warp, click again to open!) -->
+      <!-- Zone Quick-Warp Pills (Earth Zones on Island; Cosmic Planet Auto-Fly Pills in Outer Space!) -->
       <nav class="hud-warps" id="hud-warps" aria-label="Zone quick warp">
-        <button type="button" class="warp-pill" data-warp="projects">
+        <button type="button" class="warp-pill earth-only-pill" data-warp="projects">
           <span class="zone-dot" style="--dot:#38bdf8"></span>
           <span data-i18n="warpProjects">Proyek</span>
         </button>
-        <button type="button" class="warp-pill" data-warp="memes">
+        <button type="button" class="warp-pill earth-only-pill" data-warp="memes">
           <span class="zone-dot" style="--dot:#f43f5e"></span>
           <span data-i18n="warpMemes">Meme +62</span>
         </button>
-        <button type="button" class="warp-pill" data-warp="skills">
+        <button type="button" class="warp-pill earth-only-pill" data-warp="skills">
           <span class="zone-dot" style="--dot:#10b981"></span>
           <span data-i18n="warpSkills">Skills</span>
         </button>
-        <button type="button" class="warp-pill" data-warp="about">
+        <button type="button" class="warp-pill earth-only-pill" data-warp="about">
           <span class="zone-dot" style="--dot:#f59e0b"></span>
           <span data-i18n="warpAbout">Tentang</span>
         </button>
-        <button type="button" class="warp-pill" data-warp="archive">
+        <button type="button" class="warp-pill earth-only-pill" data-warp="archive">
           <span class="zone-dot" style="--dot:#a78bfa"></span>
           <span data-i18n="warpArchive">24 Repo</span>
         </button>
-        <button type="button" class="warp-pill" data-warp="contact">
+        <button type="button" class="warp-pill earth-only-pill" data-warp="contact">
           <span class="zone-dot" style="--dot:#60a5fa"></span>
           <span data-i18n="warpContact">Kontak</span>
         </button>
-        <button type="button" class="warp-pill" data-warp="dock">
+        <button type="button" class="warp-pill earth-only-pill" data-warp="dock">
           <span class="zone-dot" style="--dot:#06b6d4"></span>
           <span data-i18n="warpBoat">⛵ Perahu</span>
+        </button>
+        <button type="button" class="warp-pill space-only-pill" data-space-fly="saturn">
+          <span class="zone-dot" style="--dot:#fbbf24"></span>
+          <span>🪐 Saturnus</span>
+        </button>
+        <button type="button" class="warp-pill space-only-pill" data-space-fly="mars">
+          <span class="zone-dot" style="--dot:#ef4444"></span>
+          <span>🔴 Mars</span>
+        </button>
+        <button type="button" class="warp-pill space-only-pill" data-space-fly="station">
+          <span class="zone-dot" style="--dot:#38bdf8"></span>
+          <span>🛰 Stasiun</span>
+        </button>
+        <button type="button" class="warp-pill space-only-pill" data-space-fly="nebula-snbt">
+          <span class="zone-dot" style="--dot:#22d3ee"></span>
+          <span>🔮 Nebula SNBT</span>
         </button>
         <button type="button" class="warp-pill" data-warp="rocket" id="btn-top-rocket">
           <span class="zone-dot" style="--dot:#ec4899"></span>
@@ -327,13 +343,13 @@
         <div class="aux-keys">
           <div class="aux-row">
             <button type="button" class="keycap keycap-wide" data-key="boost">SHIFT</button>
-            <span data-i18n="keyTurbo">Turbo</span>
+            <span id="hud-key-turbo-lbl" data-i18n="keyTurbo">Turbo</span>
             <button type="button" class="keycap" data-action="horn" title="Klakson (H)">H</button>
             <span data-i18n="keyHorn">Klakson</span>
           </div>
           <div class="aux-row">
             <button type="button" class="keycap keycap-wide" data-key="brake">SPACE</button>
-            <span data-i18n="keyDrift">Drift</span>
+            <span id="hud-key-drift-lbl" data-i18n="keyDrift">Drift</span>
             <button type="button" class="keycap" data-action="cam" title="Reset Kamera (C)">C</button>
             <span>Cam</span>
           </div>
@@ -347,12 +363,12 @@
         </div>
       </div>
 
-      <p class="hud-tip" data-i18n="hudTip">WASD / Panah ikut arah layar · Angka 1–6 warp cepat · Klik tanah auto-jalan!</p>
+      <p class="hud-tip" id="hud-desk-tip" data-i18n="hudTip">WASD / Panah ikut arah layar · Angka 1–6 warp cepat · Klik tanah auto-jalan!</p>
     </aside>
 
     <!-- DESKTOP Bottom-Right Sleek Mouse & Quick-Action Strip (Zero Touch Joystick on Desktop!) -->
     <aside class="hud-desktop-dock hud-desktop-only" id="hud-desktop-right" aria-label="Desktop mouse hints and quick actions">
-      <span class="desk-mouse-hint" data-i18n="deskMouseHint">🖱 Drag Putar · Scroll Zoom · Klik Tanah Auto-Jalan</span>
+      <span class="desk-mouse-hint" id="hud-mouse-hint" data-i18n="deskMouseHint">🖱 Drag Putar · Scroll Zoom · Klik Tanah Auto-Jalan</span>
       <div class="desk-quick-btns">
         <button type="button" class="desk-chip-btn" id="btn-desk-rocket" title="Luncurkan Roket ke Luar Angkasa / Kembali ke Pulau (L)">
           <span id="desk-rocket-ico">🚀</span><span id="desk-rocket-lbl" data-i18n="deskRocketBtn">Roket (L)</span>
@@ -409,7 +425,7 @@
         </button>
         <button type="button" class="mob-round-btn mob-turbo-btn pad-btn pad-turbo" data-ctrl="boost" aria-label="Turbo Boost">
           <span class="mob-btn-ico">⚡</span>
-          <span class="mob-btn-lbl">TURBO</span>
+          <span class="mob-btn-lbl" id="mob-turbo-lbl">TURBO</span>
         </button>
       </div>
     </aside>

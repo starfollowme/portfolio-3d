@@ -410,6 +410,28 @@ function syncSpaceLabels() {
   if (deskRocketIco) deskRocketIco.textContent = spaceModeActive ? '🌍' : '🚀';
   if (deskRocketLbl) deskRocketLbl.textContent = spaceModeActive ? t.deskEarthBtn : t.deskRocketBtn;
   if (mobRocketBtn) mobRocketBtn.textContent = spaceModeActive ? '🌍' : '🚀';
+  const keyTurboEl = document.getElementById('hud-key-turbo-lbl');
+  const keyDriftEl = document.getElementById('hud-key-drift-lbl');
+  const deskTipEl = document.getElementById('hud-desk-tip');
+  const mouseHintEl = document.getElementById('hud-mouse-hint');
+  const mobTurboLbl = document.getElementById('mob-turbo-lbl');
+  if (keyTurboEl) keyTurboEl.textContent = spaceModeActive ? 'Hyper' : t.keyTurbo;
+  if (keyDriftEl) keyDriftEl.textContent = spaceModeActive ? (lang === 'id' ? 'Rem' : 'Brake') : t.keyDrift;
+  if (mobTurboLbl) mobTurboLbl.textContent = spaceModeActive ? 'HYPER' : 'TURBO';
+  if (deskTipEl) {
+    deskTipEl.textContent = spaceModeActive
+      ? lang === 'id'
+        ? 'W/S Gas-Rem · A/D Belok Pesawat · Q/E Naik-Turun · Klik Planet Auto-Terbang · L Pulang'
+        : 'W/S Thrust · A/D Bank Turn · Q/E Climb/Dive · Click Planet Auto-Fly · L Return'
+      : t.hudTip;
+  }
+  if (mouseHintEl) {
+    mouseHintEl.textContent = spaceModeActive
+      ? lang === 'id'
+        ? '🖱 Drag Lihat Pesawat · Scroll Zoom · Klik Planet Auto-Terbang'
+        : '🖱 Drag Orbit Ship · Scroll Zoom · Click Planet Auto-Fly'
+      : t.deskMouseHint;
+  }
 }
 
 function showAchievementToast(ico, titleText, subText) {
@@ -740,6 +762,8 @@ const KEY_BINDINGS = {
   ArrowLeft: 'left',
   KeyD: 'right',
   ArrowRight: 'right',
+  KeyQ: 'climb',
+  KeyE: 'dive',
   ShiftLeft: 'boost',
   ShiftRight: 'boost',
   Space: 'brake',
@@ -1020,6 +1044,23 @@ document.getElementById('btn-mob-rocket')?.addEventListener('click', () => {
 document.getElementById('btn-desk-rocket')?.addEventListener('click', () => {
   ensureAudio();
   world.toggleSpace();
+});
+
+// Wire Space Planet Quick Auto-Fly Pills (Saturn, Mars, Station, Nebula SNBT)
+document.querySelectorAll('.space-only-pill[data-space-fly]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    ensureAudio();
+    const id = btn.dataset.spaceFly;
+    if (id && world?.flyToSpaceLandmark) {
+      world.flyToSpaceLandmark(id);
+      const lbl = btn.textContent.trim();
+      showAchievementToast(
+        '🛸',
+        lang === 'id' ? `Auto-Pilot: ${lbl}` : `Autopilot: ${lbl}`,
+        lang === 'id' ? 'Pesawat terbang otomatis · Geser WASD/Stick untuk kendali manual' : 'Engaging Starfighter autopilot · Steer anytime to override',
+      );
+    }
+  });
 });
 
 document.getElementById('btn-desk-boat')?.addEventListener('click', () => {

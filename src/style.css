@@ -429,18 +429,34 @@ body.is-boat-mode .warp-pill[data-warp='dock'] {
   box-shadow: 0 0 16px rgba(6, 182, 212, 0.45);
 }
 
+.space-only-pill {
+  display: none;
+}
+
+body.is-space-mode .earth-only-pill,
+body.is-space-mode #btn-steer-mode,
+body.is-space-mode #btn-desk-boat,
+body.is-space-mode #btn-mob-boat,
+body.is-space-mode #btn-hud-horn {
+  display: none;
+}
+
+body.is-space-mode .space-only-pill {
+  display: inline-flex;
+}
+
+body.is-space-mode .space-only-pill:hover {
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.32), rgba(168, 85, 247, 0.36));
+  border-color: rgba(165, 243, 252, 0.65);
+}
+
 body.is-space-mode .warp-pill[data-warp='rocket'],
 body.is-space-mode #btn-desk-rocket {
   color: #ffffff;
   background: linear-gradient(135deg, rgba(16, 185, 129, 0.45), rgba(6, 182, 212, 0.55));
   border-color: rgba(110, 231, 183, 0.85);
   box-shadow: 0 0 18px rgba(16, 185, 129, 0.45);
-}
-
-body.is-space-mode #btn-desk-boat,
-body.is-space-mode #btn-mob-boat,
-body.is-space-mode .warp-pill[data-warp='dock'] {
-  display: none;
 }
 
 body.is-space-mode #btn-mob-rocket {
