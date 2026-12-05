@@ -400,9 +400,22 @@ const ACHIEVEMENTS = [
     desc: { id: 'Terbang ke luar angkasa pakai roket', en: 'Blast off into outer space via rocket' },
     unlocked: false,
   },
+  {
+    id: 'spaceace',
+    ico: '💥',
+    title: { id: 'Space Ace', en: 'Space Ace' },
+    desc: { id: 'Hancurkan 5 asteroid pakai laser pesawat', en: 'Blast 5 asteroids using Starfighter lasers' },
+    unlocked: false,
+  },
 ];
 let islandsFound = 0;
+let asteroidsScore = 0;
 let spaceModeActive = false;
+const compassTargetEl = document.getElementById('compass-target');
+const compassScoreEl = document.getElementById('compass-score');
+const spaceReticleEl = document.getElementById('space-reticle');
+let lastCompassTxt = '';
+let reticleHitTimer = 0;
 
 function syncSpaceLabels() {
   const t = UI_TEXT[lang];
@@ -427,10 +440,12 @@ function syncSpaceLabels() {
   if (deskTipEl) {
     deskTipEl.textContent = spaceModeActive
       ? lang === 'id'
-        ? 'W/S Gas · A/D Belok · SPACE/E Naik · Q/CTRL Turun · Klik Planet'
-        : 'W/S Thrust · A/D Turn · SPACE/E Climb · Q/CTRL Dive · Click Planet'
+        ? 'W/S Gas · A/D Belok · SPACE/E Naik · Q/CTRL Turun · V Laser'
+        : 'W/S Thrust · A/D Turn · SPACE/E Climb · Q/CTRL Dive · V Laser'
       : t.hudTip;
   }
+  const deskFireLbl = document.getElementById('desk-fire-lbl');
+  if (deskFireLbl) deskFireLbl.textContent = lang === 'id' ? 'Tembak (V)' : 'Fire (V)';
   if (mouseHintEl) {
     mouseHintEl.textContent = spaceModeActive
       ? lang === 'id'
@@ -464,6 +479,7 @@ function renderAchievementsList() {
     if (!a.unlocked && a.id === 'starhunter') statusTxt = `${starsCollected}/8`;
     if (!a.unlocked && a.id === 'explorer') statusTxt = `${visitedZones.size}/6`;
     if (!a.unlocked && a.id === 'sailor') statusTxt = `${islandsFound}/6`;
+    if (!a.unlocked && a.id === 'spaceace') statusTxt = `${Math.min(5, asteroidsScore)}/5`;
     return `
       <div class="ach-row ${a.unlocked ? 'is-unlocked' : ''}">
         <span class="ach-ico" aria-hidden="true">${a.ico}</span>
@@ -557,8 +573,8 @@ world = createMiniWorld(worldCanvas, {
   featuredProjects: FEATURED_PROJECTS,
   memeGallery: MEME_GALLERY,
   reducedMotion: REDUCED,
-  onTelemetry({ kmh, boosting, zone, island, altitude, x, z }) {
-    const pct = Math.min(100, Math.round((kmh / (boosting ? 118 : 82)) * 100));
+  onTelemetry({ kmh, boosting, zone, island, altitude, asteroids, compass, x, z, heading }) {
+    const pct = Math.min(100, Math.round((kmh / (zone === 'space' ? 380 : boosting ? 118 : 82)) * 100));
     activeZoneKey = zone;
     const altStr = typeof altitude === 'number' ? ` · ALT ${altitude >= 0 ? '+' : ''}${altitude}m` : '';
     const zoneTxt =
@@ -602,8 +618,23 @@ world = createMiniWorld(worldCanvas, {
       });
     }
 
-    // Smooth RPM-tracked Web Audio engine purr (silent when idle/paused/photo mode)
-    updateEngineSound(kmh, !isAnyOverlayOpen() && !photoModeActive);
+    // Live Outer Space Planet Distance Compass & Asteroid Scoreboard
+    if (zone === 'space' && compass && compassTargetEl) {
+      const vertArrow = compass.dy > 4 ? ' ▲' : compass.dy < -4 ? ' ▼' : '';
+      const cleanName = compass.name[lang].replace(/^Planet\s+/i, '');
+      const shortName = cleanName.startsWith('Black Hole') ? 'Black Hole' : cleanName.split(' ')[0];
+      const cTxt = `${compass.auto ? '🎯 ' : ''}${compass.icon} ${shortName} · ${compass.dist}m${vertArrow}`;
+      if (cTxt !== lastCompassTxt) {
+        lastCompassTxt = cTxt;
+        compassTargetEl.textContent = cTxt;
+      }
+      if (compassScoreEl && typeof asteroids === 'number') {
+        compassScoreEl.textContent = `💥 ${asteroids}`;
+      }
+    }
+
+    // Smooth RPM-tracked Web Audio engine purr (auto-switches to futuristic Sci-Fi Ion Turbine in Space!)
+    updateEngineSound(kmh, !isAnyOverlayOpen() && !photoModeActive, zone === 'space' ? 'space' : 'car');
 
     // Track visited exploration zones for Achievements
     if (zone && zone !== 'spawn' && zone !== 'ocean' && zone !== 'dock' && zone !== 'rocket' && zone !== 'space' && !visitedZones.has(zone)) {
@@ -613,15 +644,17 @@ world = createMiniWorld(worldCanvas, {
       else renderAchievementsList();
     }
 
-    // GPU-composited translate3d Mini-Map Radar update (Desktop only — zero layout reflow!)
+    // GPU-composited translate3d Mini-Map Radar update (with live rotating Starfighter heading in Space!)
     if (!isMobileUi && mmCar) {
-      const span = zone === 'space' ? 132 : zone === 'ocean' ? 168 : ISLAND_HALF;
+      const span = zone === 'space' ? 115 : zone === 'ocean' ? 168 : ISLAND_HALF;
       const mx = Math.round(Math.max(4, Math.min(50, 24.5 + (x / span) * 24)));
       const mz = Math.round(Math.max(4, Math.min(50, 24.5 + (z / span) * 24)));
-      if (mx !== lastMmX || mz !== lastMmZ) {
+      const deg = zone === 'space' ? Math.round((-(heading || 0) * 180) / Math.PI) : 0;
+      if (mx !== lastMmX || mz !== lastMmZ || zone === 'space') {
         lastMmX = mx;
         lastMmZ = mz;
-        mmCar.style.transform = `translate3d(${mx}px, ${mz}px, 0)`;
+        mmCar.style.transform =
+          zone === 'space' ? `translate3d(${mx}px, ${mz}px, 0) rotate(${deg}deg)` : `translate3d(${mx}px, ${mz}px, 0)`;
       }
     }
   },
@@ -753,6 +786,25 @@ world = createMiniWorld(worldCanvas, {
       lang === 'id' ? 'Dekati planet & tekan ENTER/TAP untuk membuka' : 'Approach planet & press ENTER/TAP to inspect',
     );
   },
+  onAsteroidHit({ count }) {
+    asteroidsScore = count;
+    if (compassScoreEl) compassScoreEl.textContent = `💥 ${count}`;
+    if (spaceReticleEl) {
+      spaceReticleEl.classList.add('is-hit');
+      clearTimeout(reticleHitTimer);
+      reticleHitTimer = setTimeout(() => spaceReticleEl.classList.remove('is-hit'), 200);
+    }
+    renderAchievementsList();
+    if (count === 5) {
+      unlockAchievement('spaceace');
+    } else if (count === 1 || count % 5 === 0) {
+      showAchievementToast(
+        '💥',
+        lang === 'id' ? `Asteroid Hancur! (${count})` : `Asteroid Blasted! (${count})`,
+        lang === 'id' ? 'Hancurkan 5 asteroid untuk buka lencana Space Ace!' : 'Blast 5 asteroids to unlock Space Ace badge!',
+      );
+    }
+  },
 });
 
 promptBtn.addEventListener('click', () => handleTriggerPad(currentPad));
@@ -777,6 +829,7 @@ const KEY_BINDINGS = {
   ControlRight: 'dive',
   PageDown: 'dive',
   KeyX: 'hoverStop',
+  KeyV: 'fire',
   ShiftLeft: 'boost',
   ShiftRight: 'boost',
   Space: 'brake',
@@ -921,7 +974,7 @@ addEventListener('keyup', (e) => {
 
 addEventListener('blur', () => {
   world.clearControls();
-  ['forward', 'backward', 'left', 'right', 'boost', 'brake', 'climb', 'dive', 'hoverStop'].forEach((k) => setKeyVisual(k, false));
+  ['forward', 'backward', 'left', 'right', 'boost', 'brake', 'climb', 'dive', 'hoverStop', 'fire'].forEach((k) => setKeyVisual(k, false));
 });
 
 // Wire 360° Analog Virtual Joystick (Super smooth 1-thumb mobile & mouse-drag steering!)

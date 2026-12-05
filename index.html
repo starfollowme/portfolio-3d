@@ -146,6 +146,10 @@
           <span class="zone-dot" style="--dot:#22d3ee"></span>
           <span>🔮 Nebula SNBT</span>
         </button>
+        <button type="button" class="warp-pill space-only-pill" data-space-fly="blackhole">
+          <span class="zone-dot" style="--dot:#f97316"></span>
+          <span>🕳 Black Hole</span>
+        </button>
         <button type="button" class="warp-pill" data-warp="rocket" id="btn-top-rocket">
           <span class="zone-dot" style="--dot:#ec4899"></span>
           <span id="top-rocket-label" data-i18n="warpRocket">🚀 Roket</span>
@@ -286,11 +290,23 @@
       <div class="studio-section">
         <div class="studio-ach-head">
           <span class="studio-sec-label" data-i18n="secAchLabel">MISI &amp; LENCANA PULAU</span>
-          <span id="studio-ach-progress" class="ach-count">0 / 8</span>
+          <span id="studio-ach-progress" class="ach-count">0 / 9</span>
         </div>
         <div id="studio-ach-list" class="studio-ach-list"></div>
       </div>
     </section>
+
+    <!-- Live Outer Space Planet Distance Compass + Asteroid Score (Visible ONLY in Space!) -->
+    <div id="space-compass" class="space-compass space-only-pill" aria-live="polite">
+      <span id="compass-target">🪐 Saturnus · 48m ▲</span>
+      <span class="compass-sep" aria-hidden="true">·</span>
+      <span id="compass-score" class="compass-score">💥 0</span>
+    </div>
+
+    <!-- Subtle Holographic Laser Aim Reticle (Visible ONLY in Space!) -->
+    <div id="space-reticle" class="space-reticle space-only-key" aria-hidden="true">
+      <span class="reticle-dot"></span>
+    </div>
 
     <!-- Proximity Zone Interactive Prompt (pops when parked on a glowing 3D pad) -->
     <button id="proximity-prompt" class="proximity-prompt" type="button" hidden>
@@ -305,14 +321,20 @@
     <!-- DESKTOP Bottom-Left Driving Cockpit: Mini-Map Radar, Speedometer & Keyboard Cluster -->
     <aside class="hud-bottom-left hud-desktop-only" id="hud-desktop-left" aria-label="Desktop driving telemetry and keyboard controls">
       <div class="speed-cluster">
-        <!-- Live Island Mini-Map Radar -->
+        <!-- Live Island / Outer Space Galaxy Mini-Map Radar -->
         <div class="minimap" id="minimap" title="Klik zona di atas untuk warp cepat">
-          <span class="mm-dot mm-nw" title="Museum Meme +62"></span>
-          <span class="mm-dot mm-n" title="Projects"></span>
-          <span class="mm-dot mm-e" title="Skills"></span>
-          <span class="mm-dot mm-w" title="About"></span>
-          <span class="mm-dot mm-sw" title="24 Repos"></span>
-          <span class="mm-dot mm-se" title="Contact"></span>
+          <span class="mm-dot mm-nw earth-only-dot" title="Museum Meme +62"></span>
+          <span class="mm-dot mm-n earth-only-dot" title="Projects"></span>
+          <span class="mm-dot mm-e earth-only-dot" title="Skills"></span>
+          <span class="mm-dot mm-w earth-only-dot" title="About"></span>
+          <span class="mm-dot mm-sw earth-only-dot" title="24 Repos"></span>
+          <span class="mm-dot mm-se earth-only-dot" title="Contact"></span>
+          <span class="mm-dot mm-sp-bh space-only-dot" title="Black Hole Gargantua"></span>
+          <span class="mm-dot mm-sp-mars space-only-dot" title="Mars 24 Repo"></span>
+          <span class="mm-dot mm-sp-sat space-only-dot" title="Saturnus Tech Stack"></span>
+          <span class="mm-dot mm-sp-neb space-only-dot" title="Nebula SNBT 3D"></span>
+          <span class="mm-dot mm-sp-sta space-only-dot" title="Stasiun Orbit IRHAM-11"></span>
+          <span class="mm-dot mm-sp-earth space-only-dot" title="Planet Bumi (Pulau 3D)"></span>
           <span id="mm-car" class="mm-car"></span>
         </div>
 
@@ -374,6 +396,9 @@
     <aside class="hud-desktop-dock hud-desktop-only" id="hud-desktop-right" aria-label="Desktop mouse hints and quick actions">
       <span class="desk-mouse-hint" id="hud-mouse-hint" data-i18n="deskMouseHint">🖱 Drag Putar · Scroll Zoom · Klik Tanah Auto-Jalan</span>
       <div class="desk-quick-btns">
+        <button type="button" class="desk-chip-btn desk-fire-btn pad-btn space-only-key" data-ctrl="fire" title="Tembak Laser Plasma & Hancurkan Asteroid (V)">
+          <span>🔥</span><span id="desk-fire-lbl">Tembak (V)</span>
+        </button>
         <button type="button" class="desk-chip-btn" id="btn-desk-rocket" title="Luncurkan Roket ke Luar Angkasa / Kembali ke Pulau (L)">
           <span id="desk-rocket-ico">🚀</span><span id="desk-rocket-lbl" data-i18n="deskRocketBtn">Roket (L)</span>
         </button>
@@ -417,6 +442,7 @@
     <!-- MOBILE ONLY: RIGHT-THUMB Ergonomic Arcade Action Buttons (Big Turbo + Drift + Quick Boat/Horn/Reset) -->
     <aside class="mob-right-actions hud-mobile-only" id="hud-mobile-right" aria-label="Right thumb driving action buttons">
       <div class="mob-util-row">
+        <button type="button" class="mob-mini-btn mob-fire-btn pad-btn space-only-mob" id="btn-mob-fire" data-ctrl="fire" aria-label="Tembak laser plasma" title="Tembak Laser">🔥</button>
         <button type="button" class="mob-mini-btn mob-rocket-btn" id="btn-mob-rocket" aria-label="Luncurkan roket ke luar angkasa" title="Roket / Luar Angkasa">🚀</button>
         <button type="button" class="mob-mini-btn" id="btn-mob-boat" aria-label="Naik atau turun perahu" title="Perahu">⛵</button>
         <button type="button" class="mob-mini-btn" id="btn-hud-horn" aria-label="Klakson" title="Klakson">📯</button>
