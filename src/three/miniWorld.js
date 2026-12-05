@@ -4227,16 +4227,19 @@ export function createMiniWorld(
     let manualActive = false;
 
     if (!paused && !photoMode) {
+      // Climb = SPACE or E (or Mobile ▲ NAIK); Dive = Q / Ctrl / F (or Mobile ▼ TURUN) — works simultaneously with Joystick & WASD!
+      const climbNow = controls.climb || controls.brake;
+      const diveNow = controls.dive;
+      vertIn = (climbNow ? 1 : 0) - (diveNow ? 1 : 0);
+
       if (joyInput.active) {
-        // Intuitive Chase-Camera Mobile Flight Stick: Up/Down = Thrust/Brake, Left/Right = Smooth Banked Turn!
         fwd = -joyInput.y;
         turnIn = -joyInput.x;
-        manualActive = Math.hypot(joyInput.x, joyInput.y) > 0.08;
+        manualActive = Math.hypot(joyInput.x, joyInput.y) > 0.08 || vertIn !== 0;
       } else {
         fwd = (controls.forward ? 1 : 0) - (controls.backward ? 1 : 0);
         turnIn = (controls.left ? 1 : 0) - (controls.right ? 1 : 0);
-        vertIn = (controls.climb ? 1 : 0) - (controls.dive ? 1 : 0);
-        manualActive = Boolean(fwd || turnIn || vertIn || controls.brake);
+        manualActive = Boolean(fwd || turnIn || vertIn || controls.hoverStop);
       }
     }
 
@@ -4245,68 +4248,81 @@ export function createMiniWorld(
       spaceRealm.autoBeacon.visible = false;
     }
 
-    // Smooth Planet Click-to-Fly Starfighter Autopilot
+    // Smooth 3D Planet Click-to-Fly Starfighter Autopilot (handles X, Y & Z cleanly!)
     let autoBoosting = false;
     if (spaceAutoTarget && !paused && !photoMode) {
       const dx = spaceAutoTarget.x - spaceCraft.x;
+      const dy = (spaceAutoTarget.y ?? 4.5) - spaceCraft.y;
       const dz = spaceAutoTarget.z - spaceCraft.z;
-      const dy = (spaceAutoTarget.y || 4.5) - spaceCraft.y;
-      const dist = Math.hypot(dx, dz);
-      const stopDist = spaceAutoTarget.r + 7.2;
+      const dist = Math.hypot(dx, dy, dz);
+      const stopDist = spaceAutoTarget.r + 7.5;
       if (dist <= stopDist) {
         spaceAutoTarget = null;
         spaceRealm.autoBeacon.visible = false;
-        spaceCraft.speed *= 0.28;
+        spaceCraft.speed *= 0.25;
       } else {
         const desiredH = Math.atan2(-dx, -dz);
         const diff = shortAngleDist(spaceCraft.heading, desiredH);
-        turnIn = THREE.MathUtils.clamp(diff * 2.2, -1, 1);
-        fwd = dist > stopDist + 14 ? 1.0 : THREE.MathUtils.clamp((dist - stopDist) / 14, 0.25, 1.0);
+        turnIn = THREE.MathUtils.clamp(diff * 2.3, -1, 1);
+        fwd = dist > stopDist + 14 ? 1.0 : THREE.MathUtils.clamp((dist - stopDist) / 14, 0.28, 1.0);
         autoBoosting = dist > stopDist + 24 && Math.abs(diff) < 0.45;
-        vertIn = THREE.MathUtils.clamp(dy * 0.25, -1, 1);
+        vertIn = THREE.MathUtils.clamp(dy * 0.14, -1, 1);
       }
     }
 
     const boosting = !paused && !photoMode && (controls.boost || ringBoostTimer > 0 || autoBoosting);
-    const maxSpeed = boosting ? 76 : 42;
+    const maxSpeed = boosting ? 76 : 44;
     if (fwd > 0 || boosting) {
-      const accel = boosting ? 58 : 34;
+      const accel = boosting ? 60 : 36;
       spaceCraft.speed += accel * Math.max(fwd, boosting ? 1 : 0) * dt;
     } else if (fwd < 0) {
-      spaceCraft.speed += 28 * fwd * dt;
+      // Smooth brake when moving forward, then crisp reverse!
+      const decel = spaceCraft.speed > 2 ? 48 : 28;
+      spaceCraft.speed += decel * fwd * dt;
     } else {
-      // Smooth space inertia glide
-      spaceCraft.speed *= Math.exp(-1.45 * dt);
+      spaceCraft.speed *= Math.exp(-1.35 * dt);
     }
-    if (!paused && controls.brake) {
-      spaceCraft.speed *= Math.exp(-6.5 * dt);
+    if (!paused && controls.hoverStop) {
+      spaceCraft.speed *= Math.exp(-7.5 * dt);
     }
-    spaceCraft.speed = THREE.MathUtils.clamp(spaceCraft.speed, -16, maxSpeed);
+    spaceCraft.speed = THREE.MathUtils.clamp(spaceCraft.speed, -18, maxSpeed);
 
-    // Zero-G RCS thrusters: crisp smooth turning at ANY speed (even hovering!)
+    // Zero-G RCS Yaw & TRUE 3D Pitch Controls (Works smoothly both while hovering AND at full hyper-speed!)
     spaceCraft.steer = THREE.MathUtils.lerp(spaceCraft.steer, turnIn, 1 - Math.exp(-8.5 * dt));
-    const turnRate = boosting ? 1.85 : 2.35;
+    const turnRate = boosting ? 1.9 : 2.4;
     spaceCraft.heading += spaceCraft.steer * turnRate * dt;
 
-    // Smooth altitude glide (Q/E climb/dive, gentle return toward orbital belt when idle)
-    const targetVy = vertIn * 13.5 + (vertIn === 0 && !spaceAutoTarget ? (4.5 - spaceCraft.y) * 0.32 : 0);
-    spaceCraft.vy = THREE.MathUtils.lerp(spaceCraft.vy, targetVy, 1 - Math.exp(-5.5 * dt));
-    spaceCraft.y = THREE.MathUtils.clamp(spaceCraft.y + spaceCraft.vy * dt, -5.5, 22.0);
+    // Nose pitches smoothly up (+46°) when climbing and down (-46°) when diving, levels out cleanly when released!
+    const targetPitch = vertIn * 0.78;
+    spaceCraft.pitch = THREE.MathUtils.lerp(spaceCraft.pitch, targetPitch, 1 - Math.exp(-7.5 * dt));
 
-    const dirX = -Math.sin(spaceCraft.heading);
-    const dirZ = -Math.cos(spaceCraft.heading);
+    // Direct vertical thruster + 3D pitched forward velocity — ship STAYS at any 3D altitude (-46 .. +54)!
+    const cosP = Math.cos(spaceCraft.pitch);
+    const dirX = -Math.sin(spaceCraft.heading) * cosP;
+    const dirY = Math.sin(spaceCraft.pitch);
+    const dirZ = -Math.cos(spaceCraft.heading) * cosP;
     const rightX = Math.cos(spaceCraft.heading);
     const rightZ = -Math.sin(spaceCraft.heading);
+
+    const directClimbVy = vertIn * 24.0;
+    spaceCraft.vy = THREE.MathUtils.lerp(spaceCraft.vy, directClimbVy, 1 - Math.exp(-7.0 * dt));
+
     spaceCraft.x += dirX * spaceCraft.speed * dt;
     spaceCraft.z += dirZ * spaceCraft.speed * dt;
+    spaceCraft.y = THREE.MathUtils.clamp(
+      spaceCraft.y + (dirY * Math.max(0, spaceCraft.speed) * 0.85 + spaceCraft.vy) * dt,
+      -46.0,
+      54.0,
+    );
 
-    // Check 6 Glowing RGB Space Boost Rings!
+    // Check 6 Glowing RGB Space Boost Rings in TRUE 3D space!
     for (let i = 0; i < spaceRealm.boostRings.length; i++) {
       const br = spaceRealm.boostRings[i];
       if (br.cooldown > 0) continue;
       const rdx = spaceCraft.x - br.x;
+      const rdy = spaceCraft.y - br.y;
       const rdz = spaceCraft.z - br.z;
-      if (rdx * rdx + rdz * rdz < br.r * br.r && Math.abs(spaceCraft.y - br.y) < 5.0) {
+      if (rdx * rdx + rdy * rdy + rdz * rdz < (br.r + 0.8) * (br.r + 0.8)) {
         br.cooldown = 3.0;
         ringBoostTimer = 1.65;
         spaceCraft.speed = Math.max(spaceCraft.speed, 66);
@@ -4328,7 +4344,7 @@ export function createMiniWorld(
       }
     }
 
-    // Gentle orbital boundary & planet collision deflection
+    // Gentle orbital boundary & TRUE 3D spherical planet collision deflection
     const rr = Math.hypot(spaceCraft.x, spaceCraft.z);
     if (rr > SPACE_LIMIT) {
       spaceCraft.x *= SPACE_LIMIT / rr;
@@ -4340,20 +4356,22 @@ export function createMiniWorld(
     let nearLandmark = null;
     for (const lm of spaceRealm.spaceLandmarks) {
       const dx = spaceCraft.x - lm.x;
+      const dy = spaceCraft.y - (lm.y ?? 4.5);
       const dz = spaceCraft.z - lm.z;
-      const d = Math.hypot(dx, dz);
-      const minD = lm.r * 0.85;
+      const d = Math.hypot(dx, dy, dz);
+      const minD = lm.r * 0.86;
       if (d < minD && d > 0.01) {
         spaceCraft.x = lm.x + (dx / d) * minD;
+        spaceCraft.y = (lm.y ?? 4.5) + (dy / d) * minD;
         spaceCraft.z = lm.z + (dz / d) * minD;
         spaceCraft.speed *= 0.45;
       }
-      if (d < lm.r + 18) nearLandmark = lm;
-      if (d < lm.r + 13.5 && d < nearestDist) {
+      if (d < lm.r + 20) nearLandmark = lm;
+      if (d < lm.r + 14.5 && d < nearestDist) {
         nearestDist = d;
         nearestPad = lm.pad;
       }
-      if (!lm.visited && d < lm.r + 15) {
+      if (!lm.visited && d < lm.r + 16) {
         lm.visited = true;
         spaceVisitedCount++;
         onSoundEvent('star');
@@ -4374,30 +4392,28 @@ export function createMiniWorld(
       onPadChange(activePad);
     }
 
-    // Expressive Cyber Starfighter Wing Banking Roll & Pitch!
-    const targetRoll = spaceCraft.steer * 0.64;
-    const targetPitch = THREE.MathUtils.clamp(spaceCraft.vy * 0.032 + (boosting ? 0.06 : 0), -0.34, 0.34);
-    spaceCraft.roll = THREE.MathUtils.lerp(spaceCraft.roll, targetRoll, 1 - Math.exp(-7.5 * dt));
-    spaceCraft.pitch = THREE.MathUtils.lerp(spaceCraft.pitch, targetPitch, 1 - Math.exp(-6.5 * dt));
-    const hoverBob = Math.sin(now * 2.2) * 0.16;
+    // Expressive MK-IX Cyber Starfighter Wing Banking Roll + True 3D Pitch!
+    const targetRoll = spaceCraft.steer * 0.66;
+    spaceCraft.roll = THREE.MathUtils.lerp(spaceCraft.roll, targetRoll, 1 - Math.exp(-8.0 * dt));
+    const hoverBob = Math.sin(now * 2.2) * 0.12;
     spaceRealm.spaceShip.root.position.set(spaceCraft.x, spaceCraft.y + hoverBob, spaceCraft.z);
     spaceRealm.spaceShip.root.rotation.set(spaceCraft.pitch, spaceCraft.heading, spaceCraft.roll, 'YXZ');
 
-    // Dual Wing Engine Ion Streams (Alternating Left & Right Nozzles!)
+    // Dual Vector-Thrust Engine Ion Streams aligned to 3D pitch & twin nozzles!
     spaceCraft.ionTimer -= dt;
-    if ((Math.abs(spaceCraft.speed) > 1.5 || boosting) && spaceCraft.ionTimer <= 0) {
+    if ((Math.abs(spaceCraft.speed) > 1.5 || Math.abs(spaceCraft.vy) > 2 || boosting) && spaceCraft.ionTimer <= 0) {
       spaceCraft.ionTimer = boosting ? 0.018 : 0.042;
       spaceCraft.ionSide *= -1;
-      const nozzleOff = spaceCraft.ionSide * 0.52;
+      const nozzleOff = spaceCraft.ionSide * 0.68;
       const cols = boosting ? ['#00f5ff', '#f472b6', '#c084fc', '#ffffff'] : ['#38bdf8', '#67e8f9', '#818cf8'];
       const col = cols[Math.floor(now * 18) % cols.length];
       spaceRealm.spawnIon(
-        spaceCraft.x - dirX * 2.35 + rightX * nozzleOff,
-        spaceCraft.y + hoverBob,
-        spaceCraft.z - dirZ * 2.35 + rightZ * nozzleOff,
-        -dirX * 5.5 + (Math.random() - 0.5) * 0.9,
-        (Math.random() - 0.5) * 0.6,
-        -dirZ * 5.5 + (Math.random() - 0.5) * 0.9,
+        spaceCraft.x - dirX * 2.75 + rightX * nozzleOff,
+        spaceCraft.y + hoverBob - dirY * 2.75,
+        spaceCraft.z - dirZ * 2.75 + rightZ * nozzleOff,
+        -dirX * 5.5 + (Math.random() - 0.5) * 0.8,
+        -dirY * 5.5 + (Math.random() - 0.5) * 0.6,
+        -dirZ * 5.5 + (Math.random() - 0.5) * 0.8,
         col,
         boosting ? 0.72 : 0.44,
       );
@@ -4641,6 +4657,7 @@ export function createMiniWorld(
     brake: false,
     climb: false,
     dive: false,
+    hoverStop: false,
   };
 
   // Easy Camera-Relative Steering (default for effortless laptop & mobile control!) + 360° Analog Joystick
@@ -5735,35 +5752,38 @@ export function createMiniWorld(
       return;
     }
 
-    // ---- SPACE PHASE 3: AAA 60 FPS CYBER STARFIGHTER CHASE-CAM GALAXY REALM!
+    // ---- SPACE PHASE 3: AAA 60 FPS CYBER STARFIGHTER TRUE-3D CHASE-CAM GALAXY REALM!
     if (spacePhase === 'space') {
       const spaceBoosting = stepSpacePhysics(dt, now);
       if (photoMode && !isDraggingOrbit && !reducedMotion) {
         spaceOrbitOffset += dt * 0.34;
-      } else if (!isDraggingOrbit && Math.abs(spaceCraft.speed) > 1.2) {
+      } else if (!isDraggingOrbit && (Math.abs(spaceCraft.speed) > 1.2 || Math.abs(spaceCraft.vy) > 1.5)) {
         // Gently self-center chase camera directly behind the starfighter's twin V-tail when flying!
         spaceOrbitOffset *= Math.exp(-3.4 * dt);
       }
 
-      const dirX = -Math.sin(spaceCraft.heading);
-      const dirZ = -Math.cos(spaceCraft.heading);
+      const cosP = Math.cos(spaceCraft.pitch);
+      const dirX = -Math.sin(spaceCraft.heading) * cosP;
+      const dirY = Math.sin(spaceCraft.pitch);
+      const dirZ = -Math.cos(spaceCraft.heading) * cosP;
       const rightX = Math.cos(spaceCraft.heading);
       const rightZ = -Math.sin(spaceCraft.heading);
       const chaseYaw = spaceCraft.heading + spaceOrbitOffset;
+      // Dynamic chase pitch: sweeps gracefully beneath the tail when climbing UP and rises above wings when diving DOWN!
+      const dynCamPitch = THREE.MathUtils.clamp(camPitch - spaceCraft.pitch * 0.58, -0.46, 0.88);
       const pullback = photoMode ? 1.28 : spaceBoosting ? 1.15 : 1.0;
       const targetDist = THREE.MathUtils.clamp(camDist, 12.2, 34.0) * pullback;
-      const { ox, oy, oz } = computeCameraOffset(targetDist, chaseYaw, camPitch);
-      // Slight lateral lean into banked turns makes piloting feel crisp & dynamic!
+      const { ox, oy, oz } = computeCameraOffset(targetDist, chaseYaw, dynCamPitch);
       const bankSlide = -spaceCraft.steer * 1.45;
-      const ease = 1 - Math.exp(-7.2 * dt);
+      const ease = 1 - Math.exp(-7.5 * dt);
       camPos.x = THREE.MathUtils.lerp(camPos.x, spaceCraft.x + ox + rightX * bankSlide, ease);
-      camPos.y = THREE.MathUtils.lerp(camPos.y, spaceCraft.y + oy + 1.35, ease);
+      camPos.y = THREE.MathUtils.lerp(camPos.y, spaceCraft.y + oy + 1.45, ease);
       camPos.z = THREE.MathUtils.lerp(camPos.z, spaceCraft.z + oz + rightZ * bankSlide, ease);
       camera.position.copy(camPos);
 
-      const lookAhead = photoMode ? 2.5 : 14.0;
+      const lookAhead = photoMode ? 2.5 : 15.0;
       camLook.x = THREE.MathUtils.lerp(camLook.x, spaceCraft.x + dirX * lookAhead, ease);
-      camLook.y = THREE.MathUtils.lerp(camLook.y, spaceCraft.y + 1.25 + spaceCraft.pitch * 3.5, ease);
+      camLook.y = THREE.MathUtils.lerp(camLook.y, spaceCraft.y + 1.1 + dirY * lookAhead, ease);
       camLook.z = THREE.MathUtils.lerp(camLook.z, spaceCraft.z + dirZ * lookAhead, ease);
       camera.lookAt(camLook);
 
@@ -5781,6 +5801,7 @@ export function createMiniWorld(
         camPos,
         spaceRealm.spaceShip.root.position,
         spaceCraft.heading,
+        spaceCraft.pitch,
         spaceBoosting,
         spaceCraft.speed,
       );
@@ -5788,7 +5809,7 @@ export function createMiniWorld(
       telemetryTimer += dt;
       if (telemetryTimer >= 0.05) {
         telemetryTimer = 0;
-        const kmhNow = Math.round(Math.abs(spaceCraft.speed) * 6.5);
+        const kmhNow = Math.round(Math.hypot(spaceCraft.speed, spaceCraft.vy) * 6.5);
         onTelemetry({
           kmh: kmhNow,
           boosting: spaceBoosting,
@@ -5796,6 +5817,7 @@ export function createMiniWorld(
           zone: 'space',
           vehicle: 'space',
           island: currentSpaceLandmark,
+          altitude: Math.round(spaceCraft.y),
           x: spaceCraft.x,
           z: spaceCraft.z,
           heading: spaceCraft.heading,
