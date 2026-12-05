@@ -92,7 +92,7 @@ export const ZONE_WARPS = {
   memes: { x: -28.0, z: -26.0, heading: 0.785, label: { id: 'Museum Meme +62', en: '+62 Meme Museum' } },
   skills: { x: 32.5, z: 2.0, heading: -Math.PI * 0.48, label: { id: 'Taman Keahlian', en: 'Skills Park' } },
   about: { x: -30.0, z: 2.6, heading: Math.PI * 0.48, label: { id: 'Hub Tentang & SMKN 11', en: 'About & Studio Hub' } },
-  archive: { x: -12.5, z: 36.2, heading: Math.PI, label: { id: 'Garasi 22 Repo', en: '22-Repo Garage' } },
+  archive: { x: -12.5, z: 36.2, heading: Math.PI, label: { id: 'Garasi 24 Repo', en: '24-Repo Garage' } },
   contact: { x: 12.5, z: 36.2, heading: Math.PI, label: { id: 'Kotak Pos & Kontak', en: 'Contact Postbox' } },
   dock: { x: 44.0, z: 21.0, heading: -Math.PI / 2, label: { id: 'Dermaga Perahu', en: 'Boat Dock' } },
 };
@@ -645,7 +645,7 @@ export function createMiniWorld(
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
 
-  // Organic Shoreline Boulders, Arched Palms, Ocean Lighthouse Islet, Pier & Bobbing Sailboat!
+  // Organic Shoreline Boulders, Arched Palms, Ocean Lighthouse Islet + Rotating Beam, Pier & Bobbing Sailboat!
   const {
     boat: coastalSailboat,
     palmFrondMat,
@@ -653,6 +653,8 @@ export function createMiniWorld(
     isletSandMat,
     rockInst,
     rockData,
+    lighthouseBeamPivot,
+    lighthouseBeamMat,
   } = addCoastalDioramaDetails(scene, ISLAND_HALF, addStaticCollider);
   const { motes: sunMotes, moteMat, applyBushSeason, lampHaloInst } = addStreetlampsAndFlora(scene, addStaticCollider);
 
@@ -730,7 +732,7 @@ export function createMiniWorld(
   addRoadStrip(-18.6, -17.6, 7.2, 30.0, 0.785, 'MEME +62 ↖', -17.0, -16.0);
   addRoadStrip(19.35, 1.6, 8.0, 18.2, Math.PI / 2, 'SKILLS →', 18.8, 1.6);
   addRoadStrip(-18.55, 1.6, 8.0, 16.6, -Math.PI / 2, '← ABOUT', -18.4, 1.6);
-  addRoadStrip(0.2, 18.35, 8.2, 16.2, 0, '22 REPOS ↓', 0.2, 18.2);
+  addRoadStrip(0.2, 18.35, 8.2, 16.2, 0, '24 REPOS ↓', 0.2, 18.2);
 
   const courtTex = createCourtStoneTexture();
   const courtMat = new THREE.MeshLambertMaterial({
@@ -745,7 +747,7 @@ export function createMiniWorld(
     m.receiveShadow = true;
     scene.add(m);
   }
-  addCourtPad(0.4, -29.5, 40, 26);
+  addCourtPad(0.4, -30.0, 44, 29);
   addCourtPad(39.0, 2.0, 22, 24);
   addCourtPad(-37.5, 1.8, 22, 20);
   addCourtPad(0, 34.5, 36, 17);
@@ -847,7 +849,7 @@ export function createMiniWorld(
     { text: 'PROJECTS ↑', y: 3.0, rotY: 0.14, color: '#2563eb', warp: 'projects', tip: 'Warp ke Galeri Proyek' },
     { text: 'SKILLS →', y: 2.44, rotY: -0.2, color: '#10b981', warp: 'skills', tip: 'Warp ke Taman Skills' },
     { text: '← ABOUT', y: 1.88, rotY: 0.28, color: '#f59e0b', warp: 'about', tip: 'Warp ke Studio Tentang' },
-    { text: '22 REPOS ↓', y: 1.32, rotY: -0.08, color: '#8b5cf6', warp: 'archive', tip: 'Warp ke Garasi 22 Repo' },
+    { text: '24 REPOS ↓', y: 1.32, rotY: -0.08, color: '#8b5cf6', warp: 'archive', tip: 'Warp ke Garasi 24 Repo' },
   ];
   signSpecs.forEach((sp) => {
     const holder = new THREE.Group();
@@ -1055,23 +1057,27 @@ export function createMiniWorld(
   }
 
   // =========================================================================
-  // 5. NORTH ZONE — 6 FEATURED PROJECT 3D SHOWCASE BILLBOARDS
+  // 5. NORTH ZONE — 8 FEATURED PROJECT 3D SHOWCASE BILLBOARDS + SNBT CRYSTAL ORRERY
   // =========================================================================
   const billboardSlots = [
-    { x: -12.8, z: -20.5, rotY: 0.18, accent: '#2563eb' },
-    { x: 0.4, z: -21.8, rotY: 0.04, accent: '#0ea5e9' },
-    { x: 13.6, z: -20.5, rotY: -0.16, accent: '#10b981' },
-    { x: -12.8, z: -36.5, rotY: 0.18, accent: '#f59e0b' },
-    { x: 0.4, z: -37.8, rotY: 0.04, accent: '#8b5cf6' },
-    { x: 13.6, z: -36.5, rotY: -0.16, accent: '#ec4899' },
+    // Row 1 (Hero Front Row — RuangSNBT 3D & Portfolio 3D center-stage facing Spawn Plaza!)
+    { x: -5.4, z: -21.5, rotY: 0.08, accent: '#06b6d4' },
+    { x: 6.2, z: -21.5, rotY: -0.08, accent: '#3b82f6' },
+    { x: -16.0, z: -20.2, rotY: 0.24, accent: '#2563eb' },
+    { x: 16.8, z: -20.2, rotY: -0.24, accent: '#f59e0b' },
+    // Row 2 (Rear Panorama Row)
+    { x: -16.0, z: -38.2, rotY: 0.22, accent: '#8b5cf6' },
+    { x: -5.4, z: -39.4, rotY: 0.08, accent: '#ec4899' },
+    { x: 6.2, z: -39.4, rotY: -0.08, accent: '#0ea5e9' },
+    { x: 16.8, z: -38.2, rotY: -0.22, accent: '#10b981' },
   ];
 
   const steelMat = new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.4, metalness: 0.68 });
   const frameWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.32, metalness: 0.08 });
   const footingMat = new THREE.MeshStandardMaterial({ color: '#d6baa0', roughness: 0.85 });
 
-  const bwShared = 6.1;
-  const bhShared = 3.9;
+  const bwShared = 5.65;
+  const bhShared = 3.75;
   const liftYShared = 1.25;
   const bPlinthGeo = new RoundedBoxGeometry(bwShared * 0.88, 0.28, 1.15, 2, 0.06);
   const bPlinthMat = new THREE.MeshStandardMaterial({ color: '#f4ebdc', roughness: 0.56 });
@@ -1083,13 +1089,34 @@ export function createMiniWorld(
   const bCapGeo = new RoundedBoxGeometry(bwShared + 0.14, 0.2, 0.52, 2, 0.05);
   const bLedGeo = new THREE.BoxGeometry(bwShared - 0.8, 0.055, 0.08);
   const bLedMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
-  const bScreenGeo = new THREE.PlaneGeometry(bwShared - 0.44, bhShared - 1.08);
-  const bPlateGeo = new THREE.PlaneGeometry(bwShared - 0.44, 0.72);
+  const bRgbBarGeo = new THREE.BoxGeometry(bwShared - 0.42, 0.06, 0.08);
+  const bRgbBarMat = registerRgb(
+    new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#38bdf8', emissiveIntensity: 1.5, roughness: 0.2 }),
+    0.42,
+    0.11,
+    0.95,
+    0.58,
+    true,
+  );
+  const bScreenGeo = new THREE.PlaneGeometry(bwShared - 0.44, bhShared - 1.04);
+  const bPlateGeo = new THREE.PlaneGeometry(bwShared - 0.44, 0.7);
   const bArmGeo = new THREE.BoxGeometry(0.08, 0.08, 0.55);
   const bHoodGeo = new RoundedBoxGeometry(0.46, 0.14, 0.26, 2, 0.04);
+  const bSpotGeo = new THREE.ConeGeometry(2.15, 2.9, 12, 1, true);
+  const bSpotMat = new THREE.MeshBasicMaterial({
+    map: createHeadlightBeamTexture(),
+    color: '#fef08a',
+    transparent: true,
+    opacity: 0.09,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const billboardNightSpots = [];
 
-  featuredProjects.slice(0, 6).forEach((proj, idx) => {
+  featuredProjects.slice(0, 8).forEach((proj, idx) => {
     const slot = billboardSlots[idx];
+    if (!slot) return;
     const boardGroup = new THREE.Group();
     boardGroup.position.set(slot.x, 0, slot.z);
     boardGroup.rotation.y = slot.rotY;
@@ -1136,13 +1163,15 @@ export function createMiniWorld(
     topCap.castShadow = true;
     boardGroup.add(topCap);
 
-    // Warm LED Gallery Light Bar beneath Top Canopy!
+    // Warm LED Gallery Light Bar + Glowing Bottom RGB Neon Trim!
     const ledStrip = new THREE.Mesh(bLedGeo, bLedMat);
     ledStrip.position.set(0, liftY + bh - 0.05, 0.32);
-    boardGroup.add(ledStrip);
+    const rgbTrim = new THREE.Mesh(bRgbBarGeo, bRgbBarMat);
+    rgbTrim.position.set(0, liftY + 0.04, 0.23);
+    boardGroup.add(ledStrip, rgbTrim);
 
     const screenW = bw - 0.44;
-    const screenH = bh - 1.08;
+    const screenH = bh - 1.04;
     const screenMat = new THREE.MeshBasicMaterial({
       map: loadCoverTexture(proj.image, screenW / screenH),
       toneMapped: false,
@@ -1158,10 +1187,10 @@ export function createMiniWorld(
         toneMapped: false,
       }),
     );
-    plateMesh.position.set(0, liftY + 0.56, 0.235);
+    plateMesh.position.set(0, liftY + 0.54, 0.235);
     boardGroup.add(plateMesh);
 
-    for (const fx of [-1.6, 1.6]) {
+    for (const fx of [-1.5, 1.5]) {
       const arm = new THREE.Mesh(bArmGeo, steelMat);
       arm.position.set(fx, liftY + bh + 0.18, 0.24);
       boardGroup.add(arm);
@@ -1170,6 +1199,14 @@ export function createMiniWorld(
       hood.rotation.x = 0.35;
       boardGroup.add(hood);
     }
+
+    // Soft Additive Gallery Wash Cone (visible at Night so billboards glow subtly like a tech expo!)
+    const nightWash = new THREE.Mesh(bSpotGeo, bSpotMat);
+    nightWash.position.set(0, liftY + bh - 1.15, 0.65);
+    nightWash.rotation.x = -0.14;
+    nightWash.visible = false;
+    boardGroup.add(nightWash);
+    billboardNightSpots.push(nightWash);
 
     scene.add(boardGroup);
 
@@ -1181,16 +1218,16 @@ export function createMiniWorld(
       zone: 'projects',
       x: padX,
       z: padZ,
-      w: 3.6,
-      d: 1.75,
-      radius: 2.65,
+      w: 3.45,
+      d: 1.68,
+      radius: 2.55,
       color: slot.accent,
       title: proj.repoName,
       sub: 'ENTER · INSPECT',
       type: 'project',
       payload: proj.repoName,
       label: proj.title,
-      sublabel: { id: 'Buka Dokumentasi Proyek', en: 'Open Project Docs' },
+      sublabel: { id: 'Buka Dokumentasi & Live Demo', en: 'Open Docs & Live Demo' },
     });
 
     // Save exact per-project warp coordinates facing the billboard!
@@ -1214,9 +1251,95 @@ export function createMiniWorld(
 
     const leftPost = new THREE.Vector3(-bw * 0.34, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), slot.rotY);
     const rightPost = new THREE.Vector3(bw * 0.34, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), slot.rotY);
-    addStaticCollider(slot.x + leftPost.x, slot.z + leftPost.z, 0.9);
-    addStaticCollider(slot.x + rightPost.x, slot.z + rightPost.z, 0.9);
+    addStaticCollider(slot.x + leftPost.x, slot.z + leftPost.z, 0.88);
+    addStaticCollider(slot.x + rightPost.x, slot.z + rightPost.z, 0.88);
   });
+
+  // ---- Centerpiece North Court Monument: "SNBT 3D CRYSTAL ORRERY" (Tribute to latihan-snbt-3d!)
+  const snbtOrrery = new THREE.Group();
+  snbtOrrery.position.set(0.4, 0, -30.4);
+  const orreryBase1 = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.55, 2.78, 0.24, 24),
+    new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.32, metalness: 0.45 }),
+  );
+  orreryBase1.position.y = 0.12;
+  orreryBase1.receiveShadow = true;
+  const orreryBase2 = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.9, 2.1, 0.24, 24),
+    new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.28, metalness: 0.5 }),
+  );
+  orreryBase2.position.y = 0.36;
+  orreryBase2.castShadow = true;
+  const orreryRingMat = registerRgb(
+    new THREE.MeshStandardMaterial({ color: '#22d3ee', emissive: '#06b6d4', emissiveIntensity: 1.8, roughness: 0.2 }),
+    0.25,
+    0.14,
+    0.96,
+    0.6,
+    true,
+  );
+  const orreryFloorRing = new THREE.Mesh(new THREE.TorusGeometry(2.22, 0.06, 8, 36), orreryRingMat);
+  orreryFloorRing.rotation.x = Math.PI / 2;
+  orreryFloorRing.position.y = 0.26;
+  const orreryOrbitRingA = new THREE.Mesh(new THREE.TorusGeometry(1.88, 0.045, 8, 36), orreryRingMat);
+  orreryOrbitRingA.position.y = 2.35;
+  orreryOrbitRingA.rotation.x = Math.PI / 2 - 0.18;
+  const orreryOrbitRingB = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.035, 8, 32), orreryRingMat);
+  orreryOrbitRingB.position.y = 2.35;
+  orreryOrbitRingB.rotation.set(0.55, 0.4, 0);
+
+  const snbtCrystalGeo = new THREE.OctahedronGeometry(0.32, 0);
+  const orreryCore = new THREE.Mesh(
+    snbtCrystalGeo,
+    new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#06b6d4', emissiveIntensity: 1.6, metalness: 0.25, roughness: 0.14 }),
+  );
+  orreryCore.scale.set(1.45, 2.25, 1.45);
+  orreryCore.position.y = 2.35;
+
+  // 7 Jewel-Toned Orbiting Subtest Crystals (PU, PPU, PBM, LBI, LBE, PK, PM)
+  const snbtSubtestColors = ['#22d3ee', '#3b82f6', '#10b981', '#fbbf24', '#a855f7', '#f97316', '#f472b6'];
+  const orreryCrystals = [];
+  const orreryOrbitGroup = new THREE.Group();
+  orreryOrbitGroup.position.y = 2.35;
+  snbtSubtestColors.forEach((hex, idx) => {
+    const cMat = new THREE.MeshStandardMaterial({
+      color: hex,
+      emissive: hex,
+      emissiveIntensity: 0.95,
+      metalness: 0.22,
+      roughness: 0.18,
+    });
+    const crystal = new THREE.Mesh(snbtCrystalGeo, cMat);
+    const a = (idx / 7) * Math.PI * 2;
+    crystal.scale.set(0.85, 1.48, 0.85);
+    crystal.position.set(Math.cos(a) * 1.88, Math.sin(a * 2) * 0.28, Math.sin(a) * 1.88);
+    orreryOrbitGroup.add(crystal);
+    orreryCrystals.push({ mesh: crystal, angle: a, idx });
+  });
+
+  const orreryPlaque = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 0.62),
+    new THREE.MeshBasicMaterial({
+      map: createSignPlankTexture('RUANG SNBT 3D · 7 SUBTES', '#0e7490', '#ecfeff'),
+      toneMapped: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  orreryPlaque.position.set(0, 0.88, 2.32);
+  orreryPlaque.rotation.x = -0.22;
+  const snbtPadRef = {
+    type: 'project',
+    payload: 'latihan-snbt-3d',
+    label: { id: 'RuangSNBT 3D — Peta 7 Kristal', en: 'RuangSNBT 3D — 7 Crystal Hub' },
+  };
+  orreryPlaque.userData.pad = snbtPadRef;
+  orreryPlaque.userData.hoverGroup = snbtOrrery;
+  orreryPlaque.userData.hoverTitle = '🔮 Buka Proyek Terbaru: RuangSNBT 3D (4.375 Soal)';
+  clickableMeshes.push(orreryPlaque);
+
+  snbtOrrery.add(orreryBase1, orreryBase2, orreryFloorRing, orreryOrbitRingA, orreryOrbitRingB, orreryCore, orreryOrbitGroup, orreryPlaque);
+  scene.add(snbtOrrery);
+  addStaticCollider(0.4, -30.4, 2.75);
 
   // =========================================================================
   // 6. EAST ZONE — TECH STACK & SKILLS PARK + SPINNING WINDMILL
@@ -1608,7 +1731,7 @@ export function createMiniWorld(
   addStaticCollider(-40.5, 1.2, 3.85);
 
   // =========================================================================
-  // 8. SOUTH ZONE — 22-REPO CYBER-WORKSHOP GARAGE & HERITAGE CONTACT GAZEBO
+  // 8. SOUTH ZONE — 24-REPO CYBER-WORKSHOP GARAGE & HERITAGE CONTACT GAZEBO
   // =========================================================================
   const archivePad = createInteractivePad({
     id: 'zone-archive',
@@ -1619,11 +1742,11 @@ export function createMiniWorld(
     d: 2.3,
     radius: 3.1,
     color: '#8b5cf6',
-    title: '22 REPOS',
+    title: '24 REPOS',
     sub: 'ENTER · ARCHIVE',
     type: 'drawer',
     payload: 'archive',
-    label: { id: 'Arsip Lengkap 22 Repositori', en: 'All 22 GitHub Repositories' },
+    label: { id: 'Arsip Lengkap 24 Repositori', en: 'All 24 GitHub Repositories' },
     sublabel: { id: 'Cari & Filter Katalog GitHub', en: 'Search & Filter Repository Catalog' },
   });
 
@@ -1643,7 +1766,7 @@ export function createMiniWorld(
   gBody.castShadow = true;
   gBody.receiveShadow = true;
   gBody.userData.pad = archivePad;
-  gBody.userData.hoverTitle = 'Buka Katalog 22 Repositori';
+  gBody.userData.hoverTitle = 'Buka Katalog 24 Repositori';
   clickableMeshes.push(gBody);
   garage.add(gBody);
 
@@ -1717,7 +1840,7 @@ export function createMiniWorld(
       steelMat,
       steelMat,
       steelMat,
-      new THREE.MeshBasicMaterial({ map: createSignPlankTexture('22 REPO GARAGE', '#18181b', '#c4b5fd'), toneMapped: false }),
+      new THREE.MeshBasicMaterial({ map: createSignPlankTexture('24 REPO GARAGE', '#18181b', '#c4b5fd'), toneMapped: false }),
       steelMat,
     ],
   );
@@ -2178,7 +2301,7 @@ export function createMiniWorld(
     [20.4, -7.2, 1.18, 0],
     [21.6, 10.2, 1.1, 1],
     [26.5, 14.5, 0.98, 3],
-    [-16.2, -26.5, 1.08, 2],
+    [-24.4, -26.5, 1.08, 2],
     [-29.5, -45.6, 1.25, 0],
     [-46.2, -41.8, 1.25, 2],
     [25.6, -22.2, 1.22, 1],
@@ -2970,7 +3093,7 @@ export function createMiniWorld(
     type: 'boat',
     payload: 'boat',
     label: { id: '⛵ Naik Speedboat RGB', en: '⛵ Board RGB Speedboat' },
-    sublabel: { id: 'Jelajahi 5 pulau di samudra', en: 'Explore 5 ocean islands' },
+    sublabel: { id: 'Jelajahi 6 pulau di samudra', en: 'Explore 6 ocean islands' },
   });
 
   const disembarkPad = {
@@ -3460,6 +3583,98 @@ export function createMiniWorld(
     registerIsland('treasure', { id: 'Pulau Harta Karun', en: 'Treasure Isle' }, '💎', x, z, r, 6);
   }
 
+  // 6. 🔮 Crystal SNBT Isle (South-West — Giant Neon Portal + 7 Orbiting Crystals honoring latihan-snbt-3d!)
+  {
+    const x = -92;
+    const z = 92;
+    const r = 11.5;
+    const g = makeIslandBase(x, z, r);
+    const cyberSlateMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+    const stage1 = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.4, 0.56, 18), cyberSlateMat);
+    stage1.position.y = 1.2 + 0.28;
+    const stage2 = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.6, 0.44, 18), new THREE.MeshLambertMaterial({ color: '#0f172a' }));
+    stage2.position.y = 1.2 + 0.78;
+    const stageRing = new THREE.Mesh(
+      new THREE.TorusGeometry(4.9, 0.14, 8, 32),
+      registerRgb(new THREE.MeshStandardMaterial({ color: '#22d3ee', emissive: '#06b6d4', emissiveIntensity: 1.8 }), 0.1, 0.14, 0.96, 0.6, true),
+    );
+    stageRing.rotation.x = Math.PI / 2;
+    stageRing.position.y = 1.2 + 0.6;
+
+    const giantPortalOuter = new THREE.Mesh(
+      new THREE.TorusGeometry(4.6, 0.24, 10, 32),
+      registerRgb(new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0ea5e9', emissiveIntensity: 1.7 }), 0.35, 0.12, 0.96, 0.58, true),
+    );
+    giantPortalOuter.position.y = 1.2 + 6.4;
+    const giantPortalInner = new THREE.Mesh(
+      new THREE.TorusGeometry(3.25, 0.14, 8, 28),
+      registerRgb(new THREE.MeshStandardMaterial({ color: '#a855f7', emissive: '#7c3aed', emissiveIntensity: 1.7 }), 0.72, 0.15, 0.96, 0.6, true),
+    );
+    giantPortalInner.position.y = 1.2 + 6.4;
+
+    const giantCore = new THREE.Mesh(
+      snbtCrystalGeo,
+      new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#06b6d4', emissiveIntensity: 1.65, roughness: 0.14, metalness: 0.25 }),
+    );
+    giantCore.scale.set(3.2, 5.2, 3.2);
+    giantCore.position.y = 1.2 + 6.4;
+
+    const crystalIsleOrbit = new THREE.Group();
+    crystalIsleOrbit.position.y = 1.2 + 6.4;
+    snbtSubtestColors.forEach((hex, idx) => {
+      const a = (idx / 7) * Math.PI * 2;
+      const c = new THREE.Mesh(
+        snbtCrystalGeo,
+        new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 1.15, roughness: 0.16, metalness: 0.2 }),
+      );
+      c.scale.set(1.85, 3.1, 1.85);
+      c.position.set(Math.cos(a) * 5.6, Math.sin(a * 2) * 0.95, Math.sin(a) * 5.6);
+      crystalIsleOrbit.add(c);
+    });
+
+    g.add(stage1, stage2, stageRing, giantPortalOuter, giantPortalInner, giantCore, crystalIsleOrbit);
+    queueIslandPalm(x, z, -7.2, -5.5, 4.4, 1.1, true);
+    queueIslandPalm(x, z, -6.5, 5.6, 4.1, 2.7, true);
+    queueIslandRocks(x, z, r, 5, 108);
+    addIslandSign(g, x, z, r, '🔮 PULAU KRISTAL 3D', '#0891b2', 4.4);
+    islandAnims.push({ kind: 'portalOuter', mesh: giantPortalOuter });
+    islandAnims.push({ kind: 'portalInner', mesh: giantPortalInner });
+    islandAnims.push({ kind: 'crystalOrbit', mesh: crystalIsleOrbit });
+    islandAnims.push({ kind: 'crystalCore', mesh: giantCore, baseY: 1.2 + 6.4 });
+    registerIsland('crystal', { id: 'Pulau Kristal 3D', en: 'Crystal SNBT Isle' }, '🔮', x, z, r, 7);
+  }
+
+  // ---- 2 Playful Breaching Ocean Dolphins (Graceful Jumping Arcs in the Turquoise Sea!)
+  const dolphinSpecs = [
+    { cx: 76, cz: 38, r: 9.5, spd: 0.52, phase: 0.3 },
+    { cx: -64, cz: -68, r: 10.5, spd: -0.46, phase: 2.6 },
+  ];
+  const dolphinMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.22, metalness: 0.25 });
+  const dolphinBellyMat = new THREE.MeshLambertMaterial({ color: '#e0f2fe' });
+  const dolphinBodyGeo = new THREE.SphereGeometry(0.45, 10, 8);
+  const dolphinFinGeo = new THREE.ConeGeometry(0.18, 0.52, 5);
+  const dolphinFlukeGeo = new THREE.BoxGeometry(0.75, 0.08, 0.32);
+  const dolphins = dolphinSpecs.map((sp) => {
+    const dg = new THREE.Group();
+    const body = new THREE.Mesh(dolphinBodyGeo, dolphinMat);
+    body.scale.set(0.75, 0.72, 2.35);
+    const snout = new THREE.Mesh(dolphinFinGeo, dolphinMat);
+    snout.rotation.x = Math.PI / 2;
+    snout.scale.set(0.7, 0.9, 0.7);
+    snout.position.set(0, -0.04, 1.15);
+    const dorsal = new THREE.Mesh(dolphinFinGeo, dolphinMat);
+    dorsal.position.set(0, 0.42, -0.1);
+    dorsal.rotation.x = -0.45;
+    const belly = new THREE.Mesh(dolphinBodyGeo, dolphinBellyMat);
+    belly.scale.set(0.58, 0.4, 1.8);
+    belly.position.set(0, -0.16, 0.08);
+    const fluke = new THREE.Mesh(dolphinFlukeGeo, dolphinMat);
+    fluke.position.set(0, 0.02, -1.12);
+    dg.add(body, snout, dorsal, belly, fluke);
+    scene.add(dg);
+    return { group: dg, ...sp };
+  });
+
   // Batch ALL 9 Ocean-Island Palms (curved 5-seg trunks + coconuts + arched 2-seg fronds) into 3 InstancedMeshes!
   {
     const iTrunkMats = [];
@@ -3939,6 +4154,14 @@ export function createMiniWorld(
 
     lampHaloInst.visible = tp.isNight || key === 'sunset';
     lampHaloInst.material.opacity = tp.isNight ? 0.88 : 0.28;
+    if (lighthouseBeamPivot && lighthouseBeamMat) {
+      lighthouseBeamPivot.visible = tp.isNight || key === 'sunset';
+      lighthouseBeamMat.opacity = tp.isNight ? 0.44 : 0.18;
+    }
+    for (let i = 0; i < billboardNightSpots.length; i++) {
+      billboardNightSpots[i].visible = tp.isNight;
+    }
+    porchLamp.material.emissiveIntensity = tp.isNight ? 3.4 : 1.9;
 
     headlightBeams.visible = tp.isNight;
     boatBeamGroup.visible = tp.isNight;
@@ -5217,11 +5440,37 @@ export function createMiniWorld(
       coastalSailboat.rotation.z = Math.sin(now * 1.15) * 0.075;
       coastalSailboat.rotation.x = Math.cos(now * 0.95) * 0.05;
 
-      // Smoothly rotate single-draw-call cloud ring & glide archipelago seagulls across the sky!
+      // Smoothly rotate single-draw-call cloud ring, lighthouse beam, SNBT Orrery, seagulls & dolphins!
       cloudRing.rotation.y += dt * 0.012;
+      if (lighthouseBeamPivot && lighthouseBeamPivot.visible) {
+        lighthouseBeamPivot.rotation.y = now * 0.55;
+      }
+      orreryOrbitGroup.rotation.y = now * 0.48;
+      orreryOrbitRingA.rotation.z = now * 0.35;
+      orreryOrbitRingB.rotation.y = -now * 0.52;
+      orreryCore.rotation.y = -now * 0.85;
+      orreryCore.position.y = 2.35 + Math.sin(now * 2.2) * 0.14;
+      for (let i = 0; i < orreryCrystals.length; i++) {
+        const oc = orreryCrystals[i];
+        oc.mesh.rotation.y = now * 1.4 + oc.idx;
+        oc.mesh.position.y = Math.sin(now * 2.4 + oc.angle * 2) * 0.26;
+      }
       updateSeagulls(now);
 
-      // Ocean island life: smooth volcano smoke, Monas flame flicker, treasure beam pulse, fortress flag
+      for (let i = 0; i < dolphins.length; i++) {
+        const d = dolphins[i];
+        const ang = now * d.spd + d.phase;
+        const dx = d.cx + Math.cos(ang) * d.r;
+        const dz = d.cz + Math.sin(ang) * d.r;
+        const jumpPhase = (now * 0.62 + d.phase) % (Math.PI * 2);
+        const arc = Math.sin(jumpPhase);
+        const dy = -1.35 + Math.max(-0.5, arc) * 3.15;
+        const heading = d.spd > 0 ? -ang : -ang + Math.PI;
+        d.group.position.set(dx, dy, dz);
+        d.group.rotation.set(-Math.cos(jumpPhase) * 0.65, heading, 0, 'YXZ');
+      }
+
+      // Ocean island life: smooth volcano smoke, Monas flame flicker, treasure beam pulse, fortress flag & Crystal Isle
       for (const a of islandAnims) {
         if (a.kind === 'smoke') {
           const t = (now * 0.16 + a.phase) % 1;
@@ -5237,6 +5486,17 @@ export function createMiniWorld(
           a.mesh.rotation.y = now * 0.6;
         } else if (a.kind === 'flag') {
           a.mesh.rotation.y = Math.sin(now * 2.8) * 0.25;
+        } else if (a.kind === 'portalOuter') {
+          a.mesh.rotation.y = now * 0.42;
+          a.mesh.rotation.x = Math.sin(now * 0.35) * 0.24;
+        } else if (a.kind === 'portalInner') {
+          a.mesh.rotation.y = -now * 0.65;
+          a.mesh.rotation.z = now * 0.35;
+        } else if (a.kind === 'crystalOrbit') {
+          a.mesh.rotation.y = now * 0.38;
+        } else if (a.kind === 'crystalCore') {
+          a.mesh.rotation.y = -now * 0.72;
+          a.mesh.position.y = a.baseY + Math.sin(now * 2.2) * 0.32;
         }
       }
 

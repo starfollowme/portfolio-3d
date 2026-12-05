@@ -703,6 +703,7 @@ export function createCrystalOceanMaterial(islandHalf) {
         dIslets = min(dIslets, length(p - uIslets[4].xy) - uIslets[4].z);
         dIslets = min(dIslets, length(p - uIslets[5].xy) - uIslets[5].z);
         dIslets = min(dIslets, length(p - uIslets[6].xy) - uIslets[6].z);
+        dIslets = min(dIslets, length(p - uIslets[7].xy) - uIslets[7].z);
         float dAnyShore = min(distShore, dIslets + cn);
 
         float shallowT = 1.0 - smoothstep(-0.5, 11.5, dAnyShore);
@@ -837,11 +838,23 @@ export function createDynamicSkySystem(scene, sunDir) {
   const starField = new THREE.Points(starGeo, starMat);
   scene.add(starField);
 
-  // Pearlescent Full Moon visible in Cyber-Night Mode
-  const moonMesh = new THREE.Mesh(
+  // Pearlescent Full Moon + Soft Atmospheric Moon Halo visible in Cyber-Night Mode
+  const moonMesh = new THREE.Group();
+  const moonCore = new THREE.Mesh(
     new THREE.SphereGeometry(8.5, 16, 12),
     new THREE.MeshBasicMaterial({ color: '#eef2ff' }),
   );
+  const moonHalo = new THREE.Mesh(
+    new THREE.SphereGeometry(13.5, 16, 12),
+    new THREE.MeshBasicMaterial({
+      color: '#93c5fd',
+      transparent: true,
+      opacity: 0.16,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  moonMesh.add(moonCore, moonHalo);
   moonMesh.position.set(-104, 98, -155);
   moonMesh.visible = false;
   scene.add(moonMesh);
@@ -1057,6 +1070,9 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
   const isletGrassMat = new THREE.MeshLambertMaterial({ color: '#7eb560' });
   const isletSandMat = new THREE.MeshLambertMaterial({ color: '#ebd0a2' });
 
+  let lighthouseBeamPivot = null;
+  let lighthouseBeamMat = null;
+
   function addOceanIslet(ix, iz, radius, hasLighthouse = false) {
     const ig = new THREE.Group();
     ig.position.set(ix, -0.65, iz);
@@ -1085,7 +1101,38 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
       lantern.position.y = 4.78;
       const cap = new THREE.Mesh(new THREE.ConeGeometry(0.68, 0.75, 10), redM);
       cap.position.y = 5.45;
-      ig.add(b1, b2, b3, lantern, cap);
+
+      // Rotating Twin-Cone Volumetric Lighthouse Sweep Beam (zero GPU lights!)
+      const lhTex = canvasTex(64, 128, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, 'rgba(254, 249, 195, 0.82)');
+        g.addColorStop(0.32, 'rgba(254, 240, 138, 0.36)');
+        g.addColorStop(0.75, 'rgba(254, 240, 138, 0.08)');
+        g.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      });
+      lighthouseBeamPivot = new THREE.Group();
+      lighthouseBeamPivot.position.y = 4.78;
+      lighthouseBeamMat = new THREE.MeshBasicMaterial({
+        map: lhTex,
+        color: '#fef08a',
+        transparent: true,
+        opacity: 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const beamConeGeo = new THREE.ConeGeometry(1.9, 17.5, 12, 1, true);
+      const beamA = new THREE.Mesh(beamConeGeo, lighthouseBeamMat);
+      beamA.rotation.z = Math.PI / 2;
+      beamA.position.x = 9.05;
+      const beamB = new THREE.Mesh(beamConeGeo, lighthouseBeamMat);
+      beamB.rotation.z = -Math.PI / 2;
+      beamB.position.x = -9.05;
+      lighthouseBeamPivot.add(beamA, beamB);
+
+      ig.add(b1, b2, b3, lantern, cap, lighthouseBeamPivot);
     }
     scene.add(ig);
   }
@@ -1149,7 +1196,7 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider) {
   boat.add(hull, stripe, mast, mainSail, pennant);
   scene.add(boat);
 
-  return { boat, palmFrondMat, isletGrassMat, isletSandMat, rockInst, rockData };
+  return { boat, palmFrondMat, isletGrassMat, isletSandMat, rockInst, rockData, lighthouseBeamPivot, lighthouseBeamMat };
 }
 
 // =========================================================================
@@ -1176,8 +1223,8 @@ export function addStreetlampsAndFlora(scene, addStaticCollider) {
   const lampCoords = [
     [-5.2, -13.0],
     [6.0, -13.0],
-    [-19.5, -29.0],
-    [20.5, -29.0],
+    [-22.2, -29.8],
+    [23.0, -29.8],
     [15.5, -3.6],
     [-15.5, -3.6],
     [26.5, 6.8],
