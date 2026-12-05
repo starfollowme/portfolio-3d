@@ -56,6 +56,8 @@ const UI_TEXT = {
     warpArchive: '24 Repo',
     warpContact: 'Kontak',
     warpBoat: '⛵ Perahu',
+    warpRocket: '🚀 Roket',
+    warpBackEarth: '🌍 Pulau',
     quickModeBtn: 'Mode Cepat',
     feedbackNavBtn: 'Feedback',
     currentZoneLabel: 'ZONA AKTIF',
@@ -66,7 +68,7 @@ const UI_TEXT = {
     steerEasy: 'Setir: Mudah',
     steerClassic: 'Setir: Klasik',
     joyLabel: 'GESER 360°',
-    hudTip: 'WASD/Panah ikut arah layar · 1–6 warp · B naik perahu · Klik tanah auto-jalan!',
+    hudTip: 'WASD/Panah ikut arah layar · 1–6 warp · B perahu · L roket luar angkasa!',
     btnHornShort: 'BEEP!',
     btnResetShort: 'RESET',
     drawerBadge: 'MODE CEPAT HRD · RINGKASAN LENGKAP',
@@ -131,9 +133,9 @@ const UI_TEXT = {
       'Sudut hiburan di Barat-Laut pulau 3D — klik lukisan berbingkai emas di pulau atau pilih di bawah untuk melihat versi HD penuh.',
     btnMemeViewHd: 'Lihat HD',
     btnMemeWarp3d: 'Ke Bingkai 3D →',
-    studioBtn: 'Studio',
-    studioTitle: 'Studio Pulau 3D',
-    studioSub: 'Ubah musim, waktu & gaya mobil real-time',
+    studioBtn: 'Musim',
+    studioTitle: 'Musim & Studio 3D',
+    studioSub: 'Ganti musim, siang/malam, skin mobil & grafis',
     secTimeLabel: 'WAKTU & PENCAHAYAAN',
     secSeasonLabel: 'GANTI MUSIM BEBAS',
     secSkinLabel: 'SKIN CYBER-ROVER',
@@ -141,6 +143,8 @@ const UI_TEXT = {
     secPerfLabel: 'GRAFIS & KONTROL',
     deskMouseHint: '🖱 Drag Putar · Scroll Zoom · Klik Tanah Auto-Jalan',
     deskBoatBtn: 'Perahu (B)',
+    deskRocketBtn: 'Roket (L)',
+    deskEarthBtn: 'Pulau (L)',
     deskPhotoBtn: 'Foto (P)',
     photoModeBtn: 'Mode Foto 360°',
     photoSnapBtn: 'Simpan PNG',
@@ -159,6 +163,8 @@ const UI_TEXT = {
     warpArchive: '24 Repos',
     warpContact: 'Contact',
     warpBoat: '⛵ Boat',
+    warpRocket: '🚀 Rocket',
+    warpBackEarth: '🌍 Island',
     quickModeBtn: 'Quick View',
     feedbackNavBtn: 'Feedback',
     currentZoneLabel: 'ACTIVE ZONE',
@@ -169,7 +175,7 @@ const UI_TEXT = {
     steerEasy: 'Steer: Easy',
     steerClassic: 'Steer: Classic',
     joyLabel: 'DRAG 360°',
-    hudTip: 'WASD/Arrows follow screen · 1–6 warp · B to board boat · Click ground to auto-drive!',
+    hudTip: 'WASD/Arrows follow screen · 1–6 warp · B boat · L launch rocket to space!',
     btnHornShort: 'BEEP!',
     btnResetShort: 'RESET',
     drawerBadge: 'RECRUITER QUICK VIEW · FULL DIRECTORY',
@@ -233,9 +239,9 @@ const UI_TEXT = {
       'Open-air gold-framed meme pavilion on the North-West shore — click any 3D painting in the world or inspect the full HD collection below.',
     btnMemeViewHd: 'Open HD',
     btnMemeWarp3d: 'Warp to 3D Frame →',
-    studioBtn: 'Studio',
-    studioTitle: '3D Island Studio',
-    studioSub: 'Switch season, time, car skin & RGB live',
+    studioBtn: 'Seasons',
+    studioTitle: 'Seasons & 3D Studio',
+    studioSub: 'Switch seasons, time, car skin & graphics live',
     secTimeLabel: 'TIME & LIGHTING',
     secSeasonLabel: 'FREE 4-SEASON SWITCH',
     secSkinLabel: 'CYBER-ROVER SKIN',
@@ -243,6 +249,8 @@ const UI_TEXT = {
     secPerfLabel: 'GRAPHICS & CONTROLS',
     deskMouseHint: '🖱 Drag Orbit · Scroll Zoom · Click Ground Auto-Drive',
     deskBoatBtn: 'Boat (B)',
+    deskRocketBtn: 'Rocket (L)',
+    deskEarthBtn: 'Island (L)',
     deskPhotoBtn: 'Photo (P)',
     photoModeBtn: '360° Photo Mode',
     photoSnapBtn: 'Save PNG',
@@ -321,6 +329,15 @@ const hudSeasonIco = document.getElementById('hud-season-ico');
 const hudStarCount = document.getElementById('hud-star-count');
 const photoModeBar = document.getElementById('photo-mode-bar');
 const shutterFlash = document.getElementById('shutter-flash');
+const spaceWarpOverlay = document.getElementById('space-warp-overlay');
+const warpEmblemEl = document.getElementById('warp-emblem');
+const warpTitleEl = document.getElementById('warp-title');
+const warpSubEl = document.getElementById('warp-sub');
+const warpBarFillEl = document.getElementById('warp-bar-fill');
+const topRocketLabel = document.getElementById('top-rocket-label');
+const deskRocketIco = document.getElementById('desk-rocket-ico');
+const deskRocketLbl = document.getElementById('desk-rocket-lbl');
+const mobRocketBtn = document.getElementById('btn-mob-rocket');
 const warpButtons = [...document.querySelectorAll('#hud-warps [data-warp]')];
 
 // =========================================================================
@@ -376,8 +393,24 @@ const ACHIEVEMENTS = [
     desc: { id: 'Kunjungi 6 pulau pakai perahu', en: 'Sail to all 6 ocean islands' },
     unlocked: false,
   },
+  {
+    id: 'astronaut',
+    ico: '🚀',
+    title: { id: 'Astronot @starfollowme', en: 'Space Explorer' },
+    desc: { id: 'Terbang ke luar angkasa pakai roket', en: 'Blast off into outer space via rocket' },
+    unlocked: false,
+  },
 ];
 let islandsFound = 0;
+let spaceModeActive = false;
+
+function syncSpaceLabels() {
+  const t = UI_TEXT[lang];
+  if (topRocketLabel) topRocketLabel.textContent = spaceModeActive ? t.warpBackEarth : t.warpRocket;
+  if (deskRocketIco) deskRocketIco.textContent = spaceModeActive ? '🌍' : '🚀';
+  if (deskRocketLbl) deskRocketLbl.textContent = spaceModeActive ? t.deskEarthBtn : t.deskRocketBtn;
+  if (mobRocketBtn) mobRocketBtn.textContent = spaceModeActive ? '🌍' : '🚀';
+}
 
 function showAchievementToast(ico, titleText, subText) {
   if (!achieveToast) return;
@@ -474,6 +507,10 @@ function handleTriggerPad(pad) {
     world.boardBoat();
   } else if (pad.type === 'disembark') {
     world.leaveBoat();
+  } else if (pad.type === 'rocket') {
+    world.launchRocket();
+  } else if (pad.type === 'landEarth') {
+    world.landOnEarth(false);
   }
 }
 
@@ -496,9 +533,11 @@ world = createMiniWorld(worldCanvas, {
     const pct = Math.min(100, Math.round((kmh / (boosting ? 118 : 82)) * 100));
     activeZoneKey = zone;
     const zoneTxt =
-      zone === 'ocean'
-        ? `🌊 ${island ? island[lang] : lang === 'id' ? 'Samudra Lepas' : 'Open Sea'}`
-        : (ZONE_WARPS[zone] || ZONE_WARPS.spawn).label[lang];
+      zone === 'space'
+        ? `🌌 ${island ? island[lang] : lang === 'id' ? 'Orbit Luar Angkasa' : 'Outer Space Orbit'}`
+        : zone === 'ocean'
+          ? `🌊 ${island ? island[lang] : lang === 'id' ? 'Samudra Lepas' : 'Open Sea'}`
+          : (ZONE_WARPS[zone] || ZONE_WARPS.spawn).label[lang];
 
     if (kmh !== lastHudKmh) {
       lastHudKmh = kmh;
@@ -526,7 +565,10 @@ world = createMiniWorld(worldCanvas, {
         hudZone.textContent = zoneTxt;
       }
       warpButtons.forEach((b) => {
-        const isActive = b.dataset.warp === zone || (b.dataset.warp === 'dock' && zone === 'ocean');
+        const isActive =
+          b.dataset.warp === zone ||
+          (b.dataset.warp === 'dock' && zone === 'ocean') ||
+          (b.dataset.warp === 'rocket' && zone === 'space');
         b.classList.toggle('is-active', isActive);
       });
     }
@@ -535,7 +577,7 @@ world = createMiniWorld(worldCanvas, {
     updateEngineSound(kmh, !isAnyOverlayOpen() && !photoModeActive);
 
     // Track visited exploration zones for Achievements
-    if (zone && zone !== 'spawn' && zone !== 'ocean' && zone !== 'dock' && !visitedZones.has(zone)) {
+    if (zone && zone !== 'spawn' && zone !== 'ocean' && zone !== 'dock' && zone !== 'rocket' && zone !== 'space' && !visitedZones.has(zone)) {
       visitedZones.add(zone);
       if (zone === 'memes') unlockAchievement('memecurator');
       if (visitedZones.size >= 6) unlockAchievement('explorer');
@@ -544,7 +586,7 @@ world = createMiniWorld(worldCanvas, {
 
     // GPU-composited translate3d Mini-Map Radar update (Desktop only — zero layout reflow!)
     if (!isMobileUi && mmCar) {
-      const span = zone === 'ocean' ? 168 : ISLAND_HALF;
+      const span = zone === 'space' ? 132 : zone === 'ocean' ? 168 : ISLAND_HALF;
       const mx = Math.round(Math.max(4, Math.min(50, 24.5 + (x / span) * 24)));
       const mz = Math.round(Math.max(4, Math.min(50, 24.5 + (z / span) * 24)));
       if (mx !== lastMmX || mz !== lastMmZ) {
@@ -616,8 +658,11 @@ world = createMiniWorld(worldCanvas, {
   },
   onVehicleChange(mode) {
     document.body.classList.toggle('is-boat-mode', mode === 'boat');
+    spaceModeActive = mode === 'space';
+    document.body.classList.toggle('is-space-mode', spaceModeActive);
+    syncSpaceLabels();
     if (mobDriftLbl) {
-      mobDriftLbl.textContent = mode === 'boat' ? (lang === 'id' ? 'REM' : 'BRAKE') : 'DRIFT';
+      mobDriftLbl.textContent = mode === 'boat' || mode === 'space' ? (lang === 'id' ? 'REM' : 'BRAKE') : 'DRIFT';
     }
     if (mode === 'boat') {
       showAchievementToast(
@@ -627,7 +672,57 @@ world = createMiniWorld(worldCanvas, {
           ? 'Jelajahi 6 pulau · SHIFT turbo · B / ENTER di dermaga untuk turun'
           : 'Explore 6 islands · SHIFT turbo · B / ENTER at dock to disembark',
       );
+    } else if (mode === 'space') {
+      unlockAchievement('astronaut');
     }
+  },
+  onSpaceStateChange({ state, mode }) {
+    if (!spaceWarpOverlay) return;
+    if (state === 'launching') {
+      setStudioOpen(false);
+      showAchievementToast(
+        '🚀',
+        lang === 'id' ? '3... 2... 1... MELUNCUR!' : '3... 2... 1... LIFTOFF!',
+        lang === 'id' ? 'Menuju Orbit Luar Angkasa @starfollowme...' : 'Heading into Outer Space Orbit...',
+      );
+    } else if (state === 'loading') {
+      const toEarth = mode === 'toEarth';
+      if (warpEmblemEl) warpEmblemEl.textContent = toEarth ? '🌍' : '🚀';
+      if (warpTitleEl) {
+        warpTitleEl.textContent = toEarth
+          ? lang === 'id'
+            ? 'MENDARAT KEMBALI KE PULAU 3D...'
+            : 'RE-ENTERING 3D ISLAND ATMOSPHERE...'
+          : lang === 'id'
+            ? 'MEMASUKI ORBIT LUAR ANGKASA...'
+            : 'ENTERING OUTER SPACE ORBIT...';
+      }
+      if (warpSubEl) {
+        warpSubEl.textContent = toEarth
+          ? lang === 'id'
+            ? 'Menyiapkan Landasan Roket & Cyber-Rover...'
+            : 'Preparing Rocket Launchpad & Cyber-Rover...'
+          : lang === 'id'
+            ? 'Memuat Galaksi 3D @starfollowme · 5 Planet & Sabuk Asteroid'
+            : 'Loading 3D Galaxy · 5 Cosmic Planets & Asteroid Belt';
+      }
+      if (warpBarFillEl) {
+        warpBarFillEl.style.animation = 'none';
+        void warpBarFillEl.offsetWidth;
+        warpBarFillEl.style.animation = '';
+      }
+      spaceWarpOverlay.hidden = false;
+    } else if (state === 'space' || state === 'earth') {
+      spaceWarpOverlay.hidden = true;
+      lastHudZoneTxt = '';
+    }
+  },
+  onSpaceLandmarkVisited({ name, icon, count, total }) {
+    showAchievementToast(
+      icon,
+      lang === 'id' ? `${name.id} ditemukan! (${count}/${total})` : `${name.en} discovered! (${count}/${total})`,
+      lang === 'id' ? 'Dekati planet & tekan ENTER/TAP untuk membuka' : 'Approach planet & press ENTER/TAP to inspect',
+    );
   },
 });
 
@@ -739,6 +834,13 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     unlockAudio();
     world.toggleBoat();
+    return;
+  }
+
+  if (e.code === 'KeyL' && !photoModeActive) {
+    e.preventDefault();
+    unlockAudio();
+    world.toggleSpace();
     return;
   }
 
@@ -908,6 +1010,16 @@ document.getElementById('btn-hud-reset')?.addEventListener('click', () => {
 document.getElementById('btn-mob-boat')?.addEventListener('click', () => {
   ensureAudio();
   world.toggleBoat();
+});
+
+document.getElementById('btn-mob-rocket')?.addEventListener('click', () => {
+  ensureAudio();
+  world.toggleSpace();
+});
+
+document.getElementById('btn-desk-rocket')?.addEventListener('click', () => {
+  ensureAudio();
+  world.toggleSpace();
 });
 
 document.getElementById('btn-desk-boat')?.addEventListener('click', () => {
@@ -1145,6 +1257,11 @@ warpButtons.forEach((btn) => {
       world.toggleBoat();
       return;
     }
+    if (z === 'rocket') {
+      if (!quickDrawer.hidden) closeQuickDrawer();
+      world.toggleSpace();
+      return;
+    }
     const targetSec = ZONE_TO_DRAWER[z] || 'qv-projects';
     if (!quickDrawer.hidden) {
       jumpDrawerSection(targetSec);
@@ -1334,6 +1451,7 @@ function renderPage() {
   renderArchiveTable();
   renderMemeGallery();
   renderAchievementsList();
+  syncSpaceLabels();
   if (!memeModal.hidden) renderActiveMemeSlide();
   renderPrompt();
 }
@@ -1811,6 +1929,10 @@ if (params.has('zone')) {
 
 if (params.get('boat') === '1') {
   world.boardBoat();
+}
+
+if (params.get('space') === '1') {
+  world.enterSpaceInstant();
 }
 
 if (params.get('studio') === '1') {

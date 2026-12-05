@@ -53,6 +53,16 @@
   <!-- Camera Shutter Flash Overlay (Photo Mode PNG Capture) -->
   <div id="shutter-flash" class="shutter-flash" aria-hidden="true"></div>
 
+  <!-- Seamless Cosmic Warp Loading Overlay (Rocket Launch -> Outer Space / Return to Island) -->
+  <div id="space-warp-overlay" class="space-warp-overlay" hidden role="status" aria-live="polite">
+    <div class="warp-card">
+      <div class="warp-emblem" id="warp-emblem" aria-hidden="true">🚀</div>
+      <strong class="warp-title" id="warp-title">MEMASUKI ORBIT LUAR ANGKASA...</strong>
+      <p class="warp-sub" id="warp-sub">Memuat Galaksi 3D @starfollowme · 5 Planet &amp; Sabuk Asteroid</p>
+      <div class="warp-bar"><div class="warp-bar-fill" id="warp-bar-fill"></div></div>
+    </div>
+  </div>
+
   <!-- Cinematic Drone Photo Mode Minimal Floating Bar -->
   <div id="photo-mode-bar" class="photo-mode-bar" hidden role="toolbar" aria-label="Drone Photo Mode">
     <div class="photo-quick-group" role="group" aria-label="Waktu">
@@ -120,14 +130,18 @@
           <span class="zone-dot" style="--dot:#06b6d4"></span>
           <span data-i18n="warpBoat">⛵ Perahu</span>
         </button>
+        <button type="button" class="warp-pill" data-warp="rocket" id="btn-top-rocket">
+          <span class="zone-dot" style="--dot:#ec4899"></span>
+          <span id="top-rocket-label" data-i18n="warpRocket">🚀 Roket</span>
+        </button>
       </nav>
 
-      <!-- Right Controls: Studio (Musim/Waktu/Skin/Stars), Quick Mode, Feedback, SFX, Lang, Admin -->
+      <!-- Right Controls: Musim (Seasons/Time/Skin/Stars), Quick Mode, Feedback, SFX, Lang, Admin -->
       <div class="hud-actions">
         <button id="btn-world-studio" class="hud-btn btn-studio" type="button" aria-expanded="false"
-          title="Ganti Musim, Siang/Malam, Skin Mobil, RGB, Foto & Misi">
-          <span class="studio-ico" id="hud-season-ico" aria-hidden="true">🎨</span>
-          <span class="studio-label" data-i18n="studioBtn">Studio</span>
+          title="Ganti Musim (Panas/Semi/Gugur/Salju), Siang/Malam, Skin Mobil, RGB & Misi">
+          <span class="studio-ico" id="hud-season-ico" aria-hidden="true">☀</span>
+          <span class="studio-label" data-i18n="studioBtn">Musim</span>
           <em class="star-pill" id="hud-star-count">★ 0/8</em>
         </button>
 
@@ -176,19 +190,10 @@
     <section id="world-studio-popover" class="studio-popover" hidden aria-label="World Studio Customizer">
       <div class="studio-head">
         <div>
-          <strong data-i18n="studioTitle">Studio Pulau 3D</strong>
-          <small data-i18n="studioSub">Ubah musim, waktu &amp; gaya mobil real-time</small>
+          <strong data-i18n="studioTitle">Musim &amp; Studio 3D</strong>
+          <small data-i18n="studioSub">Ganti musim, siang/malam, skin mobil &amp; grafis</small>
         </div>
-        <button id="btn-close-studio" class="studio-close" type="button" aria-label="Tutup Studio">✕</button>
-      </div>
-
-      <div class="studio-section">
-        <span class="studio-sec-label" data-i18n="secTimeLabel">WAKTU &amp; PENCAHAYAAN</span>
-        <div class="studio-grid-3" id="studio-time-grid">
-          <button type="button" class="studio-pill" data-time="day">☀ Siang</button>
-          <button type="button" class="studio-pill is-active" data-time="sunset">🌅 Senja</button>
-          <button type="button" class="studio-pill" data-time="night">🌙 Malam</button>
-        </div>
+        <button id="btn-close-studio" class="studio-close" type="button" aria-label="Tutup Menu Musim">✕</button>
       </div>
 
       <div class="studio-section">
@@ -198,6 +203,15 @@
           <button type="button" class="studio-pill" data-season="spring">🌸 Semi Sakura</button>
           <button type="button" class="studio-pill" data-season="autumn">🍂 Gugur</button>
           <button type="button" class="studio-pill" data-season="winter">❄ Salju</button>
+        </div>
+      </div>
+
+      <div class="studio-section">
+        <span class="studio-sec-label" data-i18n="secTimeLabel">WAKTU &amp; PENCAHAYAAN</span>
+        <div class="studio-grid-3" id="studio-time-grid">
+          <button type="button" class="studio-pill" data-time="day">☀ Siang</button>
+          <button type="button" class="studio-pill is-active" data-time="sunset">🌅 Senja</button>
+          <button type="button" class="studio-pill" data-time="night">🌙 Malam</button>
         </div>
       </div>
 
@@ -256,7 +270,7 @@
       <div class="studio-section">
         <div class="studio-ach-head">
           <span class="studio-sec-label" data-i18n="secAchLabel">MISI &amp; LENCANA PULAU</span>
-          <span id="studio-ach-progress" class="ach-count">0 / 7</span>
+          <span id="studio-ach-progress" class="ach-count">0 / 8</span>
         </div>
         <div id="studio-ach-list" class="studio-ach-list"></div>
       </div>
@@ -340,6 +354,9 @@
     <aside class="hud-desktop-dock hud-desktop-only" id="hud-desktop-right" aria-label="Desktop mouse hints and quick actions">
       <span class="desk-mouse-hint" data-i18n="deskMouseHint">🖱 Drag Putar · Scroll Zoom · Klik Tanah Auto-Jalan</span>
       <div class="desk-quick-btns">
+        <button type="button" class="desk-chip-btn" id="btn-desk-rocket" title="Luncurkan Roket ke Luar Angkasa / Kembali ke Pulau (L)">
+          <span id="desk-rocket-ico">🚀</span><span id="desk-rocket-lbl" data-i18n="deskRocketBtn">Roket (L)</span>
+        </button>
         <button type="button" class="desk-chip-btn" id="btn-desk-boat" title="Naik / Turun Speedboat (B)">
           <span>⛵</span><span data-i18n="deskBoatBtn">Perahu (B)</span>
         </button>
@@ -380,6 +397,7 @@
     <!-- MOBILE ONLY: RIGHT-THUMB Ergonomic Arcade Action Buttons (Big Turbo + Drift + Quick Boat/Horn/Reset) -->
     <aside class="mob-right-actions hud-mobile-only" id="hud-mobile-right" aria-label="Right thumb driving action buttons">
       <div class="mob-util-row">
+        <button type="button" class="mob-mini-btn mob-rocket-btn" id="btn-mob-rocket" aria-label="Luncurkan roket ke luar angkasa" title="Roket / Luar Angkasa">🚀</button>
         <button type="button" class="mob-mini-btn" id="btn-mob-boat" aria-label="Naik atau turun perahu" title="Perahu">⛵</button>
         <button type="button" class="mob-mini-btn" id="btn-hud-horn" aria-label="Klakson" title="Klakson">📯</button>
         <button type="button" class="mob-mini-btn" id="btn-hud-reset" aria-label="Reset posisi" title="Reset">↻</button>
