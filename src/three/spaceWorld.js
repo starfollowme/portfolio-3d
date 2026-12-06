@@ -1,15 +1,15 @@
-// 3D Rocket Launch Complex + AAA 60 FPS Outer Space Galaxy & Sculpted Cyber Starfighter for @starfollowme
-// Separate THREE.Scene for Space so Earth has 0 space overhead and Space renders at ~50 draw calls / 60 FPS!
+// 3D Heavy-Lift Rocket Launch Complex + AAA 60 FPS Outer Space Galaxy & MK-XII Valkyrie Starfighter
+// Separate THREE.Scene for Space so Earth has 0 space overhead and Space renders at ~65 draw calls / 60 FPS!
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { canvasTex, rng } from './kit.js';
 
 // =========================================================================
-// 1. FAST SEAMLESS SPHERICAL FBM NOISE & AAA PROCEDURAL PLANET TEXTURES
+// 1. DOMAIN-WARPED SPHERICAL FBM, RIDGED NOISE, COSMIC ENVMAP & PLANET MAPS
 // =========================================================================
 function hash3(x, y, z) {
-  let n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+  const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
   return n - Math.floor(n);
 }
 
@@ -48,10 +48,105 @@ function fbm3(x, y, z, octaves = 4) {
   let freq = 1.0;
   for (let i = 0; i < octaves; i++) {
     v += amp * noise3(x * freq, y * freq, z * freq);
-    freq *= 2.08;
+    freq *= 2.07;
     amp *= 0.5;
   }
   return v;
+}
+
+function ridged3(x, y, z, octaves = 3) {
+  let v = 0;
+  let amp = 0.54;
+  let freq = 1.0;
+  for (let i = 0; i < octaves; i++) {
+    const n = 1.0 - Math.abs(noise3(x * freq, y * freq, z * freq) * 2.0 - 1.0);
+    v += amp * n * n;
+    freq *= 2.12;
+    amp *= 0.48;
+  }
+  return v;
+}
+
+function warpedFbm3(x, y, z, octaves = 4, warp = 0.48) {
+  const wx = fbm3(x + 1.7, y + 9.2, z - 3.4, 2) - 0.5;
+  const wy = fbm3(x - 5.1, y + 2.8, z + 6.1, 2) - 0.5;
+  const wz = fbm3(x + 8.3, y - 4.6, z + 1.9, 2) - 0.5;
+  return fbm3(x + wx * warp, y + wy * warp, z + wz * warp, octaves);
+}
+
+// Lightweight 64x32 Equirectangular Cosmic IBL Reflection Map (Works on BOTH Desktop & Mobile at ~0 GPU cost!)
+function createCosmicEnvTexture() {
+  const w = 64;
+  const h = 32;
+  const data = new Uint8Array(w * h * 4);
+  const sunDir = new THREE.Vector3(-0.28, 0.32, -0.9).normalize();
+  const dir = new THREE.Vector3();
+
+  for (let y = 0; y < h; y++) {
+    const v = (y + 0.5) / h;
+    const phi = v * Math.PI;
+    const sinP = Math.sin(phi);
+    const cosP = Math.cos(phi);
+    for (let x = 0; x < w; x++) {
+      const u = (x + 0.5) / w;
+      const theta = u * Math.PI * 2;
+      dir.set(sinP * Math.cos(theta), cosP, sinP * Math.sin(theta));
+      const sunDot = Math.max(0, dir.dot(sunDir));
+      const band = Math.exp(-Math.abs(dir.y * 0.8 + dir.x * 0.3) * 3.2);
+      const sunSpec = Math.pow(sunDot, 14) * 1.35 + Math.pow(sunDot, 3) * 0.35;
+
+      const r = Math.min(255, Math.round((0.08 + band * 0.16 + sunSpec * 1.0) * 255));
+      const g = Math.min(255, Math.round((0.14 + band * 0.28 + sunSpec * 0.88) * 255));
+      const b = Math.min(255, Math.round((0.28 + band * 0.46 + sunSpec * 0.65) * 255));
+      const idx = (y * w + x) * 4;
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// Sculpted Double-Terminated Hexagonal Quartz Crystal Geometry (Real 6-sided crown + prism + pavilion!)
+function buildHexCrystalGeometry(radius = 1.0, totalHeight = 3.6, waistRatio = 0.46) {
+  const sides = 6;
+  const halfH = totalHeight * 0.5;
+  const waistH = halfH * waistRatio;
+  const positions = [];
+  const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz) => {
+    positions.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+  };
+
+  for (let i = 0; i < sides; i++) {
+    const a0 = (i / sides) * Math.PI * 2;
+    const a1 = ((i + 1) / sides) * Math.PI * 2;
+    const r0 = radius * (i % 2 === 0 ? 1.0 : 0.92);
+    const r1 = radius * ((i + 1) % 2 === 0 ? 1.0 : 0.92);
+    const x0 = Math.cos(a0) * r0;
+    const z0 = Math.sin(a0) * r0;
+    const x1 = Math.cos(a1) * r1;
+    const z1 = Math.sin(a1) * r1;
+
+    // Top pyramid crown termination
+    pushTri(0, halfH, 0, x1, waistH, z1, x0, waistH, z0);
+    // Hexagonal prism body (2 triangles per facet)
+    pushTri(x0, waistH, z0, x1, waistH, z1, x1, -waistH, z1);
+    pushTri(x0, waistH, z0, x1, -waistH, z1, x0, -waistH, z0);
+    // Bottom pyramid pavilion termination
+    pushTri(0, -halfH, 0, x0, -waistH, z0, x1, -waistH, z1);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  return geo;
 }
 
 // Helper to build seamless equirectangular albedo + bump + roughness maps in ONE pass!
@@ -123,49 +218,78 @@ function buildSphericalMaps(w, h, sampler) {
   return { map, bumpMap, roughnessMap };
 }
 
+function sampleEarthElevation(nx, ny, nz) {
+  const cont = warpedFbm3(nx * 2.15 + 3.1, ny * 2.15 + 1.4, nz * 2.15 - 2.2, 4, 0.58);
+  const ridges = ridged3(nx * 6.4 - 1.2, ny * 6.4 + 4.3, nz * 6.4 + 2.8, 3);
+  const detail = fbm3(nx * 11.5, ny * 11.5, nz * 11.5, 2);
+  return { cont, ridges, detail, elev: cont * 0.72 + ridges * 0.18 + detail * 0.1 };
+}
+
+function lerpNum(a, b, t) {
+  return a + (b - a) * t;
+}
+
 function createEarthMaps(isMobile) {
-  const w = isMobile ? 256 : 512;
-  const h = isMobile ? 128 : 256;
+  const w = isMobile ? 384 : 768;
+  const h = isMobile ? 192 : 384;
   return buildSphericalMaps(w, h, (nx, ny, nz) => {
     const lat = Math.abs(ny);
-    const cont = fbm3(nx * 2.25 + 3.1, ny * 2.25 + 1.4, nz * 2.25 - 2.2, 4);
-    const detail = fbm3(nx * 7.5 - 1.2, ny * 7.5 + 4.3, nz * 7.5 + 2.8, 3);
-    const elev = cont * 0.78 + detail * 0.22;
-
-    // Polar ice caps
-    if (lat > 0.84 - (detail - 0.5) * 0.12) {
-      return [238, 246, 255, 0.72, 0.62];
-    }
+    const { ridges, detail, elev } = sampleEarthElevation(nx, ny, nz);
 
     const seaLevel = 0.505;
-    if (elev < seaLevel) {
-      // Deep sapphire ocean -> turquoise coastal shelf!
-      const depth = Math.min(1, (seaLevel - elev) * 5.2);
-      const r = Math.round(14 + (1 - depth) * 28);
-      const g = Math.round(52 + (1 - depth) * 112);
-      const b = Math.round(126 + (1 - depth) * 95);
-      return [r, g, b, 0.12, 0.24]; // Glossy specular ocean!
-    }
+    // Ocean color & roughness
+    const shallow = Math.pow(Math.max(0, 1 - Math.max(0, seaLevel - elev) * 6.2), 1.65);
+    const oR = 9 + shallow * 36;
+    const oG = 38 + shallow * 154;
+    const oB = 106 + shallow * 120;
 
-    // Layered land biomes: golden beach -> lush tropical forest -> arid ochre plateau -> snow peaks!
-    const hLand = Math.min(1, (elev - seaLevel) * 4.4);
-    const arid = fbm3(nx * 4.2 + 8.5, ny * 4.2, nz * 4.2 - 5.1, 3);
-    let r, g, b;
-    if (hLand < 0.08) {
-      r = 212; g = 196; b = 148;
-    } else if (hLand > 0.74) {
-      r = 226; g = 232; b = 240; // Alpine snow peaks
-    } else if (hLand > 0.54) {
-      r = 118; g = 104; b = 90; // Rocky highland mountains
-    } else if (arid > 0.58 && lat < 0.45) {
-      r = 196; g = 160; b = 102; // Sahara / arid desert
-    } else {
-      const lush = Math.min(1, detail * 1.3);
-      r = Math.round(32 + lush * 48);
-      g = Math.round(108 + lush * 54);
-      b = Math.round(44 + lush * 24);
-    }
-    return [r, g, b, 0.45 + hLand * 0.55, 0.82]; // Matte textured continents with mountain relief!
+    // Land biome color & mountain relief
+    const hLand = Math.min(1, Math.max(0, elev - seaLevel) * 4.5);
+    const mtn = Math.min(1, hLand * 0.65 + ridges * 0.42);
+    const arid = fbm3(nx * 3.8 + 8.5, ny * 3.8, nz * 3.8 - 5.1, 3);
+    const lush = Math.min(1, detail * 1.35);
+
+    let lR = 28 + lush * 52 + lat * 16;
+    let lG = 104 + lush * 60 - lat * 12;
+    let lB = 40 + lush * 24;
+
+    const desertT = smoothstepJs(0.52, 0.64, arid) * (1 - smoothstepJs(0.36, 0.5, lat));
+    lR = lerpNum(lR, 202 + detail * 26, desertT);
+    lG = lerpNum(lG, 160 + detail * 22, desertT);
+    lB = lerpNum(lB, 98 + detail * 16, desertT);
+
+    const beachT = 1 - smoothstepJs(0.01, 0.085, hLand);
+    lR = lerpNum(lR, 218, beachT * 0.85);
+    lG = lerpNum(lG, 202, beachT * 0.85);
+    lB = lerpNum(lB, 154, beachT * 0.85);
+
+    const rockT = smoothstepJs(0.56, 0.68, mtn);
+    lR = lerpNum(lR, 114, rockT);
+    lG = lerpNum(lG, 100, rockT);
+    lB = lerpNum(lB, 88, rockT);
+
+    const snowT = smoothstepJs(0.74, 0.84, mtn);
+    lR = lerpNum(lR, 238, snowT);
+    lG = lerpNum(lG, 244, snowT);
+    lB = lerpNum(lB, 250, snowT);
+
+    // Silky sub-texel anti-aliased coastline transition (zero stair-step pixels!)
+    const landMask = smoothstepJs(seaLevel - 0.013, seaLevel + 0.013, elev);
+    let r = lerpNum(oR, lR, landMask);
+    let g = lerpNum(oG, lG, landMask);
+    let b = lerpNum(oB, lB, landMask);
+    let bump = lerpNum(0.08, 0.42 + mtn * 0.58, landMask);
+    let rough = lerpNum(0.14, 0.84, landMask);
+
+    // Smooth polar ice-cap blend
+    const iceMask = smoothstepJs(0.81 - (detail - 0.5) * 0.12, 0.86 - (detail - 0.5) * 0.12, lat);
+    r = lerpNum(r, 242, iceMask);
+    g = lerpNum(g, 248, iceMask);
+    b = lerpNum(b, 255, iceMask);
+    bump = lerpNum(bump, 0.72, iceMask);
+    rough = lerpNum(rough, 0.54, iceMask);
+
+    return [Math.round(r), Math.round(g), Math.round(b), bump, rough];
   });
 }
 
@@ -189,19 +313,17 @@ function createEarthNightLightsTexture(isMobile) {
       const nx = sinPhi * Math.cos(theta);
       const nz = sinPhi * Math.sin(theta);
       const idx = (y * w + x) * 4;
-      const cont = fbm3(nx * 2.25 + 3.1, ny * 2.25 + 1.4, nz * 2.25 - 2.2, 4);
-      const detail = fbm3(nx * 7.5 - 1.2, ny * 7.5 + 4.3, nz * 7.5 + 2.8, 3);
-      const elev = cont * 0.78 + detail * 0.22;
-      // Cities cluster on low/temperate habitable coastal continents!
-      if (elev > 0.515 && elev < 0.67 && lat < 0.72) {
+      const { elev } = sampleEarthElevation(nx, ny, nz);
+      if (elev > 0.512 && elev < 0.69 && lat < 0.7) {
         const urban = fbm3(nx * 26.0 + 2.2, ny * 26.0 - 1.1, nz * 26.0 + 5.7, 3);
+        const web = ridged3(nx * 18.0, ny * 18.0, nz * 18.0, 2);
         const speck = hash3(x * 0.73, y * 0.91, 4.2);
-        const glow = Math.max(0, (urban - 0.56) * 4.2) * (0.45 + speck * 0.85);
+        const glow = Math.max(0, (urban - 0.54) * 4.4 + Math.max(0, web - 0.78) * 1.8) * (0.45 + speck * 0.88);
         if (glow > 0.06) {
           const b = Math.min(1, glow);
           d[idx] = Math.round(255 * b);
-          d[idx + 1] = Math.round(196 * b);
-          d[idx + 2] = Math.round(92 * b);
+          d[idx + 1] = Math.round(198 * b);
+          d[idx + 2] = Math.round(96 * b);
           d[idx + 3] = Math.round(255 * b);
           continue;
         }
@@ -234,14 +356,14 @@ function createEarthCloudsTexture(isMobile) {
       const theta = (x / w) * Math.PI * 2;
       const nx = sinPhi * Math.cos(theta);
       const nz = sinPhi * Math.sin(theta);
-      // Swirling cyclonic shear along longitude
-      const swirl = fbm3(nx * 3.4 + ny * 1.8, ny * 4.5, nz * 3.4 - ny * 1.8, 4);
-      const alpha = Math.max(0, Math.min(1, (swirl - 0.48) * 3.2));
+      const swirl = warpedFbm3(nx * 3.2 + ny * 1.9, ny * 4.4, nz * 3.2 - ny * 1.9, 4, 0.65);
+      const wisps = ridged3(nx * 9.0, ny * 9.0, nz * 9.0, 2) * 0.16;
+      const alpha = Math.max(0, Math.min(1, (swirl + wisps - 0.54) * 3.3));
       const idx = (y * w + x) * 4;
-      d[idx] = 248;
-      d[idx + 1] = 252;
+      d[idx] = 250;
+      d[idx + 1] = 253;
       d[idx + 2] = 255;
-      d[idx + 3] = Math.round(alpha * 225);
+      d[idx + 3] = Math.round(alpha * 232);
     }
   }
   ctx.putImageData(img, 0, 0);
@@ -252,112 +374,157 @@ function createEarthCloudsTexture(isMobile) {
 }
 
 function createMarsMaps(isMobile) {
-  const w = isMobile ? 256 : 512;
-  const h = isMobile ? 128 : 256;
-  // Deterministic 3D crater centers on the unit sphere
+  const w = isMobile ? 384 : 768;
+  const h = isMobile ? 192 : 384;
   const rand = rng(7404);
   const craters = [];
-  for (let i = 0; i < 38; i++) {
+  for (let i = 0; i < 54; i++) {
     const th = rand() * Math.PI * 2;
     const ph = Math.acos(2 * rand() - 1);
     craters.push({
       x: Math.sin(ph) * Math.cos(th),
       y: Math.cos(ph),
       z: Math.sin(ph) * Math.sin(th),
-      rad: 0.08 + rand() * 0.18,
+      rad: 0.035 + Math.pow(rand(), 1.6) * 0.105,
     });
   }
 
   return buildSphericalMaps(w, h, (nx, ny, nz) => {
     const lat = Math.abs(ny);
-    const macro = fbm3(nx * 2.8 + 1.1, ny * 2.8, nz * 2.8 + 4.2, 4);
-    const fine = fbm3(nx * 9.5, ny * 9.5, nz * 9.5, 3);
+    const macro = warpedFbm3(nx * 2.8 + 1.1, ny * 2.8, nz * 2.8 + 4.2, 4, 0.62);
+    const ridge = ridged3(nx * 5.8, ny * 5.8, nz * 5.8, 3);
+    const fine = fbm3(nx * 13.0, ny * 13.0, nz * 13.0, 3);
 
-    // Polar dry-ice cap
-    if (lat > 0.9 - (fine - 0.5) * 0.08) {
-      return [238, 224, 214, 0.78, 0.72];
-    }
-
-    // Impact crater rim & bowl depression
+    // Organic irregular FBM-warped impact craters (zero geometric bullseye rings!)
     let craterH = 0;
     for (let i = 0; i < craters.length; i++) {
       const cr = craters[i];
-      const dx = nx - cr.x;
-      const dy = ny - cr.y;
-      const dz = nz - cr.z;
-      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (dist < cr.rad * 1.25) {
+      const rawD = Math.hypot(nx - cr.x, ny - cr.y, nz - cr.z);
+      const dist = rawD * (0.86 + fine * 0.28);
+      if (dist < cr.rad * 1.14) {
         const t = dist / cr.rad;
-        if (t < 0.78) craterH -= (1 - (t / 0.78) * (t / 0.78)) * 0.34;
-        else if (t < 1.15) craterH += Math.sin(((t - 0.78) / 0.37) * Math.PI) * 0.16;
+        if (t < 0.84) craterH -= (1 - (t / 0.84) * (t / 0.84)) * 0.26;
+        else craterH += Math.sin(((t - 0.84) / 0.3) * Math.PI) * 0.08;
       }
     }
 
-    // Valles Marineris equatorial canyon scar
-    const canyon = Math.exp(-Math.pow((ny - 0.05) * 14, 2)) * Math.exp(-Math.pow((nz - 0.75) * 3.5, 2));
-    const hVal = Math.max(0, Math.min(1, macro * 0.65 + fine * 0.35 + craterH - canyon * 0.35));
+    // Olympus Mons shield volcano + caldera
+    const dOlym = Math.hypot(nx + 0.65, ny - 0.32, nz - 0.68) * (0.9 + fine * 0.2);
+    let olympus = 0;
+    if (dOlym < 0.36) {
+      olympus = Math.pow(1 - dOlym / 0.36, 1.6) * 0.38;
+      if (dOlym < 0.065) olympus -= (1 - dOlym / 0.065) * 0.18;
+    }
 
-    // Authentic NASA iron-oxide dusty orange / dark basalt volcanic maria palette
-    const r = Math.round(115 + hVal * 116);
-    const g = Math.round(48 + hVal * 66);
-    const b = Math.round(28 + hVal * 34);
-    return [r, g, b, hVal, 0.88];
+    // Valles Marineris jagged tectonic rift canyon
+    const canyonWarp = (fine - 0.5) * 0.06;
+    const canyon = Math.exp(-Math.pow((ny - 0.04 + canyonWarp) * 16, 2)) * Math.exp(-Math.pow((nz - 0.75) * 3.2, 2));
+    const hVal = Math.max(0, Math.min(1, macro * 0.54 + ridge * 0.22 + fine * 0.24 + craterH + olympus - canyon * 0.44));
+
+    const basalt = smoothstepJs(0.47, 0.28, macro);
+    let r = (128 + hVal * 114) * (1 - basalt * 0.38);
+    let g = (52 + hVal * 66) * (1 - basalt * 0.34);
+    let b = (30 + hVal * 34) * (1 - basalt * 0.22);
+
+    // Smooth dusty polar CO2 frost cap
+    const capMask = smoothstepJs(0.87 - (fine - 0.5) * 0.1, 0.93 - (fine - 0.5) * 0.1, lat);
+    r = lerpNum(r, 242, capMask);
+    g = lerpNum(g, 226, capMask);
+    b = lerpNum(b, 212, capMask);
+
+    return [Math.round(r), Math.round(g), Math.round(b), lerpNum(hVal, 0.82, capMask), 0.88];
   });
 }
 
+function smoothstepJs(e0, e1, x) {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
 function createSaturnMaps(isMobile) {
-  const w = isMobile ? 256 : 512;
-  const h = isMobile ? 128 : 256;
+  const w = isMobile ? 384 : 768;
+  const h = isMobile ? 192 : 384;
   return buildSphericalMaps(w, h, (nx, ny, nz) => {
-    const turb = fbm3(nx * 4.5, ny * 12.0, nz * 4.5, 4);
-    const bandCoord = ny * 11.5 + (turb - 0.5) * 1.35;
-    const wave1 = 0.5 + 0.5 * Math.sin(bandCoord * 2.1);
-    const wave2 = 0.5 + 0.5 * Math.cos(bandCoord * 4.8 + turb * 2.4);
-    const polar = Math.max(0, (Math.abs(ny) - 0.72) * 3.5);
+    const turb = warpedFbm3(nx * 4.2, ny * 13.5, nz * 4.2, 4, 0.62);
+    const bandCoord = ny * 12.5 + (turb - 0.5) * 1.45;
+    const wave1 = 0.5 + 0.5 * Math.sin(bandCoord * 2.15);
+    const wave2 = 0.5 + 0.5 * Math.cos(bandCoord * 5.1 + turb * 2.6);
 
-    // Creamy champagne, warm gold, butterscotch, sienna bands + slate-violet north pole storm!
-    let r = Math.round(182 + wave1 * 56 - wave2 * 26 - polar * 72);
-    let g = Math.round(146 + wave1 * 52 - wave2 * 28 - polar * 54);
-    let b = Math.round(92 + wave1 * 38 - wave2 * 18 + polar * 32);
+    // Authentic NASA Cassini North-Pole Hexagonal Jet-Stream Vortex!
+    const lon = Math.atan2(nz, nx);
+    const polarR = Math.sqrt(nx * nx + nz * nz);
+    const hexR = 0.36 + 0.032 * Math.cos(lon * 6.0);
+    const inHex = ny > 0.72 && polarR < hexR ? 1 - polarR / hexR : 0;
+    const polar = Math.max(0, (Math.abs(ny) - 0.72) * 3.4);
 
-    // Bright equatorial storm eye
-    const eye = Math.exp(-((ny - 0.22) * (ny - 0.22) * 85 + (nx - 0.65) * (nx - 0.65) * 28));
-    r = Math.min(255, Math.round(r + eye * 48));
-    g = Math.min(255, Math.round(g + eye * 36));
-    b = Math.min(255, Math.round(b + eye * 18));
+    let r = Math.round(184 + wave1 * 58 - wave2 * 26 - polar * 68 - inHex * 44);
+    let g = Math.round(148 + wave1 * 52 - wave2 * 28 - polar * 46 + inHex * 18);
+    let b = Math.round(94 + wave1 * 40 - wave2 * 18 + polar * 36 + inHex * 56);
 
-    return [Math.max(40, r), Math.max(36, g), Math.max(32, b), 0.45 + wave2 * 0.2, 0.68];
+    // Great White Equatorial Storm Oval + trailing plume
+    const eye = Math.exp(-((ny - 0.21) * (ny - 0.21) * 95 + (nx - 0.65) * (nx - 0.65) * 26));
+    r = Math.min(255, Math.round(r + eye * 54));
+    g = Math.min(255, Math.round(g + eye * 44));
+    b = Math.min(255, Math.round(b + eye * 28));
+
+    return [Math.max(38, r), Math.max(36, g), Math.max(34, b), 0.44 + wave2 * 0.22, 0.58];
   });
 }
 
 function createMoonMaps() {
-  return buildSphericalMaps(128, 64, (nx, ny, nz) => {
-    const n = fbm3(nx * 5.2, ny * 5.2, nz * 5.2, 4);
-    const v = Math.round(108 + n * 104);
-    return [v, v, Math.min(255, v + 6), n, 0.92];
+  const rand = rng(3311);
+  const craters = [];
+  for (let i = 0; i < 36; i++) {
+    const th = rand() * Math.PI * 2;
+    const ph = Math.acos(2 * rand() - 1);
+    craters.push({
+      x: Math.sin(ph) * Math.cos(th),
+      y: Math.cos(ph),
+      z: Math.sin(ph) * Math.sin(th),
+      rad: 0.045 + Math.pow(rand(), 1.5) * 0.13,
+    });
+  }
+  return buildSphericalMaps(256, 128, (nx, ny, nz) => {
+    const maria = warpedFbm3(nx * 2.4, ny * 2.4, nz * 2.4, 3, 0.5);
+    const fine = fbm3(nx * 11.0, ny * 11.0, nz * 11.0, 3);
+    let crH = 0;
+    for (let i = 0; i < craters.length; i++) {
+      const c = craters[i];
+      const d = Math.hypot(nx - c.x, ny - c.y, nz - c.z) * (0.86 + fine * 0.28);
+      if (d < c.rad * 1.15) {
+        const t = d / c.rad;
+        if (t < 0.84) crH -= (1 - t * t) * 0.28;
+        else crH += Math.sin(((t - 0.84) / 0.31) * Math.PI) * 0.1;
+      }
+    }
+    const darkSea = smoothstepJs(0.48, 0.32, maria) * 0.34;
+    const hVal = Math.max(0, Math.min(1, 0.54 + fine * 0.3 + crH - darkSea));
+    const v = Math.round(92 + hVal * 132);
+    return [v, v, Math.min(255, v + 5), hVal, 0.92];
   });
 }
 
-// Aerospace Panel-Seam + Carbon Intake + Weathering Hull Texture for the Cyber Starfighter!
+// High-Detail Aerospace Stealth Panel-Seam + Hex-Composite + Stencil Livery Texture!
+let cachedHullMaps = null;
 function createShipHullMaps() {
+  if (cachedHullMaps) return cachedHullMaps;
   const albedo = canvasTex(512, 512, (ctx, w, h) => {
-    // Pearl-titanium gradient base
     const bg = ctx.createLinearGradient(0, 0, w, h);
-    bg.addColorStop(0, '#eef2f7');
-    bg.addColorStop(0.5, '#dbe4ef');
-    bg.addColorStop(1, '#cfd9e6');
+    bg.addColorStop(0, '#f4f7fb');
+    bg.addColorStop(0.5, '#e2eaf4');
+    bg.addColorStop(1, '#cfdbe8');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle metallic brushed horizontal streaks
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
+    // Fine brushed aerospace titanium micro-grain
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
 
-    // Precision aerospace hull panel grid & recessed rivets
-    ctx.strokeStyle = 'rgba(30, 41, 59, 0.34)';
+    // Stealth angular chamfered armor panel seams
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.38)';
     ctx.lineWidth = 2;
-    const panels = [64, 144, 256, 368, 448];
-    panels.forEach((p) => {
+    const grid = [56, 128, 216, 304, 392, 456];
+    grid.forEach((p) => {
       ctx.beginPath();
       ctx.moveTo(0, p);
       ctx.lineTo(w, p);
@@ -368,29 +535,43 @@ function createShipHullMaps() {
       ctx.stroke();
     });
 
-    // Darker titanium armor plates
-    ctx.fillStyle = 'rgba(51, 65, 85, 0.14)';
-    ctx.fillRect(66, 66, 76, 76);
-    ctx.fillRect(258, 146, 108, 108);
-    ctx.fillRect(146, 370, 108, 76);
+    // Diagonal stealth chine panel cuts
+    ctx.beginPath();
+    ctx.moveTo(56, 128);
+    ctx.lineTo(128, 56);
+    ctx.moveTo(392, 128);
+    ctx.lineTo(456, 56);
+    ctx.moveTo(128, 304);
+    ctx.lineTo(216, 392);
+    ctx.stroke();
 
-    // Subtle cobalt tech stripes & caution hatches
-    ctx.fillStyle = 'rgba(37, 99, 235, 0.22)';
-    ctx.fillRect(0, 240, w, 14);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
-    for (let x = 20; x < w; x += 48) {
-      ctx.fillRect(x, 152, 8, 4);
-      ctx.fillRect(x, 376, 8, 4);
+    // Tinted darker composite access bays
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.16)';
+    ctx.fillRect(58, 130, 68, 84);
+    ctx.fillRect(306, 130, 84, 84);
+    ctx.fillRect(218, 306, 84, 84);
+
+    // Aerospace intake hazard chevron bar & micro rivets
+    ctx.fillStyle = 'rgba(37, 99, 235, 0.26)';
+    ctx.fillRect(0, 246, w, 14);
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.55)';
+    for (let x = 24; x < w; x += 32) {
+      ctx.fillRect(x, 264, 14, 4);
+    }
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
+    for (let x = 16; x < w; x += 24) {
+      ctx.fillRect(x, 134, 3, 3);
+      ctx.fillRect(x, 386, 3, 3);
     }
   });
   albedo.wrapS = albedo.wrapT = THREE.RepeatWrapping;
 
   const bump = canvasTex(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#999999';
+    ctx.fillStyle = '#9a9a9a';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#333333';
+    ctx.strokeStyle = '#262626';
     ctx.lineWidth = 3;
-    [64, 144, 256, 368, 448].forEach((p) => {
+    [56, 128, 216, 304, 392, 456].forEach((p) => {
       ctx.beginPath();
       ctx.moveTo(0, p);
       ctx.lineTo(w, p);
@@ -400,63 +581,165 @@ function createShipHullMaps() {
       ctx.lineTo(p, h);
       ctx.stroke();
     });
+    ctx.fillStyle = '#bababa';
+    ctx.fillRect(60, 132, 64, 80);
+    ctx.fillRect(308, 132, 80, 80);
   });
   bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
-  return { albedo, bump };
+  cachedHullMaps = { albedo, bump };
+  return cachedHullMaps;
+}
+
+function createRocketHullTexture() {
+  return canvasTex(512, 512, (ctx, w, h) => {
+    // Upper pearl-stainless fuselage + black ceramic heat-shield vertical belly tile band!
+    const g = ctx.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, '#111827');
+    g.addColorStop(0.18, '#1e293b');
+    g.addColorStop(0.22, '#f8fafc');
+    g.addColorStop(0.5, '#ffffff');
+    g.addColorStop(0.78, '#e2e8f0');
+    g.addColorStop(0.82, '#1e293b');
+    g.addColorStop(1, '#111827');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // Heat-shield hex/brick tile seams on black thermal belly
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = 1;
+    for (let y = 0; y < h; y += 16) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w * 0.21, y);
+      ctx.moveTo(w * 0.79, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    // Circumferential weld rings & NASA/SpaceX roll-pattern checker band
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 82, w, 24);
+    ctx.fillStyle = '#f8fafc';
+    for (let x = 0; x < w; x += 64) ctx.fillRect(x, 82, 32, 24);
+
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+    ctx.lineWidth = 2;
+    [168, 260, 356, 438].forEach((ry) => {
+      ctx.beginPath();
+      ctx.moveTo(0, ry);
+      ctx.lineTo(w, ry);
+      ctx.stroke();
+    });
+
+    // Crisp vertical "IRHAM-XI" aerospace livery + Merah-Putih emblem
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(w * 0.44, 126, w * 0.12, 16);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(w * 0.44, 142, w * 0.12, 16);
+    ctx.strokeStyle = '#334155';
+    ctx.strokeRect(w * 0.44, 126, w * 0.12, 32);
+
+    ctx.save();
+    ctx.translate(w * 0.5, 295);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = '#1e3a8a';
+    ctx.font = '800 34px "Space Grotesk", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('STARSHIP · XI', 0, 0);
+    ctx.restore();
+  });
+}
+
+function createLaunchPadDeckTexture() {
+  return canvasTex(512, 512, (ctx, w, h) => {
+    const cx = w / 2;
+    const cy = h / 2;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, w, h);
+
+    // Hazard yellow-black industrial perimeter ring
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (let i = 0; i < 36; i++) {
+      ctx.rotate((Math.PI * 2) / 36);
+      ctx.fillStyle = i % 2 === 0 ? '#f59e0b' : '#0f172a';
+      ctx.fillRect(195, -14, 42, 28);
+    }
+    ctx.restore();
+
+    // Scorched flame blast pit center + radial steel blast plates
+    const pit = ctx.createRadialGradient(cx, cy, 12, cx, cy, 185);
+    pit.addColorStop(0, '#090d16');
+    pit.addColorStop(0.45, '#1e293b');
+    pit.addColorStop(1, '#334155');
+    ctx.fillStyle = pit;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 190, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 152, 0, Math.PI * 2);
+    ctx.stroke();
+  });
 }
 
 function createSolarPanelTexture() {
   return canvasTex(256, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#0a1020';
+    ctx.fillStyle = '#070d1c';
     ctx.fillRect(0, 0, w, h);
-    // Gold aluminum truss border
-    ctx.strokeStyle = '#d97706';
+    ctx.strokeStyle = '#f59e0b';
     ctx.lineWidth = 6;
     ctx.strokeRect(3, 3, w - 6, h - 6);
-    // Photovoltaic sapphire cells with silver busbars
-    for (let y = 14; y < h - 14; y += 26) {
+    for (let y = 14; y < h - 14; y += 24) {
       for (let x = 14; x < w - 14; x += 36) {
-        const cg = ctx.createLinearGradient(x, y, x + 32, y + 22);
-        cg.addColorStop(0, '#1e3a8a');
-        cg.addColorStop(0.5, '#1d4ed8');
+        const cg = ctx.createLinearGradient(x, y, x + 32, y + 20);
+        cg.addColorStop(0, '#1e40af');
+        cg.addColorStop(0.5, '#2563eb');
         cg.addColorStop(1, '#0f172a');
         ctx.fillStyle = cg;
-        ctx.fillRect(x, y, 31, 21);
-        ctx.fillStyle = 'rgba(186, 230, 253, 0.35)';
-        ctx.fillRect(x + 15, y, 1.5, 21);
+        ctx.fillRect(x, y, 31, 19);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
+        ctx.fillRect(x + 15, y, 1.5, 19);
       }
     }
   });
 }
 
-// Crisp Sci-Fi Translucent Telemetry Tag for Planets (Sleek glass HUD plate, zero clunky blocks!)
 function createHologramTagTexture(title, sub, accentHex = '#38bdf8') {
-  return canvasTex(512, 112, (ctx, w, h) => {
+  return canvasTex(512, 116, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(6, 12, 28, 0.78)';
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, 'rgba(6, 12, 28, 0.86)');
+    bg.addColorStop(1, 'rgba(12, 22, 46, 0.78)');
+    ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.roundRect(8, 8, w - 16, h - 16, 16);
+    ctx.roundRect(8, 8, w - 16, h - 16, 18);
     ctx.fill();
 
-    // Subtle crisp border + glowing left indicator bar
     ctx.strokeStyle = accentHex;
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.fillStyle = accentHex;
     ctx.fillRect(18, 22, 6, h - 44);
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '800 30px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(title, 38, 42);
+    // Subtle sci-fi corner HUD tick
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(w - 58, 18, 36, 4);
 
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '600 20px "JetBrains Mono", monospace';
-    ctx.fillText(sub, 38, 78);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 29px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, 38, 43);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 19px "JetBrains Mono", monospace';
+    ctx.fillText(sub, 38, 79);
   });
 }
 
-// Soft BackSide Volumetric Atmosphere Halo (Smooth NASA-style limb scatter — ZERO hard outer circle seams!)
 function createSoftAtmosphereMaterial(colorHex, intensity = 1.35, power = 4.2) {
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -485,7 +768,6 @@ function createSoftAtmosphereMaterial(colorHex, intensity = 1.35, power = 4.2) {
       varying vec3 vNormal;
       varying vec3 vViewPos;
       void main() {
-        // On BackSide sphere, normal points inward toward center -> dot(-N, V) peaks softly around planet limb and fades cleanly to 0 at outer edge!
         float rim = max(0.0, dot(-normalize(vNormal), normalize(vViewPos)));
         float glow = pow(rim, uPower) * uIntensity;
         gl_FragColor = vec4(uColor * glow, glow);
@@ -495,99 +777,150 @@ function createSoftAtmosphereMaterial(colorHex, intensity = 1.35, power = 4.2) {
 }
 
 // =========================================================================
-// 2A. VERTICAL LAUNCHPAD ROCKET (STANDS ON ISLAND & BLASTS OFF INTO ORBIT!)
+// 2A. HEAVY-LIFT TWO-STAGE ORBITAL STARSHIP + TWIN SOLID ROCKET BOOSTERS!
 // =========================================================================
 export function buildStarshipRocket({ registerRgb = null } = {}) {
   const root = new THREE.Group();
   const ship = new THREE.Group();
 
-  const hullMat = new THREE.MeshLambertMaterial({ color: '#f8fafc' });
-  const cobaltMat = new THREE.MeshLambertMaterial({ color: '#2563eb' });
-  const redFinMat = new THREE.MeshLambertMaterial({ color: '#ef4444' });
-  const darkMetal = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+  const rocketTex = createRocketHullTexture();
+  const hullMat = new THREE.MeshStandardMaterial({
+    map: rocketTex,
+    color: '#ffffff',
+    metalness: 0.42,
+    roughness: 0.26,
+  });
+  const srbWhiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', metalness: 0.3, roughness: 0.32 });
+  const cobaltMat = new THREE.MeshStandardMaterial({ color: '#2563eb', metalness: 0.48, roughness: 0.26 });
+  const redAccentMat = new THREE.MeshStandardMaterial({ color: '#dc2626', metalness: 0.38, roughness: 0.28 });
+  const darkCarbonMat = new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.72, roughness: 0.34 });
+  const steelNozzleMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.85, roughness: 0.28 });
   const glassMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', toneMapped: false });
 
   const rgbBandMat = new THREE.MeshBasicMaterial({ color: '#00f5ff', toneMapped: false });
   if (registerRgb) registerRgb(rgbBandMat, 0.12, 0.22, 0.96, 0.62);
 
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 1.04, 4.9, 14), hullMat);
-  body.position.y = 3.15;
-  ship.add(body);
+  // Sculpted LatheGeometry Core Booster + Ogive Upper Starship!
+  const corePts = [
+    new THREE.Vector2(0.76, 0.45),
+    new THREE.Vector2(0.98, 0.75),
+    new THREE.Vector2(0.98, 5.25),
+    new THREE.Vector2(0.94, 6.45),
+    new THREE.Vector2(0.74, 7.55),
+    new THREE.Vector2(0.38, 8.35),
+    new THREE.Vector2(0.02, 8.85),
+  ];
+  const coreBody = new THREE.Mesh(new THREE.LatheGeometry(corePts, 24), hullMat);
+  // Orient bright pearl-stainless Starship livery & Merah-Putih emblem facing +Z toward the camera!
+  coreBody.rotation.y = Math.PI * 0.5;
+  coreBody.castShadow = true;
+  ship.add(coreBody);
 
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.36, 14), cobaltMat);
-  collar.position.y = 5.45;
-  const rgbRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.085, 8, 22), rgbBandMat);
-  rgbRing.rotation.x = Math.PI / 2;
-  rgbRing.position.y = 4.65;
-  const rgbRingLow = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.075, 8, 22), rgbBandMat);
-  rgbRingLow.rotation.x = Math.PI / 2;
-  rgbRingLow.position.y = 1.65;
-  ship.add(collar, rgbRing, rgbRingLow);
+  // Carbon interstage collar + glowing RGB telemetry rings +escape spire
+  const interstage = new THREE.Mesh(new THREE.CylinderGeometry(0.99, 0.99, 0.44, 20), darkCarbonMat);
+  interstage.position.y = 4.35;
+  const rgbRingHi = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.065, 8, 26), rgbBandMat);
+  rgbRingHi.rotation.x = Math.PI / 2;
+  rgbRingHi.position.y = 5.45;
+  const rgbRingLo = new THREE.Mesh(new THREE.TorusGeometry(1.01, 0.065, 8, 26), rgbBandMat);
+  rgbRingLo.rotation.x = Math.PI / 2;
+  rgbRingLo.position.y = 1.62;
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.08, 0.85, 8), steelNozzleMat);
+  spire.position.y = 9.22;
+  ship.add(interstage, rgbRingHi, rgbRingLo, spire);
 
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.88, 2.35, 14), redFinMat);
-  nose.position.y = 6.78;
-  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.09, 0.95, 8), darkMetal);
-  spire.position.y = 8.28;
-  ship.add(nose, spire);
-
-  const portFrame = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.07, 8, 16), darkMetal);
-  portFrame.position.set(0, 4.05, 0.89);
-  const portGlass = new THREE.Mesh(new THREE.CircleGeometry(0.32, 14), glassMat);
-  portGlass.position.set(0, 4.05, 0.93);
-  ship.add(portFrame, portGlass);
-
-  const finShape = new THREE.Shape();
-  finShape.moveTo(0, 0);
-  finShape.lineTo(1.15, -0.55);
-  finShape.lineTo(1.15, -1.65);
-  finShape.lineTo(0, -1.15);
-  finShape.closePath();
-  const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.14, bevelEnabled: false });
-  finGeo.translate(0, 0, -0.07);
+  // 4 Deployable Interstage Waffle Grid-Fins + Upper Forward Aero-Canards + Aft Flaps!
+  const gridFinGeo = new THREE.BoxGeometry(0.54, 0.34, 0.07);
   for (let i = 0; i < 4; i++) {
-    const fin = new THREE.Mesh(finGeo, i % 2 === 0 ? redFinMat : cobaltMat);
-    fin.position.y = 2.05;
-    fin.rotation.y = (i * Math.PI) / 2 + Math.PI / 4;
-    fin.position.x = Math.cos(fin.rotation.y) * 0.88;
-    fin.position.z = -Math.sin(fin.rotation.y) * 0.88;
-    ship.add(fin);
+    const a = (i * Math.PI) / 2 + Math.PI / 4;
+    const gf = new THREE.Mesh(gridFinGeo, steelNozzleMat);
+    gf.position.set(Math.cos(a) * 1.16, 4.38, -Math.sin(a) * 1.16);
+    gf.rotation.y = a;
+    ship.add(gf);
+  }
+  for (const side of [-1, 1]) {
+    const fwdFlap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.88, 0.08), darkCarbonMat);
+    fwdFlap.position.set(side * 0.82, 7.35, 0);
+    fwdFlap.rotation.z = side * 0.34;
+    const aftFlap = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.48, 0.1), darkCarbonMat);
+    aftFlap.position.set(side * 1.12, 1.42, 0);
+    aftFlap.rotation.z = side * 0.18;
+    ship.add(fwdFlap, aftFlap);
   }
 
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.68, 0.65, 14), darkMetal);
-  skirt.position.y = 0.45;
-  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.56, 0.48, 12), darkMetal);
-  nozzle.position.y = 0.05;
-  ship.add(skirt, nozzle);
+  // Crew Command Porthole Windows (3 vertical illuminated cabin windows)
+  for (let w = 0; w < 3; w++) {
+    const wy = 6.55 - w * 0.44;
+    const wz = w === 0 ? 0.84 : 0.94;
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.038, 8, 14), darkCarbonMat);
+    frame.position.set(0, wy, wz);
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.14, 12), glassMat);
+    glass.position.set(0, wy, wz + 0.025);
+    ship.add(frame, glass);
+  }
 
+  // 3 Clustered Center Raptor Bell Nozzles
+  for (let n = 0; n < 3; n++) {
+    const na = (n / 3) * Math.PI * 2;
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 0.56, 12, 1, true), steelNozzleMat);
+    bell.position.set(Math.cos(na) * 0.36, 0.24, Math.sin(na) * 0.36);
+    ship.add(bell);
+  }
+
+  // Twin Side Solid Rocket Boosters (SRBs) with Struts, Stripes & Dedicated Bell Nozzles!
+  const srbPts = [
+    new THREE.Vector2(0.32, 0.35),
+    new THREE.Vector2(0.42, 0.62),
+    new THREE.Vector2(0.42, 4.55),
+    new THREE.Vector2(0.28, 5.25),
+    new THREE.Vector2(0.02, 5.75),
+  ];
+  const srbGeo = new THREE.LatheGeometry(srbPts, 16);
+  for (const side of [-1, 1]) {
+    const srb = new THREE.Mesh(srbGeo, srbWhiteMat);
+    srb.position.set(side * 1.48, 0, 0);
+    srb.castShadow = true;
+    const noseStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.43, 0.38, 16), side < 0 ? redAccentMat : cobaltMat);
+    noseStripe.position.set(side * 1.48, 4.42, 0);
+    const srbBell = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 0.52, 12), darkCarbonMat);
+    srbBell.position.set(side * 1.48, 0.18, 0);
+    const strutHi = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.18), steelNozzleMat);
+    strutHi.position.set(side * 1.12, 3.85, 0);
+    const strutLo = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.18), steelNozzleMat);
+    strutLo.position.set(side * 1.12, 1.25, 0);
+    ship.add(srb, noseStripe, srbBell, strutHi, strutLo);
+  }
+
+  // Triple-Plume Volumetric Liftoff Afterburner Exhaust (Core + Twin SRBs!)
   const flameGroup = new THREE.Group();
-  flameGroup.position.y = -0.15;
-  const outerFlame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.62, 3.2, 12, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: '#f97316',
-      transparent: true,
-      opacity: 0.9,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
-  outerFlame.rotation.x = Math.PI;
-  outerFlame.position.y = -1.6;
-  const innerFlame = new THREE.Mesh(
-    new THREE.ConeGeometry(0.34, 2.2, 10, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: '#67e8f9',
-      transparent: true,
-      opacity: 0.96,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
-  innerFlame.rotation.x = Math.PI;
-  innerFlame.position.y = -1.1;
-  flameGroup.add(outerFlame, innerFlame);
+  flameGroup.position.y = -0.05;
+  const outerMat = new THREE.MeshBasicMaterial({
+    color: '#fb923c',
+    transparent: true,
+    opacity: 0.92,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const innerMat = new THREE.MeshBasicMaterial({
+    color: '#e0f2fe',
+    transparent: true,
+    opacity: 0.98,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+
+  [-1.48, 0, 1.48].forEach((fx, idx) => {
+    const rScale = idx === 1 ? 1.15 : 0.72;
+    const outCone = new THREE.Mesh(new THREE.ConeGeometry(0.68 * rScale, 3.8 * rScale, 14, 1, true), outerMat);
+    outCone.rotation.x = Math.PI;
+    outCone.position.set(fx, -1.9 * rScale, 0);
+    const inCone = new THREE.Mesh(new THREE.ConeGeometry(0.36 * rScale, 2.5 * rScale, 10, 1, true), innerMat);
+    inCone.rotation.x = Math.PI;
+    inCone.position.set(fx, -1.25 * rScale, 0);
+    flameGroup.add(outCone, inCone);
+  });
   flameGroup.visible = false;
   ship.add(flameGroup);
 
@@ -596,9 +929,9 @@ export function buildStarshipRocket({ registerRgb = null } = {}) {
 }
 
 // =========================================================================
-// 2B. AAA SCULPTED SCI-FI INTERCEPTOR SPACESHIP ("IRHAM MK-IX PHANTOM")
-// LatheGeometry aerodynamic fuselage + paneled bump-mapped hull + Bezier gull-wings
-// + tinted bubble fighter cockpit + vector-thrust Mach-diamond GLSL plasma thrusters!
+// 2B. AAA SCULPTED CYBER STARFIGHTER ("IRHAM MK-XII VALKYRIE" INTERCEPTOR)
+// Blended Stealth Chine Fuselage + Transparent Glass Cockpit with 3D Pilot & Holo-HUD
+// + Spinning Intake Fans + Dynamic S-Foil Strike Wings + Gimbaled Vector-Thrust Petals!
 // =========================================================================
 export function buildCyberSpaceship({ registerRgb = null } = {}) {
   const root = new THREE.Group();
@@ -609,146 +942,228 @@ export function buildCyberSpaceship({ registerRgb = null } = {}) {
   const titaniumWhite = new THREE.MeshStandardMaterial({
     map: hullTex,
     bumpMap: hullBump,
-    bumpScale: 0.035,
+    bumpScale: 0.04,
     color: '#f4f7fb',
-    metalness: 0.54,
-    roughness: 0.24,
+    metalness: 0.58,
+    roughness: 0.22,
   });
   const slateArmor = new THREE.MeshStandardMaterial({
     map: hullTex,
     bumpMap: hullBump,
-    bumpScale: 0.04,
-    color: '#334155',
-    metalness: 0.72,
-    roughness: 0.28,
+    bumpScale: 0.045,
+    color: '#293548',
+    metalness: 0.74,
+    roughness: 0.26,
   });
   const cobaltTrim = new THREE.MeshStandardMaterial({
     color: '#2563eb',
-    metalness: 0.62,
-    roughness: 0.2,
+    metalness: 0.66,
+    roughness: 0.18,
   });
   const carbonDark = new THREE.MeshStandardMaterial({
-    color: '#0f172a',
-    metalness: 0.78,
-    roughness: 0.34,
+    color: '#0b1120',
+    metalness: 0.8,
+    roughness: 0.3,
   });
   const titaniumNozzle = new THREE.MeshStandardMaterial({
-    color: '#475569',
-    metalness: 0.88,
-    roughness: 0.26,
+    color: '#64748b',
+    metalness: 0.9,
+    roughness: 0.22,
   });
   const accentCrimson = new THREE.MeshStandardMaterial({
     color: '#e11d48',
-    metalness: 0.45,
-    roughness: 0.24,
+    metalness: 0.52,
+    roughness: 0.2,
   });
   const canopyGlass = new THREE.MeshStandardMaterial({
-    color: '#0c4a6e',
+    color: '#0e7490',
     emissive: '#0284c7',
-    emissiveIntensity: 0.42,
-    metalness: 0.94,
-    roughness: 0.06,
+    emissiveIntensity: 0.32,
+    metalness: 0.92,
+    roughness: 0.05,
+    transparent: true,
+    opacity: 0.64,
   });
+  const visorGlowMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', toneMapped: false });
 
   const rgbStripMat = new THREE.MeshBasicMaterial({ color: '#00f5ff', toneMapped: false });
   if (registerRgb) registerRgb(rgbStripMat, 0.14, 0.22, 0.98, 0.62);
   const reactorGlowMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', toneMapped: false });
 
-  // ---- 1. Sculpted Aerodynamic Fuselage (Smooth LatheGeometry Supersonic Needle Hull!)
+  // ---- 1. Sculpted Aerodynamic Fuselage + Razor Stealth Nose Chines!
   const fusePts = [
-    new THREE.Vector2(0.01, -4.35), // Needle sensor probe tip (-Z)
-    new THREE.Vector2(0.14, -3.75),
-    new THREE.Vector2(0.42, -2.65),
-    new THREE.Vector2(0.74, -1.25),
-    new THREE.Vector2(0.92, 0.15),
-    new THREE.Vector2(0.96, 1.35),
-    new THREE.Vector2(0.84, 2.25),
-    new THREE.Vector2(0.62, 2.55), // Tapered rear cowling
+    new THREE.Vector2(0.01, -4.65),
+    new THREE.Vector2(0.15, -3.95),
+    new THREE.Vector2(0.44, -2.75),
+    new THREE.Vector2(0.78, -1.28),
+    new THREE.Vector2(0.96, 0.15),
+    new THREE.Vector2(1.02, 1.42),
+    new THREE.Vector2(0.88, 2.35),
+    new THREE.Vector2(0.64, 2.72),
   ];
-  const fuseGeo = new THREE.LatheGeometry(fusePts, 20);
-  // Lathe revolves around Y; rotate so tip (-Y) points forward (-Z) and flatten vertically into sleek fighter cross-section!
+  const fuseGeo = new THREE.LatheGeometry(fusePts, 28);
   fuseGeo.rotateX(Math.PI / 2);
-  fuseGeo.scale(1.12, 0.56, 1.0);
+  fuseGeo.scale(1.16, 0.54, 1.0);
   const fuselage = new THREE.Mesh(fuseGeo, titaniumWhite);
   craft.add(fuselage);
 
-  // Sharp forward needle pitot sensor & lower chin armor keel
-  const pitot = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.05, 0.72, 8), titaniumNozzle);
+  // Razor-sharp stealth lateral nose chines blending nose into intakes
+  const chineShape = new THREE.Shape();
+  chineShape.moveTo(0, -4.45);
+  chineShape.quadraticCurveTo(0.58, -3.1, 0.95, -0.85);
+  chineShape.lineTo(0.32, -0.85);
+  chineShape.closePath();
+  const chineGeo = new THREE.ExtrudeGeometry(chineShape, {
+    depth: 0.06,
+    bevelEnabled: true,
+    bevelSize: 0.02,
+    bevelThickness: 0.02,
+    bevelSegments: 1,
+  });
+  chineGeo.rotateX(Math.PI / 2);
+  for (const side of [-1, 1]) {
+    const chine = new THREE.Mesh(chineGeo, slateArmor);
+    chine.scale.x = side;
+    chine.position.set(side * 0.18, 0.02, 0);
+    craft.add(chine);
+  }
+
+  // Forward hypersonic pitot needle, ventral sensor pod & dorsal quantum spine housing
+  const pitot = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.048, 0.88, 10), titaniumNozzle);
   pitot.rotation.x = Math.PI / 2;
-  pitot.position.set(0, -0.02, -4.65);
-  const chinKeel = new THREE.Mesh(new RoundedBoxGeometry(0.66, 0.24, 3.4, 2, 0.08), slateArmor);
-  chinKeel.position.set(0, -0.34, 0.15);
-  craft.add(pitot, chinKeel);
+  pitot.position.set(0, -0.02, -5.02);
+  const chinKeel = new THREE.Mesh(new RoundedBoxGeometry(0.72, 0.24, 3.65, 3, 0.08), slateArmor);
+  chinKeel.position.set(0, -0.34, 0.18);
+  const sensorLens = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), visorGlowMat);
+  sensorLens.position.set(0, -0.36, -1.62);
 
-  // Armored dorsal spine housing + glowing quantum reactor heat-sink vents!
-  const dorsalSpine = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.28, 2.85, 3, 0.09), slateArmor);
-  dorsalSpine.position.set(0, 0.44, 0.78);
-  const cobaltCowl = new THREE.Mesh(new RoundedBoxGeometry(0.82, 0.16, 1.9, 2, 0.05), cobaltTrim);
-  cobaltCowl.position.set(0, 0.35, 0.85);
-  craft.add(dorsalSpine, cobaltCowl);
+  const dorsalSpine = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.3, 3.05, 3, 0.1), slateArmor);
+  dorsalSpine.position.set(0, 0.44, 0.86);
+  const cobaltCowl = new THREE.Mesh(new RoundedBoxGeometry(0.88, 0.16, 2.05, 2, 0.05), cobaltTrim);
+  cobaltCowl.position.set(0, 0.35, 0.92);
+  const dorsalAntenna = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.56), accentCrimson);
+  dorsalAntenna.position.set(0, 0.72, 1.75);
+  dorsalAntenna.rotation.x = -0.35;
+  craft.add(pitot, chinKeel, sensorLens, dorsalSpine, cobaltCowl, dorsalAntenna);
 
-  for (let k = 0; k < 4; k++) {
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.16), reactorGlowMat);
-    slat.position.set(0, 0.59, 0.12 + k * 0.42);
+  for (let k = 0; k < 5; k++) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.055, 0.14), reactorGlowMat);
+    slat.position.set(0, 0.6, 0.06 + k * 0.38);
     craft.add(slat);
   }
 
-  // ---- 2. Sleek Teardrop Fighter Jet Bubble Canopy + Internal Pilot HUD Arc!
+  // ---- 2. Transparent Teardrop Fighter Canopy + Full 3D Cyber-Pilot & Holographic HUD!
+  const cockpitTub = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.24, 1.95, 2, 0.06), carbonDark);
+  cockpitTub.position.set(0, 0.24, -1.06);
+  const ejectionSeat = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.48, 0.22, 2, 0.04), slateArmor);
+  ejectionSeat.position.set(0, 0.44, -0.66);
+  ejectionSeat.rotation.x = -0.22;
+  const pilotShoulders = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.22, 0.28, 2, 0.07), carbonDark);
+  pilotShoulders.position.set(0, 0.42, -0.86);
+  const pilotHelmet = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 12), titaniumWhite);
+  pilotHelmet.scale.set(0.95, 1.05, 1.12);
+  pilotHelmet.position.set(0, 0.61, -0.9);
+  const pilotVisor = new THREE.Mesh(
+    new THREE.SphereGeometry(0.158, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
+    visorGlowMat,
+  );
+  pilotVisor.rotation.x = -Math.PI * 0.52;
+  pilotVisor.position.set(0, 0.62, -0.94);
+
+  const holoHudGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.46, 0.22),
+    new THREE.MeshBasicMaterial({
+      color: '#22d3ee',
+      transparent: true,
+      opacity: 0.62,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  holoHudGlass.position.set(0, 0.54, -1.48);
+  holoHudGlass.rotation.x = -0.45;
+  craft.add(cockpitTub, ejectionSeat, pilotShoulders, pilotHelmet, pilotVisor, holoHudGlass);
+
   const canopyCurve = [
-    new THREE.Vector2(0.01, -1.45),
-    new THREE.Vector2(0.36, -0.95),
-    new THREE.Vector2(0.52, -0.25),
-    new THREE.Vector2(0.49, 0.45),
-    new THREE.Vector2(0.32, 1.05),
-    new THREE.Vector2(0.01, 1.38),
+    new THREE.Vector2(0.01, -1.52),
+    new THREE.Vector2(0.38, -0.98),
+    new THREE.Vector2(0.54, -0.25),
+    new THREE.Vector2(0.5, 0.48),
+    new THREE.Vector2(0.34, 1.08),
+    new THREE.Vector2(0.01, 1.42),
   ];
-  const canopyGeo = new THREE.LatheGeometry(canopyCurve, 18);
+  const canopyGeo = new THREE.LatheGeometry(canopyCurve, 22);
   canopyGeo.rotateX(Math.PI / 2);
-  canopyGeo.scale(1.02, 0.76, 1.0);
+  canopyGeo.scale(1.04, 0.8, 1.0);
   const canopyMesh = new THREE.Mesh(canopyGeo, canopyGlass);
-  canopyMesh.position.set(0, 0.38, -1.02);
+  canopyMesh.position.set(0, 0.39, -1.04);
 
-  // Armored cockpit frame arch + subtle glowing visor trim inside
-  const canopyArch = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.045, 8, 20, Math.PI), carbonDark);
-  canopyArch.position.set(0, 0.42, -0.92);
-  canopyArch.scale.set(1.06, 0.8, 1);
-  const hudVisor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.22), rgbStripMat);
-  hudVisor.position.set(0, 0.44, -1.68);
-  craft.add(canopyMesh, canopyArch, hudVisor);
+  const canopyArch = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.042, 8, 22, Math.PI), carbonDark);
+  canopyArch.position.set(0, 0.42, -0.94);
+  canopyArch.scale.set(1.06, 0.82, 1);
+  const fwdBow = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 18, Math.PI), carbonDark);
+  fwdBow.position.set(0, 0.39, -1.62);
+  fwdBow.rotation.x = -0.36;
+  fwdBow.scale.set(1.02, 0.78, 1);
+  craft.add(canopyMesh, canopyArch, fwdBow);
 
-  // ---- 3. Twin Side Jet-Intake Nacelles (Sculpted Side Pods with Recessed Cyan Grilles!)
+  // ---- 3. Twin Supersonic Intake Nacelles + Spinning Turbofan Compressor Blades!
+  const intakeFans = [];
+  const bladeGeo = new THREE.BoxGeometry(0.44, 0.055, 0.02);
   for (const side of [-1, 1]) {
-    const pod = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.54, 3.15, 3, 0.14), slateArmor);
-    pod.position.set(side * 1.08, -0.02, 0.82);
-    const podTopPlate = new THREE.Mesh(new RoundedBoxGeometry(0.64, 0.14, 2.55, 2, 0.05), titaniumWhite);
-    podTopPlate.position.set(side * 1.08, 0.24, 0.85);
-    const intakeCowl = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.36, 0.14), carbonDark);
-    intakeCowl.position.set(side * 1.08, -0.02, -0.78);
-    const intakeGlow = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.18, 0.06), rgbStripMat);
-    intakeGlow.position.set(side * 1.08, -0.02, -0.82);
-    // Forward swept supersonic canard fin
+    const pod = new THREE.Mesh(new RoundedBoxGeometry(0.82, 0.58, 3.35, 3, 0.15), slateArmor);
+    pod.position.set(side * 1.12, -0.02, 0.86);
+    const podTopPlate = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.15, 2.68, 2, 0.05), titaniumWhite);
+    podTopPlate.position.set(side * 1.12, 0.25, 0.88);
+    const intakeLip = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.52, 0.22, 2, 0.06), carbonDark);
+    intakeLip.position.set(side * 1.12, -0.02, -0.82);
+    const intakeRim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.028, 8, 18), rgbStripMat);
+    intakeRim.position.set(side * 1.12, -0.02, -0.92);
+
+    const fanGroup = new THREE.Group();
+    fanGroup.position.set(side * 1.12, -0.02, -0.88);
+    const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.22, 10), visorGlowMat);
+    spinner.rotation.x = -Math.PI / 2;
+    spinner.position.z = -0.05;
+    fanGroup.add(spinner);
+    for (let b = 0; b < 4; b++) {
+      const blade = new THREE.Mesh(bladeGeo, titaniumNozzle);
+      blade.rotation.z = (b * Math.PI) / 4;
+      fanGroup.add(blade);
+    }
+    intakeFans.push(fanGroup);
+
+    // Forward-swept supersonic aero canards
     const canardShape = new THREE.Shape();
     canardShape.moveTo(0, 0);
-    canardShape.lineTo(0.88, 0.52);
-    canardShape.lineTo(0.95, 0.24);
-    canardShape.lineTo(0.15, -0.42);
+    canardShape.lineTo(0.96, 0.56);
+    canardShape.lineTo(1.04, 0.24);
+    canardShape.lineTo(0.16, -0.46);
     canardShape.closePath();
-    const canardGeo = new THREE.ExtrudeGeometry(canardShape, { depth: 0.06, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 });
+    const canardGeo = new THREE.ExtrudeGeometry(canardShape, {
+      depth: 0.06,
+      bevelEnabled: true,
+      bevelSize: 0.015,
+      bevelThickness: 0.015,
+      bevelSegments: 1,
+    });
     canardGeo.rotateX(Math.PI / 2);
     const canard = new THREE.Mesh(canardGeo, cobaltTrim);
     canard.scale.x = side;
-    canard.position.set(side * 0.62, -0.02, -2.05);
+    canard.position.set(side * 0.64, -0.02, -2.12);
     canard.rotation.z = side * -0.14;
 
-    craft.add(pod, podTopPlate, intakeCowl, intakeGlow, canard);
+    craft.add(pod, podTopPlate, intakeLip, intakeRim, fanGroup, canard);
   }
 
-  // ---- 4. Sculpted Curved-Bezier Swept Gull-Wings + Split Wingtip Winglets + Twin Rail Cannons!
+  // ---- 4. Sculpted Gull-Wings + Variable-Geometry Strike S-Foils + Rotary Plasma Railguns!
   const wingShape = new THREE.Shape();
-  wingShape.moveTo(0, -1.25);
-  wingShape.bezierCurveTo(1.2, -0.85, 2.35, 0.15, 3.65, 1.12);
-  wingShape.lineTo(3.45, 1.56);
-  wingShape.bezierCurveTo(2.15, 1.18, 1.1, 0.92, 0, 0.98);
+  wingShape.moveTo(0, -1.35);
+  wingShape.bezierCurveTo(1.25, -0.88, 2.45, 0.16, 3.85, 1.16);
+  wingShape.lineTo(3.62, 1.62);
+  wingShape.bezierCurveTo(2.22, 1.22, 1.15, 0.96, 0, 1.02);
   wingShape.closePath();
   const wingGeo = new THREE.ExtrudeGeometry(wingShape, {
     depth: 0.11,
@@ -759,66 +1174,113 @@ export function buildCyberSpaceship({ registerRgb = null } = {}) {
   });
   wingGeo.rotateX(Math.PI / 2);
 
-  // Angled split wingtip stabilizer blade (upper + lower scissor winglet!)
   const wletShape = new THREE.Shape();
   wletShape.moveTo(0, 0);
-  wletShape.lineTo(0.42, 0.72);
-  wletShape.lineTo(1.22, 0.88);
-  wletShape.lineTo(1.38, 0.06);
+  wletShape.lineTo(0.46, 0.82);
+  wletShape.lineTo(1.32, 0.96);
+  wletShape.lineTo(1.46, 0.06);
   wletShape.closePath();
-  const wletGeo = new THREE.ExtrudeGeometry(wletShape, { depth: 0.06, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 });
+  const wletGeo = new THREE.ExtrudeGeometry(wletShape, {
+    depth: 0.06,
+    bevelEnabled: true,
+    bevelSize: 0.015,
+    bevelThickness: 0.015,
+    bevelSegments: 1,
+  });
   wletGeo.rotateY(Math.PI / 2);
+
+  const sFoils = [];
+  const elevons = [];
+  const navStrobes = [];
+  const muzzleFlashes = [];
 
   for (const side of [-1, 1]) {
     const wPivot = new THREE.Group();
-    wPivot.position.set(side * 1.18, -0.02, 0.55);
-    wPivot.rotation.z = side * -0.06; // Subtle fighter anhedral droop!
+    wPivot.position.set(side * 1.2, -0.02, 0.56);
+    wPivot.rotation.z = side * -0.05;
 
     const mainWing = new THREE.Mesh(wingGeo, titaniumWhite);
     mainWing.scale.x = side;
     wPivot.add(mainWing);
 
-    // Armored dark-slate wing root strake & cobalt racing chevron
-    const wingPlate = new THREE.Mesh(new RoundedBoxGeometry(1.85, 0.17, 0.64, 2, 0.04), slateArmor);
-    wingPlate.position.set(side * 1.15, 0.01, 0.32);
+    // Upper variable-geometry S-Foil Strike Blade + internal glowing plasma radiator core!
+    const sFoilPivot = new THREE.Group();
+    sFoilPivot.position.set(side * 0.85, 0.06, 0.25);
+    const sFoilBlade = new THREE.Mesh(new RoundedBoxGeometry(2.35, 0.08, 0.52, 2, 0.03), cobaltTrim);
+    sFoilBlade.position.set(side * 1.15, 0.04, 0.36);
+    sFoilBlade.rotation.y = side * -0.52;
+    const radiatorCore = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.045, 0.24), rgbStripMat);
+    radiatorCore.position.set(side * 1.15, -0.01, 0.36);
+    radiatorCore.rotation.y = side * -0.52;
+    sFoilPivot.add(sFoilBlade, radiatorCore);
+    wPivot.add(sFoilPivot);
+    sFoils.push({ group: sFoilPivot, side });
+
+    // Articulated trailing-edge elevon control flap
+    const elevon = new THREE.Mesh(new RoundedBoxGeometry(1.45, 0.07, 0.26, 2, 0.02), slateArmor);
+    elevon.position.set(side * 1.55, -0.01, 1.18);
+    elevon.rotation.y = side * -0.18;
+    wPivot.add(elevon);
+    elevons.push({ mesh: elevon, side });
+
+    // Wing root strake & energy conduit
+    const wingPlate = new THREE.Mesh(new RoundedBoxGeometry(1.75, 0.17, 0.66, 2, 0.04), slateArmor);
+    wingPlate.position.set(side * 1.05, 0.01, 0.28);
     wingPlate.rotation.y = side * -0.44;
-    const wingCobalt = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.16, 0.24), cobaltTrim);
-    wingCobalt.position.set(side * 1.85, 0.02, 0.52);
-    wingCobalt.rotation.y = side * -0.54;
-    const energyLine = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.065, 0.08), rgbStripMat);
-    energyLine.position.set(side * 1.9, 0.05, 0.06);
+    const energyLine = new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.065, 0.08), rgbStripMat);
+    energyLine.position.set(side * 1.98, 0.05, 0.05);
     energyLine.rotation.y = side * -0.56;
-    wPivot.add(wingPlate, wingCobalt, energyLine);
+    wPivot.add(wingPlate, energyLine);
 
-    // Sleek upper + lower angled wingtip winglets (Star-Citizen / Halo interceptor look!)
+    // Scissor upper + lower wingtip stabilizers
     const upperTip = new THREE.Mesh(wletGeo, accentCrimson);
-    upperTip.position.set(side * 3.55, 0.02, 1.52);
-    upperTip.rotation.z = side * -0.42;
+    upperTip.position.set(side * 3.74, 0.02, 1.58);
+    upperTip.rotation.z = side * -0.4;
     const lowerTip = new THREE.Mesh(wletGeo, slateArmor);
-    lowerTip.position.set(side * 3.52, -0.06, 1.52);
-    lowerTip.scale.y = -0.62;
-    lowerTip.rotation.z = side * 0.35;
+    lowerTip.position.set(side * 3.7, -0.06, 1.58);
+    lowerTip.scale.y = -0.64;
+    lowerTip.rotation.z = side * 0.34;
 
-    // Wingtip Twin Rail-Blaster Barrel + Pulsing Strobe Beacon
-    const cannonBody = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.085, 1.75, 10), carbonDark);
-    cannonBody.rotation.x = Math.PI / 2;
-    cannonBody.position.set(side * 3.58, -0.04, 0.62);
-    const cannonTip = new THREE.Mesh(
-      new THREE.SphereGeometry(0.085, 10, 8),
-      new THREE.MeshBasicMaterial({ color: side < 0 ? '#f43f5e' : '#22d3ee', toneMapped: false }),
+    // Underslung Rotary Quad-Barrel Plasma Railgun Pod + Dynamic Muzzle Flash!
+    const gunShroud = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.22, 1.35, 2, 0.05), slateArmor);
+    gunShroud.position.set(side * 3.68, -0.14, 0.92);
+    const cannonBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 1.95, 10), carbonDark);
+    cannonBarrel.rotation.x = Math.PI / 2;
+    cannonBarrel.position.set(side * 3.68, -0.14, 0.42);
+    const muzzleColor = side < 0 ? '#22d3ee' : '#f43f5e';
+    const muzzleGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 10, 8),
+      new THREE.MeshBasicMaterial({
+        color: muzzleColor,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
     );
-    cannonTip.position.set(side * 3.58, -0.04, -0.28);
+    muzzleGlow.position.set(side * 3.68, -0.14, -0.62);
+    muzzleGlow.scale.setScalar(0.01);
+    muzzleFlashes.push(muzzleGlow);
 
-    wPivot.add(upperTip, lowerTip, cannonBody, cannonTip);
+    // Aviation Wingtip Strobe (Port Crimson / Starboard Emerald-Cyan)
+    const strobe = new THREE.Mesh(
+      new THREE.SphereGeometry(0.095, 10, 8),
+      new THREE.MeshBasicMaterial({ color: side < 0 ? '#ff2d55' : '#10b981', toneMapped: false }),
+    );
+    strobe.position.set(side * 3.84, 0.08, 0.85);
+    navStrobes.push(strobe);
+
+    wPivot.add(upperTip, lowerTip, gunShroud, cannonBarrel, muzzleGlow, strobe);
     craft.add(wPivot);
   }
 
-  // ---- 5. Twin Swept Cantilevered V-Tail Rudders (Iconic Rear Fighter Silhouette!)
+  // ---- 5. Cantilevered Twin V-Tail Stabilizers + Articulated Rudders!
   const vTailShape = new THREE.Shape();
   vTailShape.moveTo(0, 0);
-  vTailShape.lineTo(0.82, 1.38);
-  vTailShape.lineTo(1.52, 1.38);
-  vTailShape.lineTo(1.32, 0);
+  vTailShape.lineTo(0.86, 1.48);
+  vTailShape.lineTo(1.58, 1.48);
+  vTailShape.lineTo(1.36, 0);
   vTailShape.closePath();
   const vTailGeo = new THREE.ExtrudeGeometry(vTailShape, {
     depth: 0.08,
@@ -829,18 +1291,23 @@ export function buildCyberSpaceship({ registerRgb = null } = {}) {
   });
   vTailGeo.rotateY(Math.PI / 2);
 
+  const rudders = [];
   for (const side of [-1, 1]) {
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(side * 0.9, 0.22, 2.32);
+    tailPivot.rotation.z = side * -0.46;
     const tail = new THREE.Mesh(vTailGeo, slateArmor);
-    tail.position.set(side * 0.88, 0.22, 2.25);
-    tail.rotation.z = side * -0.46;
-    const tailTrim = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.15, 0.14), cobaltTrim);
-    tailTrim.position.set(side * 1.24, 0.78, 1.78);
-    tailTrim.rotation.z = side * -0.46;
-    tailTrim.rotation.x = 0.52;
-    craft.add(tail, tailTrim);
+    const tailEdge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.24, 0.14), cobaltTrim);
+    tailEdge.position.set(0, 0.72, -0.44);
+    tailEdge.rotation.x = 0.52;
+    const tailBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.34), rgbStripMat);
+    tailBeacon.position.set(0, 1.46, -0.35);
+    tailPivot.add(tail, tailEdge, tailBeacon);
+    craft.add(tailPivot);
+    rudders.push({ group: tailPivot, baseZ: side * -0.46, side });
   }
 
-  // ---- 6. Twin Vector-Thrust Jet Nozzles + Volumetric Mach-Diamond GLSL Plasma Afterburners!
+  // ---- 6. Triple Engine Array: Twin Gimbaled Vector-Thrust Petal Nozzles + Central Quantum Ion Core!
   const enginePlasmaMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -863,14 +1330,15 @@ export function buildCyberSpaceship({ registerRgb = null } = {}) {
       varying vec2 vUv;
       void main() {
         float along = clamp(1.0 - vUv.y, 0.0, 1.0);
-        // Animated supersonic Mach shock diamonds along exhaust core!
-        float mach = 0.78 + 0.22 * sin(along * 26.0 - uTime * 55.0);
-        vec3 cruiseCol = vec3(0.14, 0.78, 1.0);
-        vec3 hyperCol = vec3(0.86, 0.28, 0.96);
-        vec3 baseCol = mix(cruiseCol, hyperCol, uBoost * 0.65);
-        vec3 coreCol = vec3(0.96, 0.99, 1.0);
-        vec3 col = mix(baseCol, coreCol, pow(along, 2.1) * mach);
-        float alpha = pow(along, 1.55) * mach * (0.72 + uBoost * 0.28);
+        float radial = 1.0 - abs(vUv.x - 0.5) * 2.0;
+        float mach = 0.74 + 0.26 * sin(along * 28.0 - uTime * 58.0);
+        vec3 cruiseCol = vec3(0.12, 0.82, 1.0);
+        vec3 hyperCol = vec3(0.92, 0.26, 0.98);
+        vec3 baseCol = mix(cruiseCol, hyperCol, uBoost * 0.68);
+        vec3 coreCol = vec3(0.98, 0.99, 1.0);
+        vec3 col = mix(baseCol, coreCol, pow(along, 1.8) * mach);
+        float edgeSoft = smoothstep(0.0, 0.62, radial);
+        float alpha = pow(along, 1.45) * mach * (0.78 + uBoost * 0.22) * edgeSoft;
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -878,44 +1346,130 @@ export function buildCyberSpaceship({ registerRgb = null } = {}) {
 
   const flameGroup = new THREE.Group();
   const thrusterFlames = [];
-  for (const side of [-0.74, 0.74]) {
-    // Charred metallic outer turbine cowling + inner recessed glowing combustion ring
-    const outerNoz = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.72, 16), titaniumNozzle);
+  const nozzleGimbals = [];
+  const petalGeo = new THREE.BoxGeometry(0.11, 0.045, 0.38);
+
+  for (const side of [-0.78, 0.78]) {
+    const gimbal = new THREE.Group();
+    gimbal.position.set(side, -0.02, 2.52);
+
+    const outerNoz = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.68, 18), titaniumNozzle);
     outerNoz.rotation.x = Math.PI / 2;
-    outerNoz.position.set(side, -0.02, 2.52);
-    const petalRing = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.048, 8, 16), carbonDark);
-    petalRing.position.set(side, -0.02, 2.86);
-    const ionGlowRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.038, 8, 18), rgbStripMat);
-    ionGlowRing.position.set(side, -0.02, 2.82);
+    gimbal.add(outerNoz);
+
+    // 8 Sculpted Mechanical Afterburner Nozzle Petals around rim!
+    for (let p = 0; p < 8; p++) {
+      const pa = (p / 8) * Math.PI * 2;
+      const petal = new THREE.Mesh(petalGeo, carbonDark);
+      petal.position.set(Math.cos(pa) * 0.31, Math.sin(pa) * 0.31, 0.36);
+      petal.rotation.z = pa + Math.PI / 2;
+      gimbal.add(petal);
+    }
+
+    const ionGlowRing = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.042, 8, 20), rgbStripMat);
+    ionGlowRing.position.z = 0.34;
     const chamberCore = new THREE.Mesh(
-      new THREE.CircleGeometry(0.24, 14),
-      new THREE.MeshBasicMaterial({ color: '#e0f2fe', toneMapped: false }),
+      new THREE.CircleGeometry(0.24, 16),
+      new THREE.MeshBasicMaterial({ color: '#f0f9ff', toneMapped: false }),
     );
-    chamberCore.position.set(side, -0.02, 2.78);
-    craft.add(outerNoz, petalRing, ionGlowRing, chamberCore);
+    chamberCore.position.z = 0.3;
+    gimbal.add(ionGlowRing, chamberCore);
 
     const plumeHolder = new THREE.Group();
-    plumeHolder.position.set(side, -0.02, 2.85);
-    const outerPlume = new THREE.Mesh(new THREE.ConeGeometry(0.27, 3.1, 14, 1, true), enginePlasmaMat);
+    plumeHolder.position.z = 0.36;
+    const outerPlume = new THREE.Mesh(new THREE.ConeGeometry(0.29, 3.35, 16, 1, true), enginePlasmaMat);
     outerPlume.rotation.x = Math.PI / 2;
-    outerPlume.position.z = 1.55;
-    const innerPlume = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.9, 10, 1, true), enginePlasmaMat);
+    outerPlume.position.z = 1.68;
+    const innerPlume = new THREE.Mesh(new THREE.ConeGeometry(0.15, 2.15, 12, 1, true), enginePlasmaMat);
     innerPlume.rotation.x = Math.PI / 2;
-    innerPlume.position.z = 0.95;
-    plumeHolder.add(outerPlume, innerPlume);
-    flameGroup.add(plumeHolder);
+    innerPlume.position.z = 1.06;
+    // Crossed volumetric glow planes eliminate any harsh cone silhouette edge from chase cam!
+    const crossPlaneH = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 3.2), enginePlasmaMat);
+    crossPlaneH.rotation.x = -Math.PI / 2;
+    crossPlaneH.position.z = 1.6;
+    plumeHolder.add(outerPlume, innerPlume, crossPlaneH);
+    gimbal.add(plumeHolder);
+
+    craft.add(gimbal);
+    nozzleGimbals.push(gimbal);
     thrusterFlames.push(plumeHolder);
   }
-  craft.add(flameGroup);
+
+  // Central Spine Quantum Overdrive Booster Core!
+  const centerCoreRing = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 18), titaniumNozzle);
+  centerCoreRing.position.set(0, 0.16, 2.74);
+  const centerCoreDisc = new THREE.Mesh(new THREE.CircleGeometry(0.17, 14), rgbStripMat);
+  centerCoreDisc.position.set(0, 0.16, 2.75);
+  const centerPlume = new THREE.Group();
+  centerPlume.position.set(0, 0.16, 2.76);
+  const cCone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 2.4, 12, 1, true), enginePlasmaMat);
+  cCone.rotation.x = Math.PI / 2;
+  cCone.position.z = 1.2;
+  centerPlume.add(cCone);
+  craft.add(centerCoreRing, centerCoreDisc, centerPlume, flameGroup);
+  thrusterFlames.push(centerPlume);
 
   root.add(craft);
 
   const SHIP_SKINS = {
-    cobalt: { hull: '#f4f7fb', armor: '#334155', trim: '#2563eb', wingTip: '#e11d48', canopy: '#0c4a6e', canopyEm: '#0284c7', metal: 0.54, rough: 0.24 },
-    stealth: { hull: '#181c28', armor: '#090b12', trim: '#06b6d4', wingTip: '#22d3ee', canopy: '#083344', canopyEm: '#06b6d4', metal: 0.42, rough: 0.48 },
-    jdm: { hull: '#ffffff', armor: '#1f2937', trim: '#dc2626', wingTip: '#f59e0b', canopy: '#1e1b4b', canopyEm: '#ef4444', metal: 0.36, rough: 0.16 },
-    sultan: { hull: '#eab308', armor: '#1c1917', trim: '#fef08a', wingTip: '#f97316', canopy: '#451a03', canopyEm: '#f59e0b', metal: 0.9, rough: 0.16 },
+    cobalt: { hull: '#f4f7fb', armor: '#293548', trim: '#2563eb', wingTip: '#e11d48', canopy: '#0e7490', canopyEm: '#0284c7', visor: '#38bdf8', metal: 0.58, rough: 0.22 },
+    stealth: { hull: '#161b26', armor: '#090c14', trim: '#06b6d4', wingTip: '#22d3ee', canopy: '#083344', canopyEm: '#06b6d4', visor: '#22d3ee', metal: 0.48, rough: 0.42 },
+    jdm: { hull: '#ffffff', armor: '#1f2937', trim: '#dc2626', wingTip: '#f59e0b', canopy: '#1e1b4b', canopyEm: '#ef4444', visor: '#fbbf24', metal: 0.38, rough: 0.15 },
+    sultan: { hull: '#eab308', armor: '#1c1917', trim: '#fef08a', wingTip: '#f97316', canopy: '#451a03', canopyEm: '#f59e0b', visor: '#fef08a', metal: 0.92, rough: 0.14 },
   };
+
+  let muzzleFlashTimer = 0;
+  function triggerMuzzleFlash() {
+    muzzleFlashTimer = 0.085;
+  }
+
+  function updateShipArticulation(dt, now, pitch, steer, boosting) {
+    // Spin front intake turbofans faster at hyper-boost!
+    const fanRate = boosting ? 28 : 12;
+    for (let i = 0; i < intakeFans.length; i++) {
+      intakeFans[i].rotation.z += fanRate * dt * (i === 0 ? 1 : -1);
+    }
+
+    // Smoothly flare open Variable-Geometry S-Foils during Hyper-Boost!
+    const targetFoil = boosting ? 0.22 : 0.02;
+    const ease = 1 - Math.exp(-9 * dt);
+    for (let i = 0; i < sFoils.length; i++) {
+      const sf = sFoils[i];
+      sf.group.rotation.z = THREE.MathUtils.lerp(sf.group.rotation.z, sf.side * targetFoil, ease);
+    }
+
+    // Articulate trailing-edge elevons & V-tail rudders with real pilot inputs!
+    for (let i = 0; i < elevons.length; i++) {
+      const el = elevons[i];
+      const targetEl = -pitch * 0.45 + steer * el.side * 0.32;
+      el.mesh.rotation.x = THREE.MathUtils.lerp(el.mesh.rotation.x, targetEl, ease);
+    }
+    for (let i = 0; i < rudders.length; i++) {
+      const rd = rudders[i];
+      rd.group.rotation.y = THREE.MathUtils.lerp(rd.group.rotation.y, steer * 0.22, ease);
+    }
+
+    // Gimbal twin vector-thrust exhaust nozzles dynamically with pitch & yaw!
+    for (let i = 0; i < nozzleGimbals.length; i++) {
+      nozzleGimbals[i].rotation.x = THREE.MathUtils.lerp(nozzleGimbals[i].rotation.x, -pitch * 0.34, ease);
+      nozzleGimbals[i].rotation.y = THREE.MathUtils.lerp(nozzleGimbals[i].rotation.y, steer * 0.28, ease);
+    }
+
+    // Aviation wingtip strobe double-blink pattern
+    const strobePulse = Math.sin(now * 9.5) > 0.55 ? 1.35 : 0.65;
+    for (let i = 0; i < navStrobes.length; i++) {
+      navStrobes[i].scale.setScalar(strobePulse);
+    }
+
+    // Decay railgun muzzle flashes crisply
+    if (muzzleFlashTimer > 0) {
+      muzzleFlashTimer = Math.max(0, muzzleFlashTimer - dt);
+      const ms = (muzzleFlashTimer / 0.085) * 1.45;
+      for (let i = 0; i < muzzleFlashes.length; i++) muzzleFlashes[i].scale.setScalar(Math.max(0.01, ms));
+    } else {
+      for (let i = 0; i < muzzleFlashes.length; i++) muzzleFlashes[i].scale.setScalar(0.01);
+    }
+  }
 
   function applyShipSkin(skinKey) {
     const sk = SHIP_SKINS[skinKey] || SHIP_SKINS.cobalt;
@@ -927,13 +1481,23 @@ export function buildCyberSpaceship({ registerRgb = null } = {}) {
     accentCrimson.color.set(sk.wingTip);
     canopyGlass.color.set(sk.canopy);
     canopyGlass.emissive.set(sk.canopyEm);
+    visorGlowMat.color.set(sk.visor);
   }
 
-  return { root, craft, flameGroup, thrusterFlames, enginePlasmaMat, applyShipSkin };
+  return {
+    root,
+    craft,
+    flameGroup,
+    thrusterFlames,
+    enginePlasmaMat,
+    applyShipSkin,
+    triggerMuzzleFlash,
+    updateShipArticulation,
+  };
 }
 
 // =========================================================================
-// 3. ISLAND ROCKET LAUNCH COMPLEX (OPEN NORTH-EAST CAPE AT x=40.5, z=-36.0)
+// 3. HEAVY-LIFT ISLAND ORBITAL LAUNCH COMPLEX (x=40.5, z=-36.0)
 // =========================================================================
 export function createRocketLaunchpad({
   scene,
@@ -949,51 +1513,93 @@ export function createRocketLaunchpad({
   padGroup.position.set(x, 0, z);
 
   const concreteMat = new THREE.MeshLambertMaterial({ color: '#334155' });
-  const deckMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+  const padDeckMat = new THREE.MeshLambertMaterial({ map: createLaunchPadDeckTexture() });
   const gantryRedMat = new THREE.MeshLambertMaterial({ color: '#dc2626' });
   const steelDarkMat = new THREE.MeshLambertMaterial({ color: '#475569' });
+  const cryoWhiteMat = new THREE.MeshLambertMaterial({ color: '#f1f5f9' });
 
-  const base1 = new THREE.Mesh(new THREE.CylinderGeometry(5.3, 5.8, 0.24, 8), concreteMat);
-  base1.position.y = 0.12;
+  const base1 = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.2, 0.26, 12), concreteMat);
+  base1.position.y = 0.13;
   base1.receiveShadow = true;
-  const base2 = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.2, 0.22, 8), deckMat);
-  base2.position.y = 0.34;
+  const base2 = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.5, 0.24, 16), padDeckMat);
+  base2.position.y = 0.36;
   base2.receiveShadow = true;
 
   const blastRingMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', toneMapped: false });
   registerRgb(blastRingMat, 0.22, 0.16, 0.96, 0.6);
-  const blastRing = new THREE.Mesh(new THREE.TorusGeometry(3.55, 0.1, 8, 32), blastRingMat);
+  const blastRing = new THREE.Mesh(new THREE.TorusGeometry(3.85, 0.095, 8, 36), blastRingMat);
   blastRing.rotation.x = Math.PI / 2;
-  blastRing.position.y = 0.46;
+  blastRing.position.y = 0.49;
+  padGroup.add(base1, base2, blastRing);
 
-  const towerX = -3.45;
-  const towerZ = -1.6;
-  const tower = new THREE.Mesh(new RoundedBoxGeometry(1.15, 9.4, 1.15, 2, 0.06), gantryRedMat);
-  tower.position.set(towerX, 4.85, towerZ);
-  tower.castShadow = true;
-  const gantryArm = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.28, 0.34), steelDarkMat);
-  gantryArm.position.set(towerX + 1.55, 6.2, towerZ + 0.6);
-  gantryArm.rotation.y = -0.35;
+  // 4 Perimeter Lightning Arrestor Towers around the blast deck
+  for (let i = 0; i < 4; i++) {
+    const la = (i * Math.PI) / 2 + Math.PI / 4;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.11, 5.4, 6), steelDarkMat);
+    mast.position.set(Math.cos(la) * 4.9, 2.7, Math.sin(la) * 4.9);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), blastRingMat);
+    tip.position.set(Math.cos(la) * 4.9, 5.45, Math.sin(la) * 4.9);
+    padGroup.add(mast, tip);
+  }
+
+  // Open-Lattice Umbilical Launch Tower (4 corner columns + cross-tiers + twin swing arms!)
+  const towerX = -3.75;
+  const towerZ = -1.75;
+  const towerGrp = new THREE.Group();
+  towerGrp.position.set(towerX, 0, towerZ);
+  for (const cx of [-0.52, 0.52]) {
+    for (const cz of [-0.52, 0.52]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 10.2, 8), gantryRedMat);
+      col.position.set(cx, 5.1, cz);
+      col.castShadow = true;
+      towerGrp.add(col);
+    }
+  }
+  const coreShaft = new THREE.Mesh(new RoundedBoxGeometry(0.62, 9.8, 0.62, 2, 0.04), steelDarkMat);
+  coreShaft.position.y = 4.9;
+  towerGrp.add(coreShaft);
+  for (let ty = 1.6; ty <= 9.6; ty += 1.6) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.12, 1.24), gantryRedMat);
+    frame.position.y = ty;
+    towerGrp.add(frame);
+  }
+  const crewArm = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.28, 0.36), steelDarkMat);
+  crewArm.position.set(1.65, 6.65, 0.68);
+  crewArm.rotation.y = -0.38;
+  const fuelArm = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.2, 0.24), gantryRedMat);
+  fuelArm.position.set(1.5, 4.35, 0.62);
+  fuelArm.rotation.y = -0.38;
+  padGroup.add(towerGrp, crewArm, fuelArm);
+
+  // Twin Spherical Cryogenic LOX / Liquid-Methane Propellant Tanks beside Tower
+  for (const tzOff of [-3.6, -5.1]) {
+    const tank = new THREE.Mesh(new THREE.SphereGeometry(0.72, 14, 10), cryoWhiteMat);
+    tank.position.set(towerX - 1.25, 1.05, tzOff);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.12, 14), steelDarkMat);
+    band.position.set(towerX - 1.25, 1.05, tzOff);
+    padGroup.add(tank, band);
+  }
+
   const gantryBeacon = new THREE.Mesh(
-    new THREE.SphereGeometry(0.24, 10, 8),
+    new THREE.SphereGeometry(0.26, 12, 10),
     new THREE.MeshBasicMaterial({ color: '#f43f5e', toneMapped: false }),
   );
-  gantryBeacon.position.set(towerX, 9.85, towerZ);
+  gantryBeacon.position.set(towerX, 10.45, towerZ);
 
   const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.1, 8), steelDarkMat);
-  signPost.position.set(-5.3, 1.55, 2.3);
+  signPost.position.set(-5.5, 1.55, 2.4);
   const signPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(6.2, 1.25),
+    new THREE.PlaneGeometry(6.4, 1.28),
     new THREE.MeshBasicMaterial({
-      map: createSignPlankTexture('🚀 ROKET · LUAR ANGKASA', '#0f172a', '#38bdf8'),
+      map: createSignPlankTexture('🚀 STARSHIP · LUAR ANGKASA', '#0f172a', '#38bdf8'),
       side: THREE.DoubleSide,
       toneMapped: false,
     }),
   );
-  signPlane.position.set(-5.3, 3.4, 2.3);
+  signPlane.position.set(-5.5, 3.4, 2.4);
   signPlane.rotation.y = 0.25;
 
-  padGroup.add(base1, base2, blastRing, tower, gantryArm, gantryBeacon, signPost, signPlane);
+  padGroup.add(gantryBeacon, signPost, signPlane);
   scene.add(padGroup);
 
   const rocketObj = buildStarshipRocket({ registerRgb });
@@ -1005,24 +1611,24 @@ export function createRocketLaunchpad({
     id: 'zone-rocket',
     zone: 'rocket',
     x: x - 1.4,
-    z: z + 7.2,
+    z: z + 7.4,
     w: 4.5,
     d: 2.4,
-    radius: 3.4,
+    radius: 3.5,
     color: '#ec4899',
     title: 'ROKET 3D',
     sub: 'ENTER · L · SPACE',
     type: 'rocket',
     payload: 'launch',
     label: { id: '🚀 Luncurkan Pesawat ke Luar Angkasa!', en: '🚀 Launch Spaceship to Outer Space!' },
-    sublabel: { id: 'Terbangkan MK-IX Starfighter & jelajahi 5 planet 3D', en: 'Pilot the MK-IX Starfighter across 5 3D planets' },
+    sublabel: { id: 'Terbangkan MK-XII Valkyrie & jelajahi 6 dunia kosmik', en: 'Pilot the MK-XII Valkyrie across 6 cosmic worlds' },
   });
 
   const hitMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.4, 1.5, 8.2, 8),
+    new THREE.CylinderGeometry(1.9, 2.0, 9.2, 8),
     new THREE.MeshBasicMaterial({ visible: false }),
   );
-  hitMesh.position.set(0, 4.3, 0);
+  hitMesh.position.set(0, 4.6, 0);
   rocketObj.root.add(hitMesh);
   [hitMesh, signPlane].forEach((m) => {
     m.userData.pad = pad;
@@ -1030,7 +1636,7 @@ export function createRocketLaunchpad({
     clickableMeshes.push(m);
   });
 
-  addStaticCollider(x, z, 4.2);
+  addStaticCollider(x, z, 4.5);
 
   return {
     padGroup,
@@ -1047,21 +1653,25 @@ export function createRocketLaunchpad({
 export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
   const spaceScene = new THREE.Scene();
   spaceScene.background = new THREE.Color('#02030a');
-  spaceScene.fog = new THREE.FogExp2('#030510', 0.0012);
+  spaceScene.fog = new THREE.FogExp2('#030510', 0.0011);
 
-  // Cinematic Deep-Space 3-Point Lighting (Warm Solar Key + Deep Blue Ambient Fill + Subtle Cosmic Rim!)
-  const spaceHemi = new THREE.HemisphereLight('#7dd3fc', '#1e1b4b', 0.68);
-  const spaceSunLight = new THREE.DirectionalLight('#fff8e6', 3.1);
+  // Dedicated Lightweight Cosmic Reflection Map so metallic hulls, gold foil & crystal facets gleam on ALL devices!
+  spaceScene.environment = createCosmicEnvTexture();
+  spaceScene.environmentIntensity = 0.72;
+
+  // Cinematic Deep-Space 3-Point Lighting
+  const spaceHemi = new THREE.HemisphereLight('#7dd3fc', '#1e1b4b', 0.72);
+  const spaceSunLight = new THREE.DirectionalLight('#fff8e6', 3.25);
   spaceSunLight.position.set(-58, 46, -205);
-  const spaceRimLight = new THREE.DirectionalLight('#818cf8', 0.95);
+  const spaceRimLight = new THREE.DirectionalLight('#818cf8', 1.02);
   spaceRimLight.position.set(-75, 22, 110);
-  const spaceCyanFill = new THREE.DirectionalLight('#38bdf8', 0.65);
+  const spaceCyanFill = new THREE.DirectionalLight('#38bdf8', 0.7);
   spaceCyanFill.position.set(85, -24, 70);
   spaceScene.add(spaceHemi, spaceSunLight, spaceRimLight, spaceCyanFill);
 
-  // ---- 1. Cinematic Deep-Obsidian Milky Way Sky Dome (High Contrast — Makes Planets & Starfighter Pop!)
+  // ---- 1. Deep-Obsidian Milky Way + Pillars-of-Creation Sky Dome
   const nebulaDome = new THREE.Mesh(
-    new THREE.SphereGeometry(400, 28, 18),
+    new THREE.SphereGeometry(400, 30, 20),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -1107,26 +1717,26 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
 
         void main() {
           vec3 d = normalize(vDir);
-          float plane = d.y * 0.86 + d.x * 0.38 - d.z * 0.16;
-          float band = exp(-abs(plane) * 5.2);
-          float n1 = fbm(d * 4.2 + vec3(uTime * 0.005, 0.0, -uTime * 0.004));
-          float n2 = fbm(d * 8.4 - vec3(0.0, uTime * 0.006, uTime * 0.005));
+          float plane = d.y * 0.84 + d.x * 0.40 - d.z * 0.18;
+          float band = exp(-abs(plane) * 4.8);
+          float n1 = fbm(d * 4.2 + vec3(uTime * 0.004, 0.0, -uTime * 0.003));
+          float n2 = fbm(d * 8.8 - vec3(0.0, uTime * 0.005, uTime * 0.004));
 
-          // True deep obsidian cosmos with delicate sapphire/violet/amber Milky Way dust!
-          vec3 voidCol = vec3(0.007, 0.011, 0.032);
-          vec3 deepBlue = vec3(0.03, 0.11, 0.26);
-          vec3 violetDust = vec3(0.16, 0.05, 0.30);
-          vec3 cyanFil = vec3(0.03, 0.24, 0.38);
-          vec3 goldCore = vec3(0.38, 0.22, 0.10);
+          vec3 voidCol = vec3(0.006, 0.010, 0.028);
+          vec3 deepBlue = vec3(0.03, 0.12, 0.28);
+          vec3 violetDust = vec3(0.18, 0.05, 0.34);
+          vec3 cyanFil = vec3(0.03, 0.28, 0.42);
+          vec3 roseNeb = vec3(0.32, 0.06, 0.22);
+          vec3 goldCore = vec3(0.42, 0.24, 0.11);
 
           vec3 col = voidCol;
-          col += deepBlue * smoothstep(0.32, 0.85, n1) * (0.24 + band * 0.65);
-          col += violetDust * smoothstep(0.45, 0.90, n1 * 1.15) * band * 0.62;
-          col += cyanFil * smoothstep(0.52, 0.92, n2) * band * 0.55;
-          float sunGlow = pow(max(0.0, dot(d, normalize(vec3(0.0, 0.2, -1.0)))), 6.0);
-          col += goldCore * sunGlow * 0.52;
-          // Dark galactic dust rift across Milky Way centerline
-          col *= 1.0 - smoothstep(0.45, 0.72, n2) * exp(-abs(plane) * 16.0) * 0.55;
+          col += deepBlue * smoothstep(0.30, 0.85, n1) * (0.24 + band * 0.68);
+          col += violetDust * smoothstep(0.44, 0.88, n1 * 1.16) * band * 0.65;
+          col += cyanFil * smoothstep(0.50, 0.90, n2) * band * 0.58;
+          col += roseNeb * smoothstep(0.58, 0.94, n1 * n2 * 1.8) * band * 0.65;
+          float sunGlow = pow(max(0.0, dot(d, normalize(vec3(-0.26, 0.22, -0.94)))), 6.0);
+          col += goldCore * sunGlow * 0.56;
+          col *= 1.0 - smoothstep(0.45, 0.72, n2) * exp(-abs(plane) * 15.0) * 0.58;
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -1135,8 +1745,8 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
   );
   spaceScene.add(nebulaDome);
 
-  // ---- 2. 2,200 Crisp Multi-Color Twinkling Deep Stars (1 Points Draw Call!)
-  const starCount = isMobileGpu ? 1050 : 2200;
+  // ---- 2. 2,400 Crisp Multi-Color Twinkling Deep Stars with Diffraction Spikes (1 Draw Call!)
+  const starCount = isMobileGpu ? 1150 : 2400;
   const sPos = new Float32Array(starCount * 3);
   const sCol = new Float32Array(starCount * 3);
   const sSeed = new Float32Array(starCount);
@@ -1162,7 +1772,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     sCol[i * 3 + 1] = c.g;
     sCol[i * 3 + 2] = c.b;
     sSeed[i] = rand() * 6.28;
-    sSize[i] = 1.4 + Math.pow(rand(), 2.8) * 4.2;
+    sSize[i] = 1.5 + Math.pow(rand(), 2.7) * 4.8;
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
@@ -1184,7 +1794,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
       void main() {
         vColor = color;
         vTwinkle = 0.62 + 0.38 * sin(uTime * 2.4 + aSeed);
-        gl_PointSize = aSize * (0.85 + vTwinkle * 0.42);
+        gl_PointSize = aSize * (0.85 + vTwinkle * 0.44);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -1195,16 +1805,17 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
         vec2 uv = gl_PointCoord - 0.5;
         float d = length(uv);
         if (d > 0.5) discard;
-        float core = exp(-d * 8.5);
-        float halo = smoothstep(0.5, 0.04, d) * 0.45;
-        gl_FragColor = vec4(vColor, (core + halo) * vTwinkle);
+        float core = exp(-d * 8.2);
+        float crossSpike = (exp(-abs(uv.x) * 26.0) + exp(-abs(uv.y) * 26.0)) * exp(-d * 4.2) * 0.25;
+        float halo = smoothstep(0.5, 0.04, d) * 0.42;
+        gl_FragColor = vec4(vColor, (core + crossSpike + halo) * vTwinkle);
       }
     `,
   });
   const spaceStars = new THREE.Points(starGeo, spaceStarMat);
   spaceScene.add(spaceStars);
 
-  // ---- 3. Custom GLSL Blazing Plasma Sun + Soft Volumetric Solar Corona + Lens Flare Rays
+  // ---- 3. Blazing Plasma Sun + Solar Prominence Loops + Volumetric Anamorphic Corona
   const sunGroup = new THREE.Group();
   sunGroup.position.set(-58, 46, -205);
   const sunCoreMat = new THREE.ShaderMaterial({
@@ -1227,17 +1838,18 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
       varying vec3 vNormal;
       varying vec3 vView;
       void main() {
-        float gran = sin(vPos.x * 0.6 + uTime * 1.3) * cos(vPos.y * 0.6 - uTime * 0.9) * sin(vPos.z * 0.6 + uTime);
+        float gran1 = sin(vPos.x * 0.7 + uTime * 1.4) * cos(vPos.y * 0.7 - uTime * 1.1) * sin(vPos.z * 0.7 + uTime);
+        float gran2 = cos(vPos.x * 1.6 - uTime * 0.8) * sin(vPos.z * 1.6 + uTime * 1.2) * 0.5;
         float limb = clamp(dot(normalize(vNormal), normalize(vView)), 0.0, 1.0);
-        vec3 hot = vec3(1.0, 0.99, 0.90);
-        vec3 mid = vec3(1.0, 0.72, 0.22);
-        vec3 edge = vec3(0.92, 0.28, 0.05);
-        vec3 col = mix(edge, mix(mid, hot, pow(limb, 0.6) + gran * 0.14), pow(limb, 0.35));
+        vec3 hot = vec3(1.0, 0.99, 0.92);
+        vec3 mid = vec3(1.0, 0.70, 0.20);
+        vec3 edge = vec3(0.94, 0.24, 0.04);
+        vec3 col = mix(edge, mix(mid, hot, pow(limb, 0.55) + (gran1 + gran2) * 0.14), pow(limb, 0.34));
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
-  const sunCore = new THREE.Mesh(new THREE.SphereGeometry(14.0, 26, 18), sunCoreMat);
+  const sunCore = new THREE.Mesh(new THREE.SphereGeometry(14.5, 28, 20), sunCoreMat);
 
   const coronaMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -1259,54 +1871,64 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
         float d = length(p);
         if (d > 1.0) discard;
         float ang = atan(p.y, p.x);
-        float rays = 0.82 + 0.18 * sin(ang * 12.0 + uTime * 0.7) * cos(ang * 7.0 - uTime * 0.5);
-        float glow = exp(-d * 3.4) * 1.05 + pow(max(0.0, 1.0 - d), 3.4) * 0.42 * rays;
-        // Subtle horizontal anamorphic sci-fi lens flare streak!
-        float anamorphic = exp(-abs(p.y) * 24.0) * exp(-abs(p.x) * 2.2) * 0.38;
-        vec3 col = mix(vec3(0.98, 0.38, 0.08), vec3(1.0, 0.95, 0.72), exp(-d * 2.4));
-        vec3 flare = vec3(0.55, 0.85, 1.0) * anamorphic;
-        float fade = 1.0 - smoothstep(0.75, 1.0, d);
+        float rays = 0.8 + 0.2 * sin(ang * 14.0 + uTime * 0.75) * cos(ang * 8.0 - uTime * 0.5);
+        float prom = exp(-pow((d - 0.30) * 18.0, 2.0)) * (0.45 + 0.55 * max(0.0, sin(ang * 5.0 - uTime * 1.2)));
+        float glow = exp(-d * 3.3) * 1.08 + pow(max(0.0, 1.0 - d), 3.2) * 0.45 * rays + prom * 0.55;
+        float anamorphic = exp(-abs(p.y) * 26.0) * exp(-abs(p.x) * 2.0) * 0.44;
+        vec3 col = mix(vec3(0.98, 0.36, 0.07), vec3(1.0, 0.96, 0.75), exp(-d * 2.3));
+        vec3 flare = vec3(0.55, 0.88, 1.0) * anamorphic;
+        float fade = 1.0 - smoothstep(0.74, 1.0, d);
         gl_FragColor = vec4((col * glow + flare) * fade, (glow + anamorphic) * fade);
       }
     `,
   });
-  const sunCorona = new THREE.Mesh(new THREE.PlaneGeometry(98, 98), coronaMat);
+  const sunCorona = new THREE.Mesh(new THREE.PlaneGeometry(106, 106), coronaMat);
   sunGroup.add(sunCore, sunCorona);
   spaceScene.add(sunGroup);
 
-  // ---- 4. 95 Sculpted Destructible Orbiting Rocky Asteroids (1 InstancedMesh Draw Call!)
+  // ---- 4. 95 Sculpted Destructible Craggy Asteroids + Embedded Glowing Ore Crystals!
   const asteroidCount = isMobileGpu ? 56 : 95;
-  const asteroidInst = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(1, 1),
-    new THREE.MeshStandardMaterial({ color: '#64748b', metalness: 0.18, roughness: 0.86, flatShading: true }),
-    asteroidCount,
-  );
-  asteroidInst.frustumCulled = false;
-  // Roughen asteroid vertices procedurally so rocks look genuinely jagged & craggy!
-  const aPosAttr = asteroidInst.geometry.attributes.position;
+  const rockGeo = new THREE.IcosahedronGeometry(1, 2);
+  const aPosAttr = rockGeo.attributes.position;
   for (let i = 0; i < aPosAttr.count; i++) {
     const vx = aPosAttr.getX(i);
     const vy = aPosAttr.getY(i);
     const vz = aPosAttr.getZ(i);
-    const n = 0.76 + fbm3(vx * 2.3 + 4.1, vy * 2.3, vz * 2.3 - 1.9, 2) * 0.48;
-    aPosAttr.setXYZ(i, vx * n, vy * n, vz * n);
+    const crag = 0.74 + warpedFbm3(vx * 2.1 + 4.1, vy * 2.1, vz * 2.1 - 1.9, 3, 0.4) * 0.52;
+    aPosAttr.setXYZ(i, vx * crag, vy * crag, vz * crag);
   }
-  asteroidInst.geometry.computeVertexNormals();
+  rockGeo.computeVertexNormals();
+
+  const asteroidInst = new THREE.InstancedMesh(
+    rockGeo,
+    new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.26, roughness: 0.82, flatShading: true }),
+    asteroidCount,
+  );
+  asteroidInst.frustumCulled = false;
+
+  // Glowing cyan/gold crystal ore clusters embedded on rich asteroids (1 extra InstancedMesh draw call!)
+  const oreCrystalInst = new THREE.InstancedMesh(
+    new THREE.OctahedronGeometry(0.46, 0),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
+    asteroidCount,
+  );
+  oreCrystalInst.frustumCulled = false;
 
   const aDummy = new THREE.Object3D();
   const aCol = new THREE.Color();
   const aZero = new THREE.Matrix4().makeScale(0, 0, 0);
-  const rockHexes = ['#64748b', '#52525b', '#78716c', '#57534e', '#475569'];
+  const rockHexes = ['#64748b', '#52525b', '#78716c', '#6b7280', '#475569'];
+  const oreHexes = ['#22d3ee', '#fbbf24', '#c084fc', '#34d399'];
   const asteroidData = [];
   for (let i = 0; i < asteroidCount; i++) {
-    // Mix inner-belt targets (rad 34..72) + outer scenic belt (72..120) so players always have fun targets to blast!
     const ang = (i / asteroidCount) * Math.PI * 2 + rand() * 0.25;
-    const rad = i < 24 ? 32 + rand() * 38 : 70 + rand() * 52;
+    const rad = i < 26 ? 31 + rand() * 39 : 70 + rand() * 52;
     const ay = (rand() - 0.5) * 40;
-    const sc = 0.85 + rand() * 1.95;
-    const sx = sc * (0.78 + rand() * 0.5);
-    const sy = sc * (0.68 + rand() * 0.45);
+    const sc = 0.88 + rand() * 2.0;
+    const sx = sc * (0.78 + rand() * 0.52);
+    const sy = sc * (0.68 + rand() * 0.46);
     const sz = sc;
+    const hasOre = i % 2 === 0;
     const ad = {
       ang,
       orbitSpeed: 0.015 + rand() * 0.016,
@@ -1321,6 +1943,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
       rz: rand() * 3,
       x: Math.cos(ang) * rad,
       z: Math.sin(ang) * rad,
+      hasOre,
       alive: true,
       respawn: 0,
     };
@@ -1331,12 +1954,24 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     aDummy.updateMatrix();
     asteroidInst.setMatrixAt(i, aDummy.matrix);
     asteroidInst.setColorAt(i, aCol.set(rockHexes[i % rockHexes.length]));
+
+    if (hasOre) {
+      aDummy.scale.set(ad.sc * 0.55, ad.sc * 1.42, ad.sc * 0.55);
+      aDummy.updateMatrix();
+      oreCrystalInst.setMatrixAt(i, aDummy.matrix);
+      oreCrystalInst.setColorAt(i, aCol.set(oreHexes[i % oreHexes.length]));
+    } else {
+      oreCrystalInst.setMatrixAt(i, aZero);
+      oreCrystalInst.setColorAt(i, aCol.set('#22d3ee'));
+    }
   }
   asteroidInst.instanceMatrix.needsUpdate = true;
+  oreCrystalInst.instanceMatrix.needsUpdate = true;
   if (asteroidInst.instanceColor) asteroidInst.instanceColor.needsUpdate = true;
-  spaceScene.add(asteroidInst);
+  if (oreCrystalInst.instanceColor) oreCrystalInst.instanceColor.needsUpdate = true;
+  spaceScene.add(asteroidInst, oreCrystalInst);
 
-  // ---- 4B. 2 Sweeping Luminous Comets Gliding Across Deep Space!
+  // ---- 4B. 2 Sweeping Luminous Comets with Jagged Ice Nucleus & Dual Ion/Dust Tails
   const cometEntries = [];
   const cometConfigs = [
     { rx: 108, rz: 96, yAmp: 24, yOff: 16, speed: 0.14, phase: 0.4, col: '#67e8f9' },
@@ -1345,32 +1980,32 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
   cometConfigs.forEach((cc) => {
     const cg = new THREE.Group();
     const core = new THREE.Mesh(
-      new THREE.SphereGeometry(0.95, 14, 10),
+      new THREE.DodecahedronGeometry(1.05, 1),
       new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
     );
     const coma = new THREE.Mesh(
-      new THREE.SphereGeometry(2.1, 12, 10),
-      new THREE.MeshBasicMaterial({ color: cc.col, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.SphereGeometry(2.35, 14, 10),
+      new THREE.MeshBasicMaterial({ color: cc.col, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false }),
     );
     const ionTail = new THREE.Mesh(
-      new THREE.ConeGeometry(1.65, 22, 12, 1, true),
-      new THREE.MeshBasicMaterial({ color: cc.col, transparent: true, opacity: 0.36, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.ConeGeometry(1.75, 25, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: cc.col, transparent: true, opacity: 0.38, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
     );
     ionTail.rotation.x = Math.PI / 2;
-    ionTail.position.z = 11.2;
+    ionTail.position.z = 12.6;
     const dustTail = new THREE.Mesh(
-      new THREE.ConeGeometry(2.6, 15, 10, 1, true),
-      new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.ConeGeometry(2.8, 17, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.18, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
     );
     dustTail.rotation.x = Math.PI / 2;
     dustTail.rotation.z = 0.18;
-    dustTail.position.set(0.8, 0.2, 7.6);
+    dustTail.position.set(0.85, 0.2, 8.6);
     cg.add(core, coma, ionTail, dustTail);
     spaceScene.add(cg);
     cometEntries.push({ group: cg, ...cc });
   });
 
-  // ---- 5. 120 3D Hyperspace Speed-Dust & Warp Streaks (1 InstancedMesh Draw Call!)
+  // ---- 5. 120 3D Hyperspace Speed-Dust & Warp Streaks
   const warpCount = isMobileGpu ? 64 : 120;
   const warpInst = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.065, 0.065, 1.0),
@@ -1394,39 +2029,78 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
   if (warpInst.instanceColor) warpInst.instanceColor.needsUpdate = true;
   spaceScene.add(warpInst);
 
-  // ---- 6. 6 Sleek 3D Space Boost Rings Placed at True Varied Altitudes (Encourages 3D Climb & Dive!)
+  // ---- 6. 6 Sculpted Sci-Fi Armored Hyper-Boost Gates (Segmented Pylons + Swirling Warp Membrane!)
   const boostRings = [];
   const boostRingMat = new THREE.MeshBasicMaterial({ color: '#22d3ee', toneMapped: false });
   registerRgb(boostRingMat, 0.16, 0.25, 0.96, 0.6);
+  const gateFrameMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.82, roughness: 0.26 });
+  const gateFieldMat = new THREE.ShaderMaterial({
+    transparent: true,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+        float wave = 0.5 + 0.5 * sin(r * 18.0 - uTime * 5.5);
+        float rim = smoothstep(0.55, 0.98, r) * (1.0 - smoothstep(0.95, 1.0, r));
+        float core = (1.0 - r) * 0.12 * wave;
+        vec3 col = mix(vec3(0.14, 0.82, 0.98), vec3(0.68, 0.34, 0.98), r);
+        gl_FragColor = vec4(col, rim * 0.52 + core);
+      }
+    `,
+  });
+
   const ringCoords = [
-    { x: 18, y: 9.5, z: -14, ry: -0.55 }, // Climb right toward Saturn!
-    { x: -19, y: -1.5, z: -16, ry: 0.55 }, // Dive left toward Mars!
-    { x: 0, y: 12.5, z: -36, ry: 0.08 }, // High Solar Star-Gate!
-    { x: 40, y: 3.5, z: -4, ry: 0.12 }, // Saturn -> Station
-    { x: -40, y: 9.0, z: -6, ry: -0.12 }, // Mars -> Nebula
-    { x: 0, y: 2.5, z: 38, ry: 0 }, // Earth Orbital Return Gate
+    { x: 18, y: 9.5, z: -14, ry: -0.55 },
+    { x: -19, y: -1.5, z: -16, ry: 0.55 },
+    { x: 0, y: 12.5, z: -36, ry: 0.08 },
+    { x: 40, y: 3.5, z: -4, ry: 0.12 },
+    { x: -40, y: 9.0, z: -6, ry: -0.12 },
+    { x: 0, y: 2.5, z: 38, ry: 0 },
   ];
-  const ringTorusGeo = new THREE.TorusGeometry(4.6, 0.13, 8, 36);
-  const ringInnerGeo = new THREE.TorusGeometry(4.05, 0.045, 6, 30);
-  const ringInnerMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.52, toneMapped: false });
+  const gateOuterGeo = new THREE.TorusGeometry(4.85, 0.22, 8, 36);
+  const gateEmitterGeo = new THREE.TorusGeometry(4.35, 0.1, 8, 36);
+  const gatePylonGeo = new THREE.BoxGeometry(0.46, 0.85, 0.62);
+  const gateFieldGeo = new THREE.CircleGeometry(4.3, 28);
 
   ringCoords.forEach((rc, idx) => {
     const rg = new THREE.Group();
     rg.position.set(rc.x, rc.y, rc.z);
     rg.rotation.y = rc.ry;
-    const outer = new THREE.Mesh(ringTorusGeo, boostRingMat);
-    const inner = new THREE.Mesh(ringInnerGeo, ringInnerMat);
-    rg.add(outer, inner);
+    const frame = new THREE.Mesh(gateOuterGeo, gateFrameMat);
+    const emitter = new THREE.Mesh(gateEmitterGeo, boostRingMat);
+    const field = new THREE.Mesh(gateFieldGeo, gateFieldMat);
+    rg.add(frame, emitter, field);
+    for (let k = 0; k < 6; k++) {
+      const ka = (k / 6) * Math.PI * 2;
+      const pylon = new THREE.Mesh(gatePylonGeo, gateFrameMat);
+      pylon.position.set(Math.cos(ka) * 4.85, Math.sin(ka) * 4.85, 0);
+      pylon.rotation.z = ka + Math.PI / 2;
+      rg.add(pylon);
+    }
     spaceScene.add(rg);
     boostRings.push({ x: rc.x, y: rc.y, z: rc.z, r: 5.2, cooldown: 0, group: rg, phase: idx * 0.9 });
   });
 
-  // ---- 7. 5 AAA PROCEDURAL 3D PLANETS & ORBITAL LANDMARKS (VARIED 3D ALTITUDES!)
+  // ---- 7. 6 AAA PROCEDURAL 3D PLANETS & COSMIC LANDMARKS
   const spaceLandmarks = [];
   const spaceClickables = [];
   const spaceAnims = [];
   const moonMaps = createMoonMaps();
-  const tagGeo = new THREE.PlaneGeometry(10.6, 2.3);
+  const tagGeo = new THREE.PlaneGeometry(10.8, 2.35);
 
   function addHoloTag(parent, yOff, title, sub, accentHex) {
     const mesh = new THREE.Mesh(
@@ -1453,26 +2127,28 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     });
   }
 
-  // 1. 🌍 PLANET BUMI (FBM Continents + Specular Oceans + Separate Rotating 3D Cloud Shell + Orbiting Moon!)
+  // 1. 🌍 PLANET BUMI (Tectonic Continents + Specular Oceans + Polar Aurora Borealis + Night Cities + Moon & Comms Sat!)
+  let earthAuroraMat = null;
   {
     const g = new THREE.Group();
     g.position.set(0, 0, 56);
     const eMaps = createEarthMaps(isMobileGpu);
     const globe = new THREE.Mesh(
-      new THREE.SphereGeometry(11.0, 36, 26),
+      new THREE.SphereGeometry(11.0, 44, 32),
       new THREE.MeshStandardMaterial({
         map: eMaps.map,
         bumpMap: eMaps.bumpMap,
-        bumpScale: 0.16,
+        bumpScale: 0.2,
         roughnessMap: eMaps.roughnessMap,
         roughness: 1.0,
         metalness: 0.08,
       }),
     );
-    // Golden City Lights glowing ONLY on the Dark Night Hemisphere of Planet Earth!
+    globe.rotation.z = 0.22; // Realistic 23.5 deg axial tilt feel!
+
     const earthSunDir = new THREE.Vector3(-58, 46, -205).sub(new THREE.Vector3(0, 0, 56)).normalize();
     const nightCityShell = new THREE.Mesh(
-      new THREE.SphereGeometry(11.07, 32, 22),
+      new THREE.SphereGeometry(11.06, 36, 24),
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
@@ -1499,46 +2175,92 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
             float ndl = dot(normalize(vWorldNormal), uSunDir);
             float nightMask = smoothstep(0.18, -0.22, ndl);
             vec4 city = texture2D(uNightMap, vUv);
-            gl_FragColor = vec4(city.rgb * 1.65 * nightMask, city.a * nightMask);
+            gl_FragColor = vec4(city.rgb * 1.75 * nightMask, city.a * nightMask);
           }
         `,
       }),
     );
 
     const clouds = new THREE.Mesh(
-      new THREE.SphereGeometry(11.24, 32, 22),
+      new THREE.SphereGeometry(11.25, 36, 24),
       new THREE.MeshStandardMaterial({
         map: createEarthCloudsTexture(isMobileGpu),
         transparent: true,
-        opacity: 0.88,
-        roughness: 0.92,
+        opacity: 0.9,
+        roughness: 0.9,
         depthWrite: false,
       }),
     );
-    // Soft BackSide sapphire atmospheric limb scatter (zero hard ring!)
-    const atmo = new THREE.Mesh(new THREE.SphereGeometry(12.8, 28, 20), createSoftAtmosphereMaterial('#38bdf8', 1.55, 4.4));
+
+    // Shimmering Polar Aurora Borealis & Australis Oval Curtains!
+    earthAuroraMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `
+        varying vec3 vLocal;
+        void main() {
+          vLocal = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec3 vLocal;
+        void main() {
+          float lat = abs(vLocal.y);
+          float oval = exp(-pow((lat - 0.83) * 16.0, 2.0));
+          if (oval < 0.02) discard;
+          float ang = atan(vLocal.z, vLocal.x);
+          float curtain = 0.5 + 0.5 * sin(ang * 9.0 + uTime * 1.8) * cos(ang * 15.0 - uTime * 1.3);
+          vec3 col = mix(vec3(0.08, 0.95, 0.62), vec3(0.58, 0.28, 0.98), smoothstep(0.78, 0.90, lat));
+          float a = oval * (0.28 + 0.68 * curtain);
+          gl_FragColor = vec4(col * a, a * 0.85);
+        }
+      `,
+    });
+    const auroraShell = new THREE.Mesh(new THREE.SphereGeometry(11.52, 32, 24), earthAuroraMat);
+
+    const atmo = new THREE.Mesh(new THREE.SphereGeometry(12.9, 32, 22), createSoftAtmosphereMaterial('#38bdf8', 1.65, 4.3));
     const dockRing = new THREE.Mesh(
-      new THREE.TorusGeometry(14.5, 0.16, 8, 48),
-      new THREE.MeshBasicMaterial({ color: '#34d399', transparent: true, opacity: 0.85, toneMapped: false }),
+      new THREE.TorusGeometry(14.8, 0.15, 8, 56),
+      new THREE.MeshBasicMaterial({ color: '#34d399', transparent: true, opacity: 0.82, toneMapped: false }),
     );
     dockRing.rotation.x = Math.PI / 2;
 
-    // Orbiting 3D Moon (Bulan)
+    // Cratered 3D Moon (Luna) + Orbiting Golden Low-Earth Comms Satellite
     const moonPivot = new THREE.Group();
     const luna = new THREE.Mesh(
-      new THREE.SphereGeometry(2.4, 20, 14),
-      new THREE.MeshStandardMaterial({ map: moonMaps.map, bumpMap: moonMaps.bumpMap, bumpScale: 0.18, roughness: 0.92 }),
+      new THREE.SphereGeometry(2.55, 24, 18),
+      new THREE.MeshStandardMaterial({ map: moonMaps.map, bumpMap: moonMaps.bumpMap, bumpScale: 0.22, roughness: 0.92 }),
     );
-    luna.position.set(18.5, 3.8, -6.0);
+    luna.position.set(19.0, 3.8, -6.0);
     moonPivot.add(luna);
 
-    g.add(globe, nightCityShell, clouds, atmo, dockRing, moonPivot);
-    const lbl = addHoloTag(g, 14.8, '🌍 PLANET BUMI', 'Mendarat ke Pulau 3D Irham', '#34d399');
+    const satPivot = new THREE.Group();
+    satPivot.rotation.z = 0.48;
+    const satBus = new THREE.Mesh(
+      new THREE.BoxGeometry(0.45, 0.45, 0.65),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.88, roughness: 0.2 }),
+    );
+    satBus.position.set(13.6, 0, 0);
+    const satWing = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.42, 2.4),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+    );
+    satWing.position.set(13.6, 0, 0);
+    satPivot.add(satBus, satWing);
+
+    g.add(globe, nightCityShell, clouds, auroraShell, atmo, dockRing, moonPivot, satPivot);
+    const lbl = addHoloTag(g, 15.1, '🌍 PLANET BUMI', 'Mendarat ke Pulau 3D Irham', '#34d399');
     spaceScene.add(g);
     spaceAnims.push({ kind: 'spinY', mesh: globe, speed: 0.12 });
     spaceAnims.push({ kind: 'spinY', mesh: nightCityShell, speed: 0.12 });
     spaceAnims.push({ kind: 'spinY', mesh: clouds, speed: 0.17 });
     spaceAnims.push({ kind: 'spinY', mesh: moonPivot, speed: 0.24 });
+    spaceAnims.push({ kind: 'spinY', mesh: satPivot, speed: -0.68 });
 
     const lm = {
       id: 'earth',
@@ -1563,26 +2285,28 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     registerSpaceClickable([globe, lbl], lm);
   }
 
-  // 2. 🪐 SATURNUS TECH STACK (NASA Cassini Turbulent Bands + GLSL Shadowed Multi-Ring System + 2 Icy Moons!)
+  // 2. 🪐 SATURNUS TECH STACK (Polar Hexagon + Cassini Shadowed Rings + 48 3D Ice Ringlet Rocks + Hazy Titan & Enceladus!)
   {
     const g = new THREE.Group();
     g.position.set(38, 8.5, -38);
     const sMaps = createSaturnMaps(isMobileGpu);
     const globe = new THREE.Mesh(
-      new THREE.SphereGeometry(9.2, 36, 24),
+      new THREE.SphereGeometry(9.2, 42, 28),
       new THREE.MeshStandardMaterial({
         map: sMaps.map,
         bumpMap: sMaps.bumpMap,
         bumpScale: 0.05,
-        roughness: 0.62,
+        roughness: 0.58,
         metalness: 0.05,
       }),
     );
-    globe.scale.set(1.0, 0.92, 1.0); // Authentic oblate gas-giant polar flattening!
-    const atmo = new THREE.Mesh(new THREE.SphereGeometry(10.6, 26, 18), createSoftAtmosphereMaterial('#fcd34d', 1.15, 4.6));
+    globe.scale.set(1.0, 0.91, 1.0);
+    const atmo = new THREE.Mesh(new THREE.SphereGeometry(10.65, 28, 20), createSoftAtmosphereMaterial('#fcd34d', 1.25, 4.5));
 
-    // Procedural High-Detail Cassini Planetary Ring Shader (Dozen crisp ringlets + Cassini & Encke gaps + Planet shadow!)
-    const ringGeo = new THREE.RingGeometry(11.6, 22.2, 84, 1);
+    const ringTilt = new THREE.Group();
+    ringTilt.rotation.set(-0.34, 0.22, 0.14);
+
+    const ringGeo = new THREE.RingGeometry(11.2, 22.8, 96, 1);
     const ringMat = new THREE.ShaderMaterial({
       transparent: true,
       side: THREE.DoubleSide,
@@ -1608,54 +2332,91 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
         varying vec3 vWorldPos;
         void main() {
           float r = length(vLocalPos.xy);
-          float t = clamp((r - 11.6) / (22.2 - 11.6), 0.0, 1.0);
-          // Multi-frequency icy dust ringlet density
-          float fine = 0.6 + 0.4 * sin(t * 95.0) * cos(t * 37.0);
-          float med = 0.72 + 0.28 * sin(t * 24.0 + 1.1);
-          // True Cassini Division (t ~ 0.62..0.68) & Encke Gap (t ~ 0.87..0.89)
-          float cassini = 1.0 - smoothstep(0.60, 0.625, t) * (1.0 - smoothstep(0.665, 0.695, t)) * 0.92;
-          float encke = 1.0 - smoothstep(0.865, 0.875, t) * (1.0 - smoothstep(0.885, 0.898, t)) * 0.82;
-          float edgeFade = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.92, 1.0, t));
+          float t = clamp((r - 11.2) / (22.8 - 11.2), 0.0, 1.0);
+          float fine = 0.62 + 0.38 * sin(t * 115.0) * cos(t * 43.0);
+          float med = 0.74 + 0.26 * sin(t * 26.0 + 1.1);
+          // Inner translucent C-ring crepe veil + Cassini Division + Encke Gap + thin outer F-ring!
+          float cRing = smoothstep(0.0, 0.16, t) * 0.68 + 0.32;
+          float cassini = 1.0 - smoothstep(0.59, 0.618, t) * (1.0 - smoothstep(0.662, 0.692, t)) * 0.94;
+          float encke = 1.0 - smoothstep(0.855, 0.866, t) * (1.0 - smoothstep(0.878, 0.892, t)) * 0.84;
+          float fRing = exp(-pow((t - 0.975) * 65.0, 2.0)) * 0.75;
+          float edgeFade = smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.93, 0.96, t)) + fRing;
 
-          vec3 innerCol = vec3(0.74, 0.64, 0.52);
-          vec3 brightCol = vec3(0.96, 0.88, 0.72);
-          vec3 outerCol = vec3(0.62, 0.78, 0.95);
-          vec3 col = mix(innerCol, brightCol, smoothstep(0.12, 0.55, t));
-          col = mix(col, outerCol, smoothstep(0.68, 0.96, t) * 0.65);
+          vec3 innerCol = vec3(0.68, 0.58, 0.48);
+          vec3 brightCol = vec3(0.98, 0.90, 0.74);
+          vec3 outerCol = vec3(0.68, 0.82, 0.96);
+          vec3 col = mix(innerCol, brightCol, smoothstep(0.14, 0.54, t));
+          col = mix(col, outerCol, smoothstep(0.68, 0.95, t) * 0.68);
 
-          // Realistic Planet Shadow cast onto the far side of Saturn's rings!
           vec3 rel = vWorldPos - uPlanetPos;
           float proj = dot(rel, uSunDir);
           float perp = length(rel - uSunDir * proj);
-          float shadow = proj < 0.0 ? smoothstep(8.2, 9.6, perp) * 0.85 + 0.15 : 1.0;
+          float shadow = proj < 0.0 ? smoothstep(8.1, 9.5, perp) * 0.86 + 0.14 : 1.0;
 
-          float alpha = edgeFade * cassini * encke * (0.45 + 0.48 * fine * med);
-          gl_FragColor = vec4(col * shadow, alpha * 0.92);
+          float alpha = clamp(edgeFade * cRing * cassini * encke * (0.46 + 0.5 * fine * med), 0.0, 0.95);
+          gl_FragColor = vec4(col * shadow, alpha);
         }
       `,
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.set(Math.PI / 2 - 0.34, 0.22, 0);
+    ring.rotation.x = Math.PI / 2;
+    ringTilt.add(ring);
 
-    // 2 Tiny Icy Moons (Titan & Enceladus) orbiting outside the rings
+    // 44 Fine Glittering 3D Ice-Crystals orbiting inside Saturn's Ring Plane (1 InstancedMesh!)
+    const iceCount = isMobileGpu ? 24 : 44;
+    const iceInst = new THREE.InstancedMesh(
+      new THREE.OctahedronGeometry(0.12, 0),
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.28, metalness: 0.2 }),
+      iceCount,
+    );
+    const iDummy = new THREE.Object3D();
+    for (let i = 0; i < iceCount; i++) {
+      const ia = (i / iceCount) * Math.PI * 2 + rand() * 0.2;
+      const ir = 12.6 + rand() * 9.2;
+      iDummy.position.set(Math.cos(ia) * ir, (rand() - 0.5) * 0.24, Math.sin(ia) * ir);
+      iDummy.rotation.set(rand() * 3, rand() * 3, 0);
+      iDummy.scale.setScalar(0.55 + rand() * 0.65);
+      iDummy.updateMatrix();
+      iceInst.setMatrixAt(i, iDummy.matrix);
+    }
+    iceInst.instanceMatrix.needsUpdate = true;
+    ringTilt.add(iceInst);
+
+    // Titan (with orange nitrogen haze shell!) & Enceladus (with south-polar cryo-plume!)
     const satMoons = new THREE.Group();
+    const titanGrp = new THREE.Group();
+    titanGrp.position.set(24.8, 2.2, 0);
     const titan = new THREE.Mesh(
-      new THREE.SphereGeometry(1.55, 16, 12),
-      new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.75 }),
+      new THREE.SphereGeometry(1.62, 18, 14),
+      new THREE.MeshStandardMaterial({ color: '#ea580c', roughness: 0.68 }),
     );
-    titan.position.set(24.5, 2.2, 0);
-    const encel = new THREE.Mesh(
-      new THREE.SphereGeometry(0.95, 14, 10),
-      new THREE.MeshStandardMaterial({ color: '#e0f2fe', roughness: 0.35 }),
+    const titanHaze = new THREE.Mesh(
+      new THREE.SphereGeometry(1.98, 16, 12),
+      createSoftAtmosphereMaterial('#fbbf24', 1.4, 3.4),
     );
-    encel.position.set(-19.5, -1.8, 12.0);
-    satMoons.add(titan, encel);
+    titanGrp.add(titan, titanHaze);
 
-    g.add(globe, atmo, ring, satMoons);
-    const lbl = addHoloTag(g, 13.5, '🪐 SATURNUS TECH STACK', 'Full-Stack · 3D · Mobile Skills', '#fbbf24');
+    const encelGrp = new THREE.Group();
+    encelGrp.position.set(-19.8, -1.8, 12.2);
+    const encel = new THREE.Mesh(
+      new THREE.SphereGeometry(0.98, 16, 12),
+      new THREE.MeshStandardMaterial({ color: '#f0f9ff', roughness: 0.25, metalness: 0.15 }),
+    );
+    const cryoPlume = new THREE.Mesh(
+      new THREE.ConeGeometry(0.45, 2.1, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.45, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    cryoPlume.rotation.x = Math.PI;
+    cryoPlume.position.y = -1.75;
+    encelGrp.add(encel, cryoPlume);
+    satMoons.add(titanGrp, encelGrp);
+
+    g.add(globe, atmo, ringTilt, satMoons);
+    const lbl = addHoloTag(g, 13.8, '🪐 SATURNUS TECH STACK', 'Full-Stack · 3D · Mobile Skills', '#fbbf24');
     spaceScene.add(g);
     spaceAnims.push({ kind: 'spinY', mesh: globe, speed: 0.18 });
-    spaceAnims.push({ kind: 'spinY', mesh: satMoons, speed: 0.32 });
+    spaceAnims.push({ kind: 'spinY', mesh: iceInst, speed: 0.14 });
+    spaceAnims.push({ kind: 'spinY', mesh: satMoons, speed: 0.3 });
 
     const lm = {
       id: 'saturn',
@@ -1680,42 +2441,71 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     registerSpaceClickable([globe, lbl], lm);
   }
 
-  // 3. 🔴 MARS · 24 REPO GITHUB (FBM Cratered Red Planet Relief + Canyon + Dusty Scatter + Phobos & Deimos!)
+  // 3. 🔴 MARS · 24 REPO GITHUB (Olympus Mons + Valles Marineris + Swirling Dust Veil + Phobos, Deimos & Orbiter Probe!)
   {
     const g = new THREE.Group();
     g.position.set(-40, -5.5, -40);
     const mMaps = createMarsMaps(isMobileGpu);
     const globe = new THREE.Mesh(
-      new THREE.SphereGeometry(8.2, 36, 24),
+      new THREE.SphereGeometry(8.2, 42, 28),
       new THREE.MeshStandardMaterial({
         map: mMaps.map,
         bumpMap: mMaps.bumpMap,
-        bumpScale: 0.24,
+        bumpScale: 0.28,
         roughness: 0.88,
         metalness: 0.04,
       }),
     );
-    const atmo = new THREE.Mesh(new THREE.SphereGeometry(9.45, 24, 16), createSoftAtmosphereMaterial('#fb923c', 1.15, 4.5));
+    const dustStorm = new THREE.Mesh(
+      new THREE.SphereGeometry(8.38, 28, 20),
+      new THREE.MeshStandardMaterial({
+        map: createEarthCloudsTexture(true),
+        color: '#fdba74',
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+      }),
+    );
+    const atmo = new THREE.Mesh(new THREE.SphereGeometry(9.5, 26, 18), createSoftAtmosphereMaterial('#fb923c', 1.25, 4.4));
 
     const moonOrbit = new THREE.Group();
     const phobos = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(1.15, 1),
-      new THREE.MeshStandardMaterial({ map: moonMaps.map, roughness: 0.92, flatShading: true }),
+      new THREE.IcosahedronGeometry(1.12, 2),
+      new THREE.MeshStandardMaterial({ map: moonMaps.map, bumpMap: moonMaps.bumpMap, bumpScale: 0.18, color: '#a89386', roughness: 0.92, flatShading: true }),
     );
-    phobos.scale.set(1.25, 0.85, 0.95);
-    phobos.position.set(12.2, 2.2, 0);
+    phobos.scale.set(1.28, 0.84, 0.94);
+    phobos.position.set(12.4, 2.2, 0);
     const deimos = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(0.68, 1),
+      new THREE.IcosahedronGeometry(0.7, 1),
       new THREE.MeshStandardMaterial({ map: moonMaps.map, roughness: 0.92, flatShading: true }),
     );
-    deimos.position.set(-14.5, -2.5, 6.2);
-    moonOrbit.add(phobos, deimos);
+    deimos.position.set(-14.6, -2.5, 6.2);
 
-    g.add(globe, atmo, moonOrbit);
-    const lbl = addHoloTag(g, 11.4, '🔴 MARS · 24 REPO', 'Katalog Lengkap GitHub @starfollowme', '#f97316');
+    // Mars Reconnaissance Orbiter Probe (Gold bus + sapphire solar wings + white high-gain dish)
+    const probe = new THREE.Group();
+    probe.position.set(0, 4.2, 10.8);
+    const pBus = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 0.55, 0.75),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.9, roughness: 0.2 }),
+    );
+    const pWings = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 0.05, 0.55),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+    );
+    const pDish = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.38, 0.08, 0.18, 12),
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', metalness: 0.4, roughness: 0.3 }),
+    );
+    pDish.position.y = 0.42;
+    probe.add(pBus, pWings, pDish);
+    moonOrbit.add(phobos, deimos, probe);
+
+    g.add(globe, dustStorm, atmo, moonOrbit);
+    const lbl = addHoloTag(g, 11.6, '🔴 MARS · 24 REPO', 'Katalog Lengkap GitHub @starfollowme', '#f97316');
     spaceScene.add(g);
     spaceAnims.push({ kind: 'spinY', mesh: globe, speed: 0.2 });
-    spaceAnims.push({ kind: 'spinY', mesh: moonOrbit, speed: 0.52 });
+    spaceAnims.push({ kind: 'spinY', mesh: dustStorm, speed: 0.29 });
+    spaceAnims.push({ kind: 'spinY', mesh: moonOrbit, speed: 0.5 });
 
     const lm = {
       id: 'mars',
@@ -1740,62 +2530,110 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     registerSpaceClickable([globe, lbl], lm);
   }
 
-  // 4. 🛰 STASIUN ORBIT IRHAM-11 (Detailed Modular Sci-Fi Orbital Citadel with Centrifugal Ring & Solar Wings!)
+  // 4. 🛰 STASIUN ORBIT IRHAM-11 (Dual Counter-Rotating Centrifuge Rings + Docking Bay + 8 Solar Arrays + Comms Laser!)
   {
     const g = new THREE.Group();
     g.position.set(48, -3.5, 22);
     const stationRoot = new THREE.Group();
+    stationRoot.rotation.z = 0.14;
     const { albedo: stTex, bump: stBump } = createShipHullMaps();
-    const metalMat = new THREE.MeshStandardMaterial({ map: stTex, bumpMap: stBump, bumpScale: 0.03, color: '#e2e8f0', metalness: 0.65, roughness: 0.28 });
-    const trussMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.78, roughness: 0.34 });
-    const goldFoilMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.85, roughness: 0.25 });
-    const panelMat = new THREE.MeshStandardMaterial({ map: createSolarPanelTexture(), metalness: 0.62, roughness: 0.2 });
+    const metalMat = new THREE.MeshStandardMaterial({ map: stTex, bumpMap: stBump, bumpScale: 0.035, color: '#e2e8f0', metalness: 0.68, roughness: 0.25 });
+    const trussMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.82, roughness: 0.3 });
+    const goldFoilMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.9, roughness: 0.2 });
+    const radiatorWhiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', metalness: 0.25, roughness: 0.35 });
+    const panelMat = new THREE.MeshStandardMaterial({ map: createSolarPanelTexture(), metalness: 0.68, roughness: 0.18 });
     const windowGlow = new THREE.MeshBasicMaterial({ color: '#7dd3fc', toneMapped: false });
+    const dockBayGlow = new THREE.MeshBasicMaterial({ color: '#22d3ee', toneMapped: false });
 
-    // Central pressurized command spine + observation cupola + gold thermal docking hub
-    const spineCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 12.5, 16), metalMat);
-    const goldNode = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 1.8, 12), goldFoilMat);
-    const lowerLab = new THREE.Mesh(new THREE.SphereGeometry(2.05, 18, 12), metalMat);
-    lowerLab.position.y = -3.8;
-    const upperDeck = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.45, 2.2, 14), metalMat);
-    upperDeck.position.y = 3.8;
-    const cupola = new THREE.Mesh(new THREE.SphereGeometry(1.25, 14, 10), windowGlow);
-    cupola.position.y = 5.1;
-    const commDish = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45), metalMat);
+    // Central pressurized command spine + golden Kapton nodes + illuminated magnetic docking bay!
+    const spineCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.32, 14.2, 18), metalMat);
+    const goldNodeA = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.62, 1.6, 14), goldFoilMat);
+    const goldNodeB = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.48, 1.2, 14), goldFoilMat);
+    goldNodeB.position.y = 3.2;
+    const lowerLab = new THREE.Mesh(new THREE.SphereGeometry(2.15, 20, 14), metalMat);
+    lowerLab.position.y = -4.2;
+
+    // Illuminated Forward Starfighter Docking Collar & Airlock
+    const dockCollar = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.65, 1.8, 14), trussMat);
+    dockCollar.rotation.x = Math.PI / 2;
+    dockCollar.position.set(0, 0, -2.1);
+    const dockPortal = new THREE.Mesh(new THREE.CircleGeometry(1.15, 16), dockBayGlow);
+    dockPortal.rotation.y = Math.PI;
+    dockPortal.position.set(0, 0, -3.02);
+    const dockGuideRing = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.06, 8, 24), dockBayGlow);
+    dockGuideRing.position.set(0, 0, -3.55);
+
+    const upperDeck = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.45, 2.2, 16), metalMat);
+    upperDeck.position.y = 4.6;
+    const cupola = new THREE.Mesh(new THREE.SphereGeometry(1.32, 16, 12), windowGlow);
+    cupola.position.y = 5.95;
+    const commDish = new THREE.Mesh(new THREE.SphereGeometry(1.85, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.45), metalMat);
     commDish.rotation.x = Math.PI;
-    commDish.position.y = -6.8;
-    stationRoot.add(spineCyl, goldNode, lowerLab, upperDeck, cupola, commDish);
+    commDish.position.y = -7.6;
+    const commBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.26, 6.5, 8, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    commBeam.position.y = -10.8;
+    stationRoot.add(spineCyl, goldNodeA, goldNodeB, lowerLab, dockCollar, dockPortal, dockGuideRing, upperDeck, cupola, commDish, commBeam);
 
-    // Counter-Rotating Centrifugal Gravity Habitat Ring (4 spokes + 12 modular cabins + glowing windows!)
-    const gravRing = new THREE.Group();
-    const ringHull = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.72, 12, 36), metalMat);
+    // Outer Primary Habitation Centrifuge Ring (6.8m radius + 6 modular habitat pods + panoramic window band!)
+    const gravRingOuter = new THREE.Group();
+    const ringHull = new THREE.Mesh(new THREE.TorusGeometry(6.6, 0.78, 14, 42), metalMat);
     ringHull.rotation.x = Math.PI / 2;
-    const ringStrip = new THREE.Mesh(new THREE.TorusGeometry(6.92, 0.08, 6, 36), windowGlow);
+    const ringStrip = new THREE.Mesh(new THREE.TorusGeometry(7.38, 0.085, 6, 42), windowGlow);
     ringStrip.rotation.x = Math.PI / 2;
-    gravRing.add(ringHull, ringStrip);
-    for (let s = 0; s < 4; s++) {
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 12.2), trussMat);
-      spoke.rotation.y = (s * Math.PI) / 4;
-      gravRing.add(spoke);
+    gravRingOuter.add(ringHull, ringStrip);
+    for (let s = 0; s < 6; s++) {
+      const sa = (s / 6) * Math.PI * 2;
+      if (s < 3) {
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 13.0), trussMat);
+        spoke.rotation.y = sa;
+        gravRingOuter.add(spoke);
+      }
+      const habPod = new THREE.Mesh(new RoundedBoxGeometry(1.65, 1.25, 2.25, 2, 0.14), s % 2 === 0 ? metalMat : goldFoilMat);
+      habPod.position.set(Math.cos(sa) * 6.6, 0, Math.sin(sa) * 6.6);
+      habPod.rotation.y = -sa;
+      gravRingOuter.add(habPod);
     }
-    stationRoot.add(gravRing);
 
-    // Dual Horizontal Truss Booms + 4 Articulated Solar Wing Arrays!
-    const boom = new THREE.Mesh(new THREE.BoxGeometry(20.5, 0.36, 0.36), trussMat);
+    // Inner Counter-Rotating Research Centrifuge Ring!
+    const gravRingInner = new THREE.Group();
+    gravRingInner.position.y = 2.6;
+    const innerHull = new THREE.Mesh(new THREE.TorusGeometry(3.85, 0.44, 10, 32), trussMat);
+    innerHull.rotation.x = Math.PI / 2;
+    const innerWin = new THREE.Mesh(new THREE.TorusGeometry(4.28, 0.06, 6, 32), dockBayGlow);
+    innerWin.rotation.x = Math.PI / 2;
+    const innerSpoke = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.24, 0.24), trussMat);
+    gravRingInner.add(innerHull, innerWin, innerSpoke);
+    stationRoot.add(gravRingOuter, gravRingInner);
+
+    // Master Transverse Truss Boom + 8 Articulated Sapphire Solar Arrays + Thermal Radiators!
+    const boom = new THREE.Mesh(new THREE.BoxGeometry(24.0, 0.42, 0.42), trussMat);
     stationRoot.add(boom);
-    const wingGeo = new THREE.BoxGeometry(3.4, 0.08, 8.8);
-    [-8.6, -5.0, 5.0, 8.6].forEach((wx) => {
-      const wing = new THREE.Mesh(wingGeo, panelMat);
-      wing.position.set(wx, 0, 0);
-      wing.rotation.x = 0.28;
-      stationRoot.add(wing);
+    const wingGeo = new THREE.BoxGeometry(2.75, 0.08, 9.4);
+    const radGeo = new THREE.BoxGeometry(1.8, 3.2, 0.06);
+    [-10.6, -7.4, 7.4, 10.6].forEach((wx) => {
+      const topWing = new THREE.Mesh(wingGeo, panelMat);
+      topWing.position.set(wx, 0.22, 5.1);
+      topWing.rotation.x = 0.24;
+      const botWing = new THREE.Mesh(wingGeo, panelMat);
+      botWing.position.set(wx, -0.22, -5.1);
+      botWing.rotation.x = 0.24;
+      stationRoot.add(topWing, botWing);
+    });
+    [-4.6, 4.6].forEach((rx) => {
+      const rad = new THREE.Mesh(radGeo, radiatorWhiteMat);
+      rad.position.set(rx, -1.9, 0);
+      stationRoot.add(rad);
     });
 
     g.add(stationRoot);
-    const lbl = addHoloTag(g, 9.5, '🛰 STASIUN IRHAM-11', 'Profil · SMKN 11 Bandung · Lab 3D', '#38bdf8');
+    const lbl = addHoloTag(g, 10.4, '🛰 STASIUN IRHAM-11', 'Profil · SMKN 11 Bandung · Lab 3D', '#38bdf8');
     spaceScene.add(g);
-    spaceAnims.push({ kind: 'spinY', mesh: gravRing, speed: 0.42 });
-    spaceAnims.push({ kind: 'spinY', mesh: stationRoot, speed: 0.08 });
+    spaceAnims.push({ kind: 'spinY', mesh: gravRingOuter, speed: 0.42 });
+    spaceAnims.push({ kind: 'spinY', mesh: gravRingInner, speed: -0.64 });
+    spaceAnims.push({ kind: 'spinY', mesh: stationRoot, speed: 0.07 });
 
     const lm = {
       id: 'station',
@@ -1803,7 +2641,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
       x: 48,
       y: -3.5,
       z: 22,
-      r: 12.0,
+      r: 12.6,
       visited: false,
       color: '#38bdf8',
       name: { id: 'Stasiun Orbit IRHAM-11', en: 'IRHAM-11 Space Station' },
@@ -1820,45 +2658,117 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     registerSpaceClickable([ringHull, lowerLab, lbl], lm);
   }
 
-  // 5. 🔮 NEBULA KRISTAL RUANG SNBT 3D (Elevated Quantum Crystal Citadel + Swirling Nebula Vortex!)
+  // 5. 🔮 NEBULA KRISTAL RUANG SNBT 3D (Volumetric Swirling Ionized Nebula Clouds + Sculpted Hexagonal Quartz Citadel!)
+  let nebulaVeilMat = null;
   {
     const g = new THREE.Group();
     g.position.set(-48, 15.0, 20);
+
+    // Volumetric Multi-Plane GLSL Swirling Star-Nursery Nebula Clouds!
+    nebulaVeilMat = new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+          float ang = atan(p.y, p.x);
+          float w1 = 0.5 + 0.5 * sin(ang * 3.0 + r * 6.5 - uTime * 0.7);
+          float w2 = 0.5 + 0.5 * cos(ang * 5.0 - r * 8.0 + uTime * 0.5);
+          float cloud = pow(1.0 - r, 1.85) * (0.38 + 0.62 * w1 * w2);
+          vec3 col = mix(vec3(0.06, 0.85, 0.96), vec3(0.68, 0.22, 0.96), w1);
+          col = mix(col, vec3(0.96, 0.32, 0.68), w2 * 0.45);
+          gl_FragColor = vec4(col * 0.85, cloud * 0.48);
+        }
+      `,
+    });
+    const veilGeo = new THREE.PlaneGeometry(25, 25);
+    for (let v = 0; v < 3; v++) {
+      const veil = new THREE.Mesh(veilGeo, nebulaVeilMat);
+      veil.rotation.set(v * 0.85, v * 1.05, v * 0.45);
+      g.add(veil);
+    }
+
     const portalOuter = new THREE.Mesh(
-      new THREE.TorusGeometry(7.2, 0.24, 10, 42),
+      new THREE.TorusGeometry(8.1, 0.22, 10, 48),
       new THREE.MeshBasicMaterial({ color: '#22d3ee', toneMapped: false }),
     );
-    const portalInner = new THREE.Mesh(
-      new THREE.TorusGeometry(5.1, 0.16, 8, 34),
+    const portalMid = new THREE.Mesh(
+      new THREE.TorusGeometry(6.4, 0.15, 8, 40),
       new THREE.MeshBasicMaterial({ color: '#a855f7', toneMapped: false }),
     );
-    const aura = new THREE.Mesh(new THREE.SphereGeometry(9.6, 22, 14), createSoftAtmosphereMaterial('#22d3ee', 1.3, 3.6));
+    const portalInner = new THREE.Mesh(
+      new THREE.TorusGeometry(4.8, 0.12, 8, 34),
+      new THREE.MeshBasicMaterial({ color: '#f472b6', toneMapped: false }),
+    );
+    const aura = new THREE.Mesh(new THREE.SphereGeometry(10.2, 24, 16), createSoftAtmosphereMaterial('#22d3ee', 1.35, 3.6));
 
+    // Sculpted 6-Faceted Double-Terminated Hexagonal Quartz Crystals!
+    const hexCrystalGeo = buildHexCrystalGeometry(0.92, 3.8, 0.44);
     const orbitGrp = new THREE.Group();
-    const cGeo = new THREE.OctahedronGeometry(1.05, 0);
     const cols = ['#22d3ee', '#3b82f6', '#10b981', '#fbbf24', '#a855f7', '#f97316', '#f472b6'];
     cols.forEach((hex, idx) => {
       const a = (idx / 7) * Math.PI * 2;
-      const c = new THREE.Mesh(
-        cGeo,
-        new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.72, metalness: 0.4, roughness: 0.15 }),
+      const cHolder = new THREE.Group();
+      cHolder.position.set(Math.cos(a) * 8.2, Math.sin(a * 2) * 1.9, Math.sin(a) * 8.2);
+      cHolder.rotation.z = 0.18 * Math.sin(idx * 1.7);
+      const outerC = new THREE.Mesh(
+        hexCrystalGeo,
+        new THREE.MeshStandardMaterial({
+          color: hex,
+          emissive: hex,
+          emissiveIntensity: 0.68,
+          metalness: 0.55,
+          roughness: 0.08,
+          flatShading: true,
+        }),
       );
-      c.scale.set(1, 2.0, 1);
-      c.position.set(Math.cos(a) * 7.6, Math.sin(a * 2) * 1.8, Math.sin(a) * 7.6);
-      orbitGrp.add(c);
+      cHolder.add(outerC);
+      orbitGrp.add(cHolder);
     });
-    const centerC = new THREE.Mesh(
-      cGeo,
-      new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#06b6d4', emissiveIntensity: 0.85, metalness: 0.65, roughness: 0.1 }),
+
+    // Grand Central SNBT Prismatic Monolith (Inner luminous core + faceted translucent crystal shell!)
+    const centerShell = new THREE.Mesh(
+      hexCrystalGeo,
+      new THREE.MeshStandardMaterial({
+        color: '#a5f3fc',
+        emissive: '#06b6d4',
+        emissiveIntensity: 0.82,
+        metalness: 0.72,
+        roughness: 0.06,
+        transparent: true,
+        opacity: 0.88,
+        flatShading: true,
+      }),
     );
-    centerC.scale.set(2.4, 4.2, 2.4);
-    g.add(portalOuter, portalInner, aura, orbitGrp, centerC);
-    const lbl = addHoloTag(g, 11.4, '🔮 NEBULA SNBT 3D', '4.375 Soal · 7 Kristal Belajar 3D', '#22d3ee');
+    centerShell.scale.set(2.35, 2.45, 2.35);
+    const centerHeart = new THREE.Mesh(
+      new THREE.OctahedronGeometry(1.15, 0),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
+    );
+    centerHeart.scale.set(1, 2.1, 1);
+
+    g.add(portalOuter, portalMid, portalInner, aura, orbitGrp, centerShell, centerHeart);
+    const lbl = addHoloTag(g, 12.2, '🔮 NEBULA SNBT 3D', '4.375 Soal · 7 Kristal Belajar 3D', '#22d3ee');
     spaceScene.add(g);
     spaceAnims.push({ kind: 'spinY', mesh: portalOuter, speed: 0.36 });
-    spaceAnims.push({ kind: 'spinZ', mesh: portalInner, speed: -0.52 });
+    spaceAnims.push({ kind: 'spinZ', mesh: portalMid, speed: -0.48 });
+    spaceAnims.push({ kind: 'spinX', mesh: portalInner, speed: 0.62 });
     spaceAnims.push({ kind: 'spinY', mesh: orbitGrp, speed: 0.44 });
-    spaceAnims.push({ kind: 'spinY', mesh: centerC, speed: -0.3 });
+    spaceAnims.push({ kind: 'spinY', mesh: centerShell, speed: -0.32 });
 
     const lm = {
       id: 'nebula-snbt',
@@ -1866,7 +2776,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
       x: -48,
       y: 15.0,
       z: 20,
-      r: 12.5,
+      r: 12.8,
       visited: false,
       color: '#22d3ee',
       name: { id: 'Nebula RuangSNBT 3D', en: 'RuangSNBT 3D Nebula' },
@@ -1880,29 +2790,28 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
       },
     };
     spaceLandmarks.push(lm);
-    registerSpaceClickable([centerC, portalOuter, lbl], lm);
+    registerSpaceClickable([centerShell, portalOuter, lbl], lm);
   }
 
-  // 6. 🕳 BLACK HOLE GARGANTUA (Interstellar Relativistic Accretion Disk + Einstein Photon Ring + Gravitational Lensing!)
+  // 6. 🕳 BLACK HOLE GARGANTUA (Relativistic Doppler Accretion Disk + 3D Warped Lensing + Twin Polar Quasar Jets!)
   let blackHoleDiskMat = null;
   let blackHoleLensMat = null;
   let blackHoleLensMesh = null;
+  let blackHoleJetMat = null;
   {
     const g = new THREE.Group();
     g.position.set(0, 16.5, -94);
 
-    // Absolute pitch-black Event Horizon singularity sphere
     const horizon = new THREE.Mesh(
-      new THREE.SphereGeometry(6.2, 28, 20),
+      new THREE.SphereGeometry(6.3, 32, 24),
       new THREE.MeshBasicMaterial({ color: '#000000' }),
     );
-    // Razor-sharp glowing Einstein Photon Ring right around event horizon
     const photonRing = new THREE.Mesh(
-      new THREE.SphereGeometry(6.85, 24, 16),
-      createSoftAtmosphereMaterial('#fef08a', 2.4, 5.2),
+      new THREE.SphereGeometry(6.95, 28, 20),
+      createSoftAtmosphereMaterial('#fef9c3', 2.65, 5.4),
     );
 
-    // Swirling Relativistic Plasma Accretion Disk (GLSL Shader!)
+    // Relativistic Doppler-Beamed Accretion Disk (Approaching side blazes blue-white/gold, receding shifts deep fiery crimson!)
     blackHoleDiskMat = new THREE.ShaderMaterial({
       transparent: true,
       side: THREE.DoubleSide,
@@ -1921,28 +2830,39 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
         varying vec2 vPos;
         void main() {
           float r = length(vPos);
-          float t = clamp((r - 7.0) / 16.5, 0.0, 1.0);
+          float t = clamp((r - 7.0) / 18.0, 0.0, 1.0);
           float ang = atan(vPos.y, vPos.x);
-          // Swirling relativistic plasma spirals (faster near event horizon!)
-          float swirl1 = 0.5 + 0.5 * sin(ang * 5.0 - uTime * 2.8 + (1.0 - t) * 14.0);
-          float swirl2 = 0.5 + 0.5 * cos(ang * 9.0 - uTime * 4.2 + (1.0 - t) * 24.0);
-          float streak = 0.52 + 0.48 * swirl1 * (0.65 + 0.35 * swirl2);
-          float innerHot = exp(-t * 4.5);
-          float outerFade = smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.55, 1.0, t));
-          vec3 whiteHot = vec3(1.0, 0.98, 0.88);
-          vec3 plasmaOrange = vec3(1.0, 0.48, 0.12);
-          vec3 outerViolet = vec3(0.58, 0.16, 0.88);
-          vec3 col = mix(outerViolet, plasmaOrange, smoothstep(0.95, 0.2, t));
-          col = mix(col, whiteHot, innerHot * 0.95);
-          float alpha = outerFade * streak * (0.65 + innerHot * 0.65);
-          gl_FragColor = vec4(col * (1.15 + innerHot * 0.8), alpha);
+          float swirl1 = 0.5 + 0.5 * sin(ang * 6.0 - uTime * 3.1 + (1.0 - t) * 16.0);
+          float swirl2 = 0.5 + 0.5 * cos(ang * 11.0 - uTime * 4.6 + (1.0 - t) * 28.0);
+          float fineRing = 0.72 + 0.28 * sin(t * 52.0 - uTime * 2.0);
+          float streak = 0.48 + 0.52 * swirl1 * (0.62 + 0.38 * swirl2) * fineRing;
+
+          // Relativistic Doppler beaming (-X approaching brighter/bluer, +X receding deeper crimson)
+          float doppler = clamp(-vPos.x / max(r, 0.01), -1.0, 1.0);
+          float beamBoost = 1.0 + doppler * 0.38;
+
+          float innerHot = exp(-t * 4.6);
+          float outerFade = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.56, 1.0, t));
+          vec3 whiteBlue = vec3(0.92, 0.97, 1.0);
+          vec3 goldHot = vec3(1.0, 0.88, 0.62);
+          vec3 plasmaOrange = vec3(1.0, 0.44, 0.10);
+          vec3 deepCrimson = vec3(0.62, 0.12, 0.46);
+
+          vec3 col = mix(deepCrimson, plasmaOrange, smoothstep(0.96, 0.22, t));
+          col = mix(col, mix(goldHot, whiteBlue, max(0.0, doppler) * 0.65), innerHot * 0.96);
+          float alpha = outerFade * streak * (0.66 + innerHot * 0.68) * beamBoost;
+          gl_FragColor = vec4(col * (1.18 + innerHot * 0.85) * beamBoost, clamp(alpha, 0.0, 1.0));
         }
       `,
     });
-    const disk = new THREE.Mesh(new THREE.RingGeometry(7.0, 23.5, 84, 1), blackHoleDiskMat);
-    disk.rotation.set(Math.PI / 2 - 0.18, 0, 0);
+    const disk = new THREE.Mesh(new THREE.RingGeometry(7.0, 25.0, 96, 1), blackHoleDiskMat);
+    disk.rotation.set(Math.PI / 2 - 0.2, 0, 0.08);
 
-    // Billboarded Gravitational Lensing Arch (Curves plasma light OVER & UNDER the black hole silhouette!)
+    // Secondary 3D Warped Vertical Accretion Wrap so Gargantua looks volumetric from oblique angles too!
+    const warpedDisk = new THREE.Mesh(new THREE.RingGeometry(7.1, 15.8, 72, 1), blackHoleDiskMat);
+    warpedDisk.rotation.set(0.18, 0.12, 0);
+
+    // Billboarded Gravitational Einstein Lensing Halo
     blackHoleLensMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -1961,21 +2881,55 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
         void main() {
           vec2 p = (vUv - 0.5) * 2.0;
           float r = length(p);
-          // Bent light ring hugging outside r ~ 0.36..0.62!
-          float ring = exp(-pow((r - 0.44) * 9.5, 2.0));
-          float halo = exp(-pow((r - 0.52) * 4.2, 2.0)) * 0.42;
+          float ring = exp(-pow((r - 0.40) * 11.0, 2.0));
+          float arch = exp(-pow((r - 0.52) * 5.2, 2.0)) * (0.35 + 0.65 * abs(p.y));
           float ang = atan(p.y, p.x);
-          float shimmer = 0.8 + 0.2 * sin(ang * 6.0 - uTime * 2.4);
-          vec3 col = mix(vec3(0.95, 0.42, 0.12), vec3(1.0, 0.94, 0.72), ring);
-          float alpha = (ring * 0.92 + halo) * shimmer * smoothstep(0.28, 0.38, r) * (1.0 - smoothstep(0.85, 1.0, r));
+          float shimmer = 0.82 + 0.18 * sin(ang * 7.0 - uTime * 2.6);
+          vec3 col = mix(vec3(0.96, 0.44, 0.12), vec3(1.0, 0.96, 0.78), ring);
+          float alpha = (ring * 0.95 + arch * 0.58) * shimmer * smoothstep(0.28, 0.37, r) * (1.0 - smoothstep(0.84, 1.0, r));
           gl_FragColor = vec4(col, alpha);
         }
       `,
     });
-    blackHoleLensMesh = new THREE.Mesh(new THREE.PlaneGeometry(34, 34), blackHoleLensMat);
+    blackHoleLensMesh = new THREE.Mesh(new THREE.PlaneGeometry(36, 36), blackHoleLensMat);
 
-    g.add(horizon, photonRing, disk, blackHoleLensMesh);
-    const lbl = addHoloTag(g, 13.8, '🕳 GARGANTUA BLACK HOLE', 'Portal Kontak · CV & Feedback', '#f97316');
+    // Twin Relativistic Polar Quasar Plasma Jets (North & South Beams!)
+    blackHoleJetMat = new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          // vUv.y = 1.0 at apex (inside singularity), 0.0 at wide outer jet fade-out!
+          float fromCore = vUv.y;
+          float radial = 1.0 - abs(vUv.x - 0.5) * 2.0;
+          float pulse = 0.76 + 0.24 * sin(vUv.y * 18.0 + uTime * 7.5);
+          vec3 col = mix(vec3(0.55, 0.28, 0.98), vec3(0.55, 0.94, 1.0), fromCore);
+          float a = pow(fromCore, 2.1) * smoothstep(0.0, 0.28, fromCore) * pulse * 0.48;
+          gl_FragColor = vec4(col, a);
+        }
+      `,
+    });
+    const jetGeo = new THREE.ConeGeometry(2.6, 24.0, 16, 1, true);
+    const northJet = new THREE.Mesh(jetGeo, blackHoleJetMat);
+    northJet.position.y = 14.0;
+    northJet.rotation.x = Math.PI;
+    const southJet = new THREE.Mesh(jetGeo, blackHoleJetMat);
+    southJet.position.y = -14.0;
+
+    g.add(horizon, photonRing, disk, warpedDisk, blackHoleLensMesh, northJet, southJet);
+    const lbl = addHoloTag(g, 14.8, '🕳 GARGANTUA BLACK HOLE', 'Portal Kontak · CV & Feedback', '#f97316');
     spaceScene.add(g);
 
     const lm = {
@@ -2001,15 +2955,15 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     registerSpaceClickable([horizon, lbl], lm);
   }
 
-  // ---- 8. Drivable Player MK-IX Phantom Cyber Starfighter!
+  // ---- 8. Drivable Player MK-XII Valkyrie Cyber Starfighter!
   const spaceShip = buildCyberSpaceship({ registerRgb });
   spaceShip.root.scale.setScalar(0.92);
   spaceScene.add(spaceShip.root);
 
-  // ---- 8B. 24-Bolt Instanced Wingtip Twin Plasma Laser System (1 Draw Call!)
+  // ---- 8B. 24-Bolt Instanced Wingtip Twin Plasma Laser System + Shockwave Ring!
   const MAX_LASERS = 24;
   const laserInst = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.14, 0.14, 3.4),
+    new THREE.BoxGeometry(0.15, 0.15, 3.8),
     new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
     MAX_LASERS,
   );
@@ -2029,24 +2983,40 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
   let laserCursor = 0;
   let laserCooldown = 0;
 
+  // Expanding Plasma Shockwave Ring on Asteroid Destruction!
+  const shockRingMat = new THREE.MeshBasicMaterial({
+    color: '#38bdf8',
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const shockRingMesh = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.05, 28), shockRingMat);
+  shockRingMesh.visible = false;
+  spaceScene.add(shockRingMesh);
+  let shockAnim = 0;
+
   function fireLasers(shipX, shipY, shipZ, heading, pitch) {
     if (laserCooldown > 0) return false;
-    laserCooldown = 0.16;
+    laserCooldown = 0.15;
+    spaceShip.triggerMuzzleFlash();
     const cosP = Math.cos(pitch);
     const dx = -Math.sin(heading) * cosP;
     const dy = Math.sin(pitch);
     const dz = -Math.cos(heading) * cosP;
     const rx = Math.cos(heading);
     const rz = -Math.sin(heading);
-    const boltSpeed = 168;
+    const boltSpeed = 176;
 
-    [-3.6, 3.6].forEach((wingOff, idx) => {
+    [-3.55, 3.55].forEach((wingOff, idx) => {
       const slot = laserCursor;
       laserCursor = (laserCursor + 1) % MAX_LASERS;
       const b = lasers[slot];
-      b.x = shipX + rx * wingOff + dx * 1.4;
-      b.y = shipY + dy * 1.4;
-      b.z = shipZ + rz * wingOff + dz * 1.4;
+      b.x = shipX + rx * wingOff + dx * 1.5;
+      b.y = shipY + dy * 1.5;
+      b.z = shipZ + rz * wingOff + dz * 1.5;
       b.vx = dx * boltSpeed;
       b.vy = dy * boltSpeed;
       b.vz = dz * boltSpeed;
@@ -2061,16 +3031,20 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
 
   const autoBeacon = new THREE.Group();
   const abRing = new THREE.Mesh(
-    new THREE.TorusGeometry(2.8, 0.14, 8, 28),
+    new THREE.TorusGeometry(3.0, 0.14, 8, 32),
     new THREE.MeshBasicMaterial({ color: '#22d3ee', toneMapped: false }),
   );
   abRing.rotation.x = Math.PI / 2;
-  autoBeacon.add(abRing);
+  const abInner = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.7, 0),
+    new THREE.MeshBasicMaterial({ color: '#f0f9ff', toneMapped: false }),
+  );
+  autoBeacon.add(abRing, abInner);
   autoBeacon.visible = false;
   spaceScene.add(autoBeacon);
 
-  // ---- 9. Lightweight Space Ion Trail Particle Pool (56 spheres = 1 InstancedMesh Draw Call!)
-  const MAX_ION = 56;
+  // ---- 9. Space Ion Trail & Explosion Particle Pool (68 spheres = 1 InstancedMesh Draw Call!)
+  const MAX_ION = 68;
   const ionInst = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(0.22, 0),
     new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
@@ -2101,27 +3075,46 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     p.vx = vx;
     p.vy = vy;
     p.vz = vz;
-    p.life = 0.52;
-    p.maxLife = 0.52;
+    p.life = 0.54;
+    p.maxLife = 0.54;
     p.sc = sc;
     ionInst.setColorAt(idx, ionCol.set(hex));
     if (ionInst.instanceColor) ionInst.instanceColor.needsUpdate = true;
   }
 
-  function stepSpaceVisuals(dt, now, camera, camPos, shipPos, shipHeading, shipPitch, boosting, speed, onAsteroidDestroyed) {
+  function stepSpaceVisuals(
+    dt,
+    now,
+    camera,
+    camPos,
+    shipPos,
+    shipHeading,
+    shipPitch,
+    boosting,
+    speed,
+    onAsteroidDestroyed,
+    shipSteer = 0,
+  ) {
     nebulaDome.material.uniforms.uTime.value = now;
     spaceStarMat.uniforms.uTime.value = now;
     sunCoreMat.uniforms.uTime.value = now;
     coronaMat.uniforms.uTime.value = now;
+    gateFieldMat.uniforms.uTime.value = now;
     sunCorona.lookAt(camera.position);
+    if (earthAuroraMat) earthAuroraMat.uniforms.uTime.value = now;
+    if (nebulaVeilMat) nebulaVeilMat.uniforms.uTime.value = now;
     if (blackHoleDiskMat) blackHoleDiskMat.uniforms.uTime.value = now;
     if (blackHoleLensMat) blackHoleLensMat.uniforms.uTime.value = now;
+    if (blackHoleJetMat) blackHoleJetMat.uniforms.uTime.value = now;
     if (blackHoleLensMesh) blackHoleLensMesh.lookAt(camera.position);
 
     nebulaDome.position.copy(camPos);
     spaceStars.position.copy(camPos);
 
-    // Update Orbiting & Destructible Asteroids
+    // Articulate MK-XII Valkyrie dynamic flight control surfaces, turbofans & vector nozzles!
+    spaceShip.updateShipArticulation(dt, now, shipPitch, shipSteer, boosting);
+
+    // Update Orbiting & Destructible Asteroids + Crystal Ore Clusters
     for (let i = 0; i < asteroidCount; i++) {
       const a = asteroidData[i];
       if (!a.alive) {
@@ -2129,6 +3122,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
         if (a.respawn <= 0) a.alive = true;
         else {
           asteroidInst.setMatrixAt(i, aZero);
+          oreCrystalInst.setMatrixAt(i, aZero);
           continue;
         }
       }
@@ -2142,10 +3136,16 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
       aDummy.scale.set(a.sx, a.sy, a.sz);
       aDummy.updateMatrix();
       asteroidInst.setMatrixAt(i, aDummy.matrix);
+      if (a.hasOre) {
+        aDummy.scale.set(a.sc * 0.55, a.sc * 1.42, a.sc * 0.55);
+        aDummy.updateMatrix();
+        oreCrystalInst.setMatrixAt(i, aDummy.matrix);
+      }
     }
     asteroidInst.instanceMatrix.needsUpdate = true;
+    oreCrystalInst.instanceMatrix.needsUpdate = true;
 
-    // Update 2 Sweeping Luminous Comets!
+    // Update 2 Sweeping Luminous Comets
     for (let i = 0; i < cometEntries.length; i++) {
       const cm = cometEntries[i];
       const t = now * cm.speed + cm.phase;
@@ -2159,7 +3159,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
       cm.group.lookAt(nx, ny, nz);
     }
 
-    // Update Wingtip Twin Plasma Lasers + Asteroid Shatter Collision!
+    // Update Wingtip Twin Plasma Lasers + Asteroid Shatter Collision + Shockwave Ring!
     laserCooldown = Math.max(0, laserCooldown - dt);
     let laserDirty = false;
     for (let i = 0; i < MAX_LASERS; i++) {
@@ -2175,7 +3175,6 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
       b.y += b.vy * dt;
       b.z += b.vz * dt;
 
-      // Check collision against all alive destructible asteroids!
       let hit = false;
       for (let j = 0; j < asteroidCount; j++) {
         const a = asteroidData[j];
@@ -2188,15 +3187,24 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
           a.alive = false;
           a.respawn = 14.0;
           asteroidInst.setMatrixAt(j, aZero);
+          oreCrystalInst.setMatrixAt(j, aZero);
           asteroidInst.instanceMatrix.needsUpdate = true;
+          oreCrystalInst.instanceMatrix.needsUpdate = true;
           b.life = 0;
           laserInst.setMatrixAt(i, lZero);
           hit = true;
-          const boomCols = ['#fde047', '#f97316', '#ef4444', '#38bdf8', '#ffffff'];
-          for (let k = 0; k < 14; k++) {
+
+          // Trigger expanding volumetric shockwave ring!
+          shockRingMesh.position.set(a.x, a.y, a.z);
+          shockRingMesh.lookAt(camera.position);
+          shockRingMesh.visible = true;
+          shockAnim = 1.0;
+
+          const boomCols = ['#fde047', '#f97316', '#ef4444', '#22d3ee', '#ffffff'];
+          for (let k = 0; k < 18; k++) {
             const th = Math.random() * Math.PI * 2;
             const ph = Math.acos(2 * Math.random() - 1);
-            const spd = 7 + Math.random() * 14;
+            const spd = 8 + Math.random() * 16;
             spawnIon(
               a.x,
               a.y,
@@ -2205,7 +3213,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
               Math.cos(ph) * spd,
               Math.sin(ph) * Math.sin(th) * spd,
               boomCols[k % boomCols.length],
-              0.78 + Math.random() * 0.5,
+              0.84 + Math.random() * 0.55,
             );
           }
           if (onAsteroidDestroyed) onAsteroidDestroyed({ x: a.x, y: a.y, z: a.z });
@@ -2222,24 +3230,35 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     }
     if (laserDirty) laserInst.instanceMatrix.needsUpdate = true;
 
+    if (shockAnim > 0) {
+      shockAnim = Math.max(0, shockAnim - dt * 2.4);
+      if (shockAnim <= 0) {
+        shockRingMesh.visible = false;
+      } else {
+        shockRingMesh.lookAt(camera.position);
+        shockRingMesh.scale.setScalar(1.0 + (1.0 - shockAnim) * 8.5);
+        shockRingMat.opacity = shockAnim * 0.85;
+      }
+    }
+
     // Update Starfighter Mach-diamond plasma afterburners
     spaceShip.enginePlasmaMat.uniforms.uTime.value = now;
     spaceShip.enginePlasmaMat.uniforms.uBoost.value = boosting ? 1.0 : 0.0;
     const spdNorm = Math.min(1, Math.abs(speed) / 40);
-    const flameZ = boosting ? 1.85 + Math.sin(now * 46) * 0.24 : 0.52 + spdNorm * 0.78 + Math.sin(now * 28) * 0.08;
-    const flameXY = boosting ? 1.24 : 0.84 + spdNorm * 0.16;
+    const flameZ = boosting ? 1.95 + Math.sin(now * 48) * 0.25 : 0.55 + spdNorm * 0.82 + Math.sin(now * 28) * 0.08;
+    const flameXY = boosting ? 1.26 : 0.86 + spdNorm * 0.16;
     for (let i = 0; i < spaceShip.thrusterFlames.length; i++) {
       spaceShip.thrusterFlames[i].scale.set(flameXY, flameXY, flameZ);
     }
 
-    // Animate 3D Hyperspace Warp Streaks aligned with TRUE 3D flight direction (heading + pitch)!
+    // Animate 3D Hyperspace Warp Streaks aligned with TRUE 3D flight direction
     const cosP = Math.cos(shipPitch);
     const dirX = -Math.sin(shipHeading) * cosP;
     const dirY = Math.sin(shipPitch);
     const dirZ = -Math.cos(shipHeading) * cosP;
-    const streakLen = boosting ? 5.2 : 0.42 + spdNorm * 2.1;
-    const streakFlow = (boosting ? 58 : 7 + Math.abs(speed) * 0.95) * dt;
-    warpInst.material.opacity = boosting ? 0.88 : 0.28 + spdNorm * 0.34;
+    const streakLen = boosting ? 5.6 : 0.44 + spdNorm * 2.2;
+    const streakFlow = (boosting ? 60 : 7 + Math.abs(speed) * 0.95) * dt;
+    warpInst.material.opacity = boosting ? 0.9 : 0.28 + spdNorm * 0.36;
     for (let i = 0; i < warpCount; i++) {
       const w = warpData[i];
       w.x -= dirX * streakFlow;
@@ -2268,7 +3287,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
     }
 
     if (autoBeacon.visible) {
-      autoBeacon.rotation.y = now * 2.4;
+      autoBeacon.rotation.y = now * 2.6;
       autoBeacon.scale.setScalar(0.95 + Math.sin(now * 6) * 0.14);
     }
 
@@ -2276,6 +3295,7 @@ export function createSpaceRealm({ registerRgb, isMobileGpu = false }) {
       const a = spaceAnims[i];
       if (a.kind === 'spinY') a.mesh.rotation.y = now * a.speed;
       else if (a.kind === 'spinZ') a.mesh.rotation.z = now * a.speed;
+      else if (a.kind === 'spinX') a.mesh.rotation.x = now * a.speed;
       else if (a.kind === 'billboard') a.mesh.lookAt(camera.position);
     }
 

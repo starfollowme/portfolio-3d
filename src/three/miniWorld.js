@@ -2660,6 +2660,14 @@ export function createMiniWorld(
   const stripeWhiteMat = new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.3 });
   const grilleMat = new THREE.MeshStandardMaterial({ color: '#0b1020', roughness: 0.38, metalness: 0.5 });
   const glassTrimMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.22, metalness: 0.42 });
+  const brakeLightMat = new THREE.MeshStandardMaterial({
+    color: '#ef4444',
+    emissive: '#ef4444',
+    emissiveIntensity: 0.65,
+    roughness: 0.2,
+  });
+  const tireMat = new THREE.MeshStandardMaterial({ color: '#1b1f29', roughness: 0.82 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.25, metalness: 0.65 });
 
   const skid = new THREE.Mesh(new RoundedBoxGeometry(1.52, 0.24, 2.74, 3, 0.06), darkMetalMat);
   skid.position.set(0, 0.42, 0);
@@ -2681,12 +2689,28 @@ export function createMiniWorld(
   hoodScoop.castShadow = true;
   chassisGroup.add(hoodScoop);
 
-  const frontBumper = new THREE.Mesh(new RoundedBoxGeometry(1.74, 0.22, 0.22, 2, 0.06), darkMetalMat);
-  frontBumper.position.set(0, 0.48, -1.36);
-  frontBumper.castShadow = true;
-  chassisGroup.add(frontBumper);
+  const frontBumper = new RoundedBoxGeometry(1.78, 0.22, 0.24, 2, 0.06);
+  const frontBumperMesh = new THREE.Mesh(frontBumper, darkMetalMat);
+  frontBumperMesh.position.set(0, 0.48, -1.36);
+  frontBumperMesh.castShadow = true;
+  chassisGroup.add(frontBumperMesh);
 
-  // Sculpted Front Grille Bars, Wheel-Arch Fenders, Side Mirrors & Rear Spare Tire!
+  // Off-Road Tubular Safari Bullbar + Electric Winch Drum + Crimson Tow Hooks!
+  const bullHoop = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.042, 8, 18, Math.PI), rollCageMat);
+  bullHoop.position.set(0, 0.62, -1.48);
+  bullHoop.rotation.x = -0.18;
+  const winchDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.44, 10), rimMat);
+  winchDrum.rotation.z = Math.PI / 2;
+  winchDrum.position.set(0, 0.5, -1.48);
+  chassisGroup.add(bullHoop, winchDrum);
+  for (const tx of [-0.52, 0.52]) {
+    const towHook = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.024, 6, 12), brakeLightMat);
+    towHook.rotation.y = Math.PI / 2;
+    towHook.position.set(tx, 0.42, -1.48);
+    chassisGroup.add(towHook);
+  }
+
+  // Sculpted Front Grille Bars, Wheel-Arch Fenders, Side Rocker Steps, Safari Snorkel & Mirrors!
   const grilleMesh = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.22, 0.08, 2, 0.02), darkMetalMat);
   grilleMesh.position.set(0, 0.7, -1.32);
   chassisGroup.add(grilleMesh);
@@ -2700,18 +2724,39 @@ export function createMiniWorld(
   grilleBadge.position.set(0, 0.7, -1.385);
   chassisGroup.add(grilleBadge);
 
+  const rockerStepGeo = new RoundedBoxGeometry(0.22, 0.09, 1.32, 2, 0.03);
   for (const fx of [-0.9, 0.9]) {
     for (const fz of [-0.84, 0.86]) {
-      const fender = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.14, 0.84, 2, 0.05), darkMetalMat);
+      const fender = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.15, 0.86, 2, 0.05), darkMetalMat);
       fender.position.set(fx, 0.88, fz);
       fender.castShadow = true;
       chassisGroup.add(fender);
     }
-    // Side wing mirrors
+    const rockerStep = new THREE.Mesh(rockerStepGeo, rollCageMat);
+    rockerStep.position.set(fx * 0.98, 0.36, 0.01);
+    chassisGroup.add(rockerStep);
     const mirror = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.13, 0.12, 2, 0.03), darkMetalMat);
     mirror.position.set(fx * 0.92, 1.06, -0.35);
     chassisGroup.add(mirror);
   }
+
+  // Raised Right A-Pillar Off-Road Safari Snorkel + Rear Rally Roof Spoiler Wing!
+  const snorkelPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.055, 0.68, 8), rollCageMat);
+  snorkelPipe.position.set(0.74, 1.24, -0.36);
+  snorkelPipe.rotation.x = -0.22;
+  const snorkelHead = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.13, 0.2, 2, 0.03), darkMetalMat);
+  snorkelHead.position.set(0.74, 1.58, -0.44);
+  const spoilerWing = new THREE.Mesh(new RoundedBoxGeometry(1.42, 0.07, 0.32, 2, 0.025), cobaltDarkMat);
+  spoilerWing.position.set(0, 1.66, 0.86);
+  spoilerWing.rotation.x = 0.14;
+  for (const sx of [-0.68, 0.68]) {
+    const endplate = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.2, 0.38, 2, 0.02), stripeWhiteMat);
+    endplate.position.set(sx, 1.64, 0.85);
+    chassisGroup.add(endplate);
+  }
+  const cyberTailBar = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.045, 0.05), brakeLightMat);
+  cyberTailBar.position.set(0, 0.84, 1.36);
+  chassisGroup.add(snorkelPipe, snorkelHead, spoilerWing, cyberTailBar);
 
   // Rear Tailgate-Mounted Spare Tire
   const spareWheel = new THREE.Mesh(
@@ -2869,12 +2914,6 @@ export function createMiniWorld(
   headlightBeams.visible = false;
   chassisGroup.add(headlightBeams);
 
-  const brakeLightMat = new THREE.MeshStandardMaterial({
-    color: '#ef4444',
-    emissive: '#ef4444',
-    emissiveIntensity: 0.65,
-    roughness: 0.2,
-  });
   for (const tx of [-0.54, 0.54]) {
     const tl = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.14, 0.08, 2, 0.03), brakeLightMat);
     tl.position.set(tx, 0.74, 1.35);
@@ -2936,8 +2975,6 @@ export function createMiniWorld(
     turboFlames.push(flameGroup);
   }
 
-  const tireMat = new THREE.MeshStandardMaterial({ color: '#1b1f29', roughness: 0.82 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.25, metalness: 0.65 });
   const hubMat = registerRgb(
     new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#38bdf8', emissiveIntensity: 1.15, roughness: 0.22, metalness: 0.45 }),
     0.1,
@@ -2975,29 +3012,46 @@ export function createMiniWorld(
     { x: 0.92, z: 0.86, front: false },
   ];
 
-  const tireGeo = new THREE.CylinderGeometry(wheelRadius, wheelRadius, 0.34, 16);
-  const rimGeoW = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 12);
-  const spokeAGeo = new THREE.BoxGeometry(0.38, 0.06, 0.4);
-  const spokeBGeo = new THREE.BoxGeometry(0.38, 0.4, 0.06);
-  const hubGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.4, 10);
+  const tireGeo = new THREE.CylinderGeometry(wheelRadius, wheelRadius, 0.36, 20);
+  const treadShoulderGeo = new THREE.TorusGeometry(wheelRadius - 0.03, 0.045, 8, 20);
+  const rimGeoW = new THREE.CylinderGeometry(0.24, 0.24, 0.26, 16);
+  const beadlockLipGeo = new THREE.TorusGeometry(0.24, 0.036, 8, 20);
+  const spokeBarGeo = new THREE.BoxGeometry(0.32, 0.055, 0.44);
+  const caliperGeo = new RoundedBoxGeometry(0.08, 0.17, 0.11, 2, 0.02);
+  const hubGeo = new THREE.CylinderGeometry(0.095, 0.095, 0.38, 12);
 
   wheelDefs.forEach((wd) => {
     const pivot = new THREE.Group();
     pivot.position.set(wd.x, wheelRadius, wd.z);
+    const outSign = wd.x < 0 ? -1 : 1;
+
+    // Non-spinning crimson racing brake caliper tucked cleanly INSIDE the deep-dish alloy spokes!
+    const caliper = new THREE.Mesh(caliperGeo, brakeLightMat);
+    caliper.position.set(outSign * 0.11, 0.055, wd.front ? 0.105 : -0.105);
+    pivot.add(caliper);
 
     const spinGroup = new THREE.Group();
     const tire = new THREE.Mesh(tireGeo, tireMat);
     tire.rotation.z = Math.PI / 2;
     tire.castShadow = true;
-    spinGroup.add(tire);
+    const outerShoulder = new THREE.Mesh(treadShoulderGeo, tireMat);
+    outerShoulder.rotation.y = Math.PI / 2;
+    outerShoulder.position.x = outSign * 0.16;
+    const beadlockLip = new THREE.Mesh(beadlockLipGeo, rimMat);
+    beadlockLip.rotation.y = Math.PI / 2;
+    beadlockLip.position.x = outSign * 0.165;
+    spinGroup.add(tire, outerShoulder, beadlockLip);
 
     const rim = new THREE.Mesh(rimGeoW, rimMat);
     rim.rotation.z = Math.PI / 2;
     spinGroup.add(rim);
 
-    const spokeA = new THREE.Mesh(spokeAGeo, darkMetalMat);
-    const spokeB = new THREE.Mesh(spokeBGeo, darkMetalMat);
-    spinGroup.add(spokeA, spokeB);
+    // 6-Spoke Deep-Dish Star Alloy Wheel!
+    for (let s = 0; s < 3; s++) {
+      const spoke = new THREE.Mesh(spokeBarGeo, darkMetalMat);
+      spoke.rotation.x = (s * Math.PI) / 3;
+      spinGroup.add(spoke);
+    }
 
     const hub = new THREE.Mesh(hubGeo, hubMat);
     hub.rotation.z = Math.PI / 2;
@@ -3204,19 +3258,45 @@ export function createMiniWorld(
     boatRoot.add(seat);
   }
 
-  // Twin sporty outboard motor + chrome trim
-  const boatMotor = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.96, 0.56, 2, 0.1), darkMetalMat);
-  boatMotor.position.set(0, 0.44, 2.38);
-  const motorCap = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.16, 0.5, 2, 0.05), cobaltCarMat);
-  motorCap.position.set(0, 0.94, 2.38);
+  // Twin Sculpted Racing Outboard Motors + Swept Wakeboard Radar Arch & Overhead Speaker Pods!
+  for (const mx of [-0.38, 0.38]) {
+    const obBody = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.94, 0.56, 2, 0.1), darkMetalMat);
+    obBody.position.set(mx, 0.46, 2.38);
+    const obCap = new THREE.Mesh(new RoundedBoxGeometry(0.38, 0.18, 0.5, 2, 0.05), cobaltCarMat);
+    obCap.position.set(mx, 0.95, 2.38);
+    const obStripe = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.06, 0.42), stripeWhiteMat);
+    obStripe.position.set(mx, 0.72, 2.4);
+    boatRoot.add(obBody, obCap, obStripe);
+  }
+
+  // Swept-Back Sport Wakeboard / Radar Arch + Twin Overhead Bullet Audio Pods
+  for (const ax of [-0.82, 0.82]) {
+    const archLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.052, 1.38, 8), rollCageMat);
+    archLeg.position.set(ax, 1.32, 0.88);
+    archLeg.rotation.x = 0.28;
+    archLeg.rotation.z = ax < 0 ? -0.12 : 0.12;
+    const bowRail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.35, 6), rimMat);
+    bowRail.rotation.x = Math.PI / 2;
+    bowRail.position.set(ax * 0.78, 0.82, -1.55);
+    boatRoot.add(archLeg, bowRail);
+  }
+  const archTopBar = new THREE.Mesh(new RoundedBoxGeometry(1.54, 0.08, 0.22, 2, 0.03), rollCageMat);
+  archTopBar.position.set(0, 1.96, 1.06);
+  boatRoot.add(archTopBar);
+  for (const spx of [-0.42, 0.42]) {
+    const speakerPod = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.32, 10), cobaltCarMat);
+    speakerPod.rotation.x = Math.PI / 2;
+    speakerPod.position.set(spx, 1.84, 1.06);
+    boatRoot.add(speakerPod);
+  }
 
   const boatPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.35, 6), steelMat);
-  boatPole.position.set(0.76, 1.32, 1.55);
+  boatPole.position.set(0.76, 1.32, 1.65);
   const boatFlag = new THREE.Mesh(
     new THREE.BoxGeometry(0.04, 0.34, 0.56),
     registerRgb(new THREE.MeshBasicMaterial({ color: '#38bdf8' }), 0.3, 0.2, 0.96, 0.6),
   );
-  boatFlag.position.set(0.76, 1.82, 1.84);
+  boatFlag.position.set(0.76, 1.82, 1.94);
 
   const boatLamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), headlightMat);
   boatLamp.position.set(0, 0.66, -2.65);
@@ -3247,8 +3327,6 @@ export function createMiniWorld(
     consoleScreen,
     wheelStem,
     steeringWheel,
-    boatMotor,
-    motorCap,
     boatPole,
     boatFlag,
     boatLamp,
@@ -4080,10 +4158,6 @@ export function createMiniWorld(
     createSignPlankTexture,
     isMobileGpu,
   });
-  if (useEnvMap && envRT) {
-    spaceRealm.spaceScene.environment = envRT.texture;
-    spaceRealm.spaceScene.environmentIntensity = 0.65;
-  }
 
   let spacePhase = 'earth'; // 'earth' | 'launching' | 'space' | 'landing'
   let launchStartNow = 0;
@@ -4516,6 +4590,7 @@ export function createMiniWorld(
     skyUniforms.uMidColor.value.set(tp.skyMid);
     skyUniforms.uHorizonColor.value.set(tp.skyHorizon);
     skyUniforms.uSunStrength.value = tp.isNight ? 0.0 : key === 'day' ? 0.85 : 1.0;
+    skyUniforms.uNightAmt.value = tp.isNight ? 1.0 : 0.0;
 
     starMat.uniforms.uOpacity.value = tp.starOpacity;
     moonMesh.visible = tp.isNight;
@@ -5830,6 +5905,7 @@ export function createMiniWorld(
           onSoundEvent('asteroidBoom');
           onAsteroidHit({ count: asteroidsDestroyed });
         },
+        spaceCraft.steer,
       );
 
       telemetryTimer += dt;
@@ -5895,6 +5971,7 @@ export function createMiniWorld(
     oceanMat.uniforms.uTime.value = now;
     moteMat.uniforms.uTime.value = now;
     starMat.uniforms.uTime.value = now;
+    skyUniforms.uTime.value = now;
     // Pulse launchpad gantry aviation beacon on Earth
     rocketLaunchpad.gantryBeacon.scale.setScalar(0.85 + Math.sin(now * 5.5) * 0.25);
 

@@ -766,13 +766,15 @@ export function createCrystalOceanMaterial(islandHalf, lowQuality = false) {
 // 3. DYNAMIC SKY DOME (DAY / SUNSET / STARRY NIGHT + MOON) & INSTANCED CLOUDS
 // =========================================================================
 export function createDynamicSkySystem(scene, sunDir) {
-  const skyGeo = new THREE.SphereGeometry(320, 24, 16);
+  const skyGeo = new THREE.SphereGeometry(320, 28, 18);
   const skyUniforms = {
     uTopColor: { value: new THREE.Color('#3b82f6') },
     uMidColor: { value: new THREE.Color('#93c5fd') },
     uHorizonColor: { value: new THREE.Color('#f4c49c') },
     uSunDir: { value: sunDir.clone().normalize() },
     uSunStrength: { value: 1.0 },
+    uTime: { value: 0 },
+    uNightAmt: { value: 0.0 },
   };
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -793,13 +795,29 @@ export function createDynamicSkySystem(scene, sunDir) {
       uniform vec3 uHorizonColor;
       uniform vec3 uSunDir;
       uniform float uSunStrength;
+      uniform float uTime;
+      uniform float uNightAmt;
       void main() {
-        float h = clamp(vWorldDir.y, 0.0, 1.0);
+        vec3 d = normalize(vWorldDir);
+        float h = clamp(d.y, 0.0, 1.0);
         vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.32, h));
         col = mix(col, uTopColor, smoothstep(0.28, 0.85, h));
-        float sunAmt = max(dot(normalize(vWorldDir), uSunDir), 0.0);
-        col += vec3(1.0, 0.86, 0.62) * pow(sunAmt, 14.0) * 0.45 * uSunStrength;
-        col += vec3(1.0, 0.97, 0.88) * smoothstep(0.996, 0.9992, sunAmt) * 0.85 * uSunStrength;
+
+        // Subtle high-altitude sunlit cirrus wisps by day/sunset
+        float cirrus = 0.5 + 0.5 * sin(d.x * 7.5 + d.z * 4.2 + uTime * 0.04) * cos(d.z * 9.0 - d.x * 3.5);
+        col += vec3(1.0, 0.96, 0.90) * smoothstep(0.58, 0.95, cirrus) * smoothstep(0.08, 0.45, h) * 0.06 * uSunStrength;
+
+        // Shimmering Cyber-Night Northern Aurora Borealis curtains (zero extra draw calls!)
+        if (uNightAmt > 0.05) {
+          float band = exp(-pow((h - 0.30) * 5.2, 2.0)) * smoothstep(0.2, -0.55, d.z);
+          float curtain = 0.5 + 0.5 * sin(d.x * 11.0 + uTime * 0.55 + sin(d.z * 6.0) * 1.6) * cos(d.x * 19.0 - uTime * 0.38);
+          vec3 aurCol = mix(vec3(0.06, 0.92, 0.64), vec3(0.56, 0.28, 0.98), smoothstep(0.18, 0.48, h));
+          col += aurCol * band * (0.25 + 0.75 * curtain) * 0.42 * uNightAmt;
+        }
+
+        float sunAmt = max(dot(d, uSunDir), 0.0);
+        col += vec3(1.0, 0.86, 0.62) * pow(sunAmt, 12.0) * 0.48 * uSunStrength;
+        col += vec3(1.0, 0.97, 0.88) * smoothstep(0.9955, 0.9992, sunAmt) * 0.9 * uSunStrength;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -808,13 +826,13 @@ export function createDynamicSkySystem(scene, sunDir) {
   scene.add(skyDome);
 
   // Twinkling Starfield Sphere for Cyber-Night & Dusk (Single GPU Points Draw Call!)
-  const starCount = 260;
+  const starCount = 320;
   const starPos = new Float32Array(starCount * 3);
   const starSeed = new Float32Array(starCount);
   const rand = rng(707);
   for (let i = 0; i < starCount; i++) {
     const theta = rand() * Math.PI * 2;
-    const phi = Math.acos(0.18 + rand() * 0.8);
+    const phi = Math.acos(0.16 + rand() * 0.82);
     const r = 275;
     starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
     starPos[i * 3 + 1] = r * Math.cos(phi);
@@ -834,7 +852,7 @@ export function createDynamicSkySystem(scene, sunDir) {
       varying float vTwinkle;
       void main() {
         vTwinkle = 0.55 + 0.45 * sin(uTime * 2.4 + aSeed);
-        gl_PointSize = 2.4 + vTwinkle * 2.2;
+        gl_PointSize = 2.5 + vTwinkle * 2.4;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -852,18 +870,32 @@ export function createDynamicSkySystem(scene, sunDir) {
   const starField = new THREE.Points(starGeo, starMat);
   scene.add(starField);
 
-  // Pearlescent Full Moon + Soft Atmospheric Moon Halo visible in Cyber-Night Mode
+  // Cratered Pearlescent Full Moon + Soft Atmospheric Moon Halo visible in Cyber-Night Mode
+  const lunarTex = canvasTex(128, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#eef2ff';
+    ctx.fillRect(0, 0, w, h);
+    const mr = rng(404);
+    for (let i = 0; i < 18; i++) {
+      const cx = mr() * w;
+      const cy = 10 + mr() * (h - 20);
+      const cr = 4 + mr() * 11;
+      ctx.fillStyle = i < 6 ? 'rgba(148, 163, 184, 0.36)' : 'rgba(100, 116, 139, 0.22)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
   const moonMesh = new THREE.Group();
   const moonCore = new THREE.Mesh(
-    new THREE.SphereGeometry(8.5, 16, 12),
-    new THREE.MeshBasicMaterial({ color: '#eef2ff' }),
+    new THREE.SphereGeometry(8.8, 20, 14),
+    new THREE.MeshBasicMaterial({ map: lunarTex, color: '#f8fafc' }),
   );
   const moonHalo = new THREE.Mesh(
-    new THREE.SphereGeometry(13.5, 16, 12),
+    new THREE.SphereGeometry(14.2, 18, 12),
     new THREE.MeshBasicMaterial({
       color: '#93c5fd',
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.18,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }),
