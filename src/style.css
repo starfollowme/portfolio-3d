@@ -452,6 +452,7 @@ body.is-space-mode .space-only-dot {
 }
 
 .mm-sp-bh { left: 50%; top: 10%; background: #f97316; box-shadow: 0 0 8px #f97316; }
+.mm-sp-pyros { left: 47%; top: 22%; background: #fb923c; box-shadow: 0 0 7px #fb923c; }
 .mm-sp-mars { left: 31%; top: 31%; background: #ef4444; box-shadow: 0 0 6px #ef4444; }
 .mm-sp-sat { left: 68%; top: 32%; background: #fbbf24; box-shadow: 0 0 6px #fbbf24; }
 .mm-sp-neb { left: 26%; top: 58%; background: #22d3ee; box-shadow: 0 0 6px #22d3ee; }
@@ -3263,12 +3264,12 @@ body.is-photo-mode .hud-layer * {
     left: 10px;
   }
   .space-compass {
-    top: 94px;
-    left: auto;
-    right: 10px;
+    top: 146px;
+    left: 10px;
+    right: auto;
     transform: none;
-    padding: 5px 9px;
-    font-size: 9.5px;
+    padding: 5px 10px;
+    font-size: 10px;
   }
   .mob-left-stick {
     left: 12px;
