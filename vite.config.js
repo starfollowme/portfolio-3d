@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: './',
+  base: '/',
   build: {
     outDir: 'dist',
     assetsInlineLimit: 4096,
@@ -9,6 +9,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           three: ['three'],
+          supabase: ['@supabase/supabase-js'],
         },
       },
     },

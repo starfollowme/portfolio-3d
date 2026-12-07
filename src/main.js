@@ -555,7 +555,50 @@ function handleTriggerPad(pad) {
     world.launchRocket();
   } else if (pad.type === 'landEarth') {
     world.landOnEarth(false);
+  } else if (pad.type === 'solarSlingshot') {
+    world.triggerSolarSlingshot();
+    showAchievementToast(
+      '☀️',
+      lang === 'id' ? 'Slingshot Gravitasi Matahari!' : 'Solar Gravity-Assist Slingshot!',
+      lang === 'id' ? 'Hyper-Mach boost aktif melintasi Tata Surya!' : 'Hyper-Mach boost engaged across the Solar System!',
+    );
   }
+}
+
+const bootLoaderEl = document.getElementById('boot-loader');
+function dismissBootLoader() {
+  if (bootLoaderEl && !bootLoaderEl.classList.contains('is-done')) {
+    bootLoaderEl.classList.add('is-done');
+  }
+}
+
+const spaceRadarDots = new Map();
+document.querySelectorAll('[data-planet-dot]').forEach((el) => {
+  spaceRadarDots.set(el.dataset.planetDot, el);
+});
+const orbitSpeedBtn = document.getElementById('btn-orbit-speed');
+function syncOrbitSpeedLabel(spd) {
+  if (!orbitSpeedBtn) return;
+  const v = typeof spd === 'number' ? spd : world?.getOrbitSpeed?.() ?? 1;
+  orbitSpeedBtn.classList.toggle('is-fast', v > 1);
+  orbitSpeedBtn.classList.toggle('is-paused', v === 0);
+  if (v === 0) orbitSpeedBtn.textContent = lang === 'id' ? '⏸ Orbit' : '⏸ Paused';
+  else if (v > 1) orbitSpeedBtn.textContent = `⏩ ${v}×`;
+  else orbitSpeedBtn.textContent = '⏱ 1×';
+}
+orbitSpeedBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  ensureAudio();
+  const next = world.cycleOrbitSpeed();
+  syncOrbitSpeedLabel(next);
+  playSfx('padEnter');
+});
+
+const isAdminDeepLink = params.has('admin') || location.pathname.replace(/\/+$/, '').endsWith('/admin');
+if (isAdminDeepLink) {
+  // Show Admin modal immediately on /admin so user doesn't wait for 3D scene compilation!
+  dismissBootLoader();
+  adminModal.hidden = false;
 }
 
 // =========================================================================
@@ -567,13 +610,19 @@ let lastHudPct = -1;
 let lastHudZoneTxt = '';
 let lastMmX = -999;
 let lastMmZ = -999;
+let lastOrbitSpeedVal = -1;
 
 const worldCanvas = document.getElementById('world-gl');
 world = createMiniWorld(worldCanvas, {
   featuredProjects: FEATURED_PROJECTS,
   memeGallery: MEME_GALLERY,
   reducedMotion: REDUCED,
-  onTelemetry({ kmh, boosting, zone, island, altitude, asteroids, compass, x, z, heading }) {
+  onReady: dismissBootLoader,
+  onTelemetry({ kmh, boosting, zone, island, altitude, asteroids, compass, planets, radarSpan, orbitSpeed, x, z, heading }) {
+    if (zone === 'space' && typeof orbitSpeed === 'number' && orbitSpeed !== lastOrbitSpeedVal) {
+      lastOrbitSpeedVal = orbitSpeed;
+      syncOrbitSpeedLabel(orbitSpeed);
+    }
     const pct = Math.min(100, Math.round((kmh / (zone === 'space' ? 380 : boosting ? 118 : 82)) * 100));
     activeZoneKey = zone;
     const altStr = typeof altitude === 'number' ? ` · ALT ${altitude >= 0 ? '+' : ''}${altitude}m` : '';
@@ -644,17 +693,27 @@ world = createMiniWorld(worldCanvas, {
       else renderAchievementsList();
     }
 
-    // GPU-composited translate3d Mini-Map Radar update (with live rotating Starfighter heading in Space!)
+    // GPU-composited translate3d Mini-Map Radar update (with live rotating Starfighter & Orbiting Planets around the Sun!)
     if (!isMobileUi && mmCar) {
-      const span = zone === 'space' ? 115 : zone === 'ocean' ? 168 : ISLAND_HALF;
-      const mx = Math.round(Math.max(4, Math.min(50, 24.5 + (x / span) * 24)));
-      const mz = Math.round(Math.max(4, Math.min(50, 24.5 + (z / span) * 24)));
+      const span = zone === 'space' ? (radarSpan || 232) : zone === 'ocean' ? 168 : ISLAND_HALF;
+      const mx = Math.round(Math.max(4, Math.min(50, 24.5 + (x / span) * 23)));
+      const mz = Math.round(Math.max(4, Math.min(50, 24.5 + (z / span) * 23)));
       const deg = zone === 'space' ? Math.round((-(heading || 0) * 180) / Math.PI) : 0;
       if (mx !== lastMmX || mz !== lastMmZ || zone === 'space') {
         lastMmX = mx;
         lastMmZ = mz;
         mmCar.style.transform =
           zone === 'space' ? `translate3d(${mx}px, ${mz}px, 0) rotate(${deg}deg)` : `translate3d(${mx}px, ${mz}px, 0)`;
+      }
+      if (zone === 'space' && planets) {
+        for (let i = 0; i < planets.length; i++) {
+          const pl = planets[i];
+          const dot = spaceRadarDots.get(pl.id);
+          if (!dot) continue;
+          const px = Math.max(4, Math.min(51, 27.5 + (pl.x / span) * 23));
+          const py = Math.max(4, Math.min(51, 27.5 + (pl.z / span) * 23));
+          dot.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        }
       }
     }
   },
@@ -765,8 +824,8 @@ world = createMiniWorld(worldCanvas, {
             ? 'Menyiapkan Landasan Roket & Cyber-Rover...'
             : 'Preparing Rocket Launchpad & Cyber-Rover...'
           : lang === 'id'
-            ? 'Memuat Galaksi 3D @starfollowme · 5 Planet & Sabuk Asteroid'
-            : 'Loading 3D Galaxy · 5 Cosmic Planets & Asteroid Belt';
+            ? 'Memuat Tata Surya 3D @starfollowme · Matahari, 6 Planet Mengorbit & Sabuk Asteroid'
+            : 'Loading 3D Solar System · Central Sun, 6 Orbiting Planets & Asteroid Belt';
       }
       if (warpBarFillEl) {
         warpBarFillEl.style.animation = 'none';
@@ -931,6 +990,30 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     unlockAudio();
     world.toggleSpace();
+    return;
+  }
+
+  if (e.code === 'KeyO' && spaceModeActive && !photoModeActive) {
+    e.preventDefault();
+    ensureAudio();
+    const next = world.cycleOrbitSpeed();
+    syncOrbitSpeedLabel(next);
+    playSfx('padEnter');
+    showAchievementToast(
+      next > 1 ? '⏩' : next === 0 ? '⏸' : '⏱',
+      next > 1
+        ? lang === 'id'
+          ? `Orbit Time-Lapse (${next}×)`
+          : `Orbit Time-Lapse (${next}×)`
+        : next === 0
+          ? lang === 'id'
+            ? 'Orbit Planet Dijeda'
+            : 'Planetary Orbits Paused'
+          : lang === 'id'
+            ? 'Kecepatan Orbit Normal (1×)'
+            : 'Normal Orbital Speed (1×)',
+      lang === 'id' ? 'Tekan O atau klik tombol Orbit untuk mengubah' : 'Press O or click Orbit button to cycle speed',
+    );
     return;
   }
 
@@ -2093,9 +2176,10 @@ if (params.get('quick') === '1' || params.has('quick')) {
   openQuickDrawer();
 }
 
-if (params.has('admin') || location.pathname.replace(/\/+$/, '').endsWith('/admin')) {
+if (isAdminDeepLink) {
   openAdminModal();
 }
+syncOrbitSpeedLabel(1);
 
 window.__app = {
   world,

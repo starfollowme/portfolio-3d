@@ -26,10 +26,22 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
-    rel="stylesheet" />
+    rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript>
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet" />
+  </noscript>
 </head>
 
 <body>
+  <!-- Lightweight Instant Boot Splash (fades automatically on first 3D frame or /admin) -->
+  <div id="boot-loader" class="boot-loader" role="status" aria-live="polite">
+    <div class="boot-pill">
+      <span class="boot-spinner" aria-hidden="true"></span>
+      <span>Memuat Dunia 3D @starfollowme...</span>
+    </div>
+  </div>
   <!-- Full-Viewport Interactive 3D Island Playground Canvas -->
   <canvas id="world-gl" class="world-canvas" aria-label="Drivable 3D Mini-World Portfolio Playground"></canvas>
 
@@ -57,8 +69,8 @@
   <div id="space-warp-overlay" class="space-warp-overlay" hidden role="status" aria-live="polite">
     <div class="warp-card">
       <div class="warp-emblem" id="warp-emblem" aria-hidden="true">🚀</div>
-      <strong class="warp-title" id="warp-title">MEMASUKI ORBIT LUAR ANGKASA...</strong>
-      <p class="warp-sub" id="warp-sub">Memuat Galaksi 3D @starfollowme · 5 Planet &amp; Sabuk Asteroid</p>
+      <strong class="warp-title" id="warp-title">MEMASUKI TATA SURYA 3D...</strong>
+      <p class="warp-sub" id="warp-sub">Memuat Tata Surya 3D @starfollowme · Matahari, 6 Planet Mengorbit &amp; Sabuk Asteroid</p>
       <div class="warp-bar"><div class="warp-bar-fill" id="warp-bar-fill"></div></div>
     </div>
   </div>
@@ -130,21 +142,25 @@
           <span class="zone-dot" style="--dot:#06b6d4"></span>
           <span data-i18n="warpBoat">⛵ Perahu</span>
         </button>
-        <button type="button" class="warp-pill space-only-pill" data-space-fly="saturn">
-          <span class="zone-dot" style="--dot:#fbbf24"></span>
-          <span>🪐 Saturnus</span>
+        <button type="button" class="warp-pill space-only-pill" data-space-fly="sun">
+          <span class="zone-dot" style="--dot:#fde047"></span>
+          <span>☀️ Matahari</span>
         </button>
-        <button type="button" class="warp-pill space-only-pill" data-space-fly="mars">
-          <span class="zone-dot" style="--dot:#ef4444"></span>
-          <span>🔴 Mars</span>
+        <button type="button" class="warp-pill space-only-pill" data-space-fly="pyros">
+          <span class="zone-dot" style="--dot:#fb923c"></span>
+          <span>🌋 Pyros</span>
         </button>
         <button type="button" class="warp-pill space-only-pill" data-space-fly="station">
           <span class="zone-dot" style="--dot:#38bdf8"></span>
           <span>🛰 Stasiun</span>
         </button>
-        <button type="button" class="warp-pill space-only-pill" data-space-fly="pyros">
-          <span class="zone-dot" style="--dot:#fb923c"></span>
-          <span>🌋 Pyros</span>
+        <button type="button" class="warp-pill space-only-pill" data-space-fly="mars">
+          <span class="zone-dot" style="--dot:#ef4444"></span>
+          <span>🔴 Mars</span>
+        </button>
+        <button type="button" class="warp-pill space-only-pill" data-space-fly="saturn">
+          <span class="zone-dot" style="--dot:#fbbf24"></span>
+          <span>🪐 Saturnus</span>
         </button>
         <button type="button" class="warp-pill space-only-pill" data-space-fly="nebula-snbt">
           <span class="zone-dot" style="--dot:#22d3ee"></span>
@@ -300,11 +316,13 @@
       </div>
     </section>
 
-    <!-- Live Outer Space Planet Distance Compass + Asteroid Score (Visible ONLY in Space!) -->
+    <!-- Live Outer Space Planet Distance Compass + Asteroid Score + Orbit Speed (Visible ONLY in Space!) -->
     <div id="space-compass" class="space-compass space-only-pill" aria-live="polite">
-      <span id="compass-target">🪐 Saturnus · 48m ▲</span>
+      <span id="compass-target">☀️ Matahari · 80m</span>
       <span class="compass-sep" aria-hidden="true">·</span>
       <span id="compass-score" class="compass-score">💥 0</span>
+      <span class="compass-sep" aria-hidden="true">·</span>
+      <button id="btn-orbit-speed" class="orbit-speed-btn" type="button" title="Ubah kecepatan orbit planet (Tombol O)">⏱ Orbit 1×</button>
     </div>
 
     <!-- Subtle Holographic Laser Aim Reticle (Visible ONLY in Space!) -->
@@ -333,13 +351,14 @@
           <span class="mm-dot mm-w earth-only-dot" title="About"></span>
           <span class="mm-dot mm-sw earth-only-dot" title="24 Repos"></span>
           <span class="mm-dot mm-se earth-only-dot" title="Contact"></span>
-          <span class="mm-dot mm-sp-bh space-only-dot" title="Black Hole Gargantua"></span>
-          <span class="mm-dot mm-sp-pyros space-only-dot" title="Planet Pyros · 8 Proyek"></span>
-          <span class="mm-dot mm-sp-mars space-only-dot" title="Mars 24 Repo"></span>
-          <span class="mm-dot mm-sp-sat space-only-dot" title="Saturnus Tech Stack"></span>
-          <span class="mm-dot mm-sp-neb space-only-dot" title="Planet Neptunus SNBT 3D"></span>
-          <span class="mm-dot mm-sp-sta space-only-dot" title="Stasiun Orbit IRHAM-11"></span>
-          <span class="mm-dot mm-sp-earth space-only-dot" title="Planet Bumi (Pulau 3D)"></span>
+          <span class="mm-dot mm-sp-sun space-only-dot" title="Matahari (Pusat Tata Surya)"></span>
+          <span class="mm-dot mm-sp-bh space-only-dot" data-planet-dot="blackhole" title="Black Hole Gargantua"></span>
+          <span class="mm-dot mm-sp-pyros space-only-dot" data-planet-dot="pyros" title="Planet Pyros · 8 Proyek"></span>
+          <span class="mm-dot mm-sp-mars space-only-dot" data-planet-dot="mars" title="Mars 24 Repo"></span>
+          <span class="mm-dot mm-sp-sat space-only-dot" data-planet-dot="saturn" title="Saturnus Tech Stack"></span>
+          <span class="mm-dot mm-sp-neb space-only-dot" data-planet-dot="nebula-snbt" title="Planet Neptunus SNBT 3D"></span>
+          <span class="mm-dot mm-sp-sta space-only-dot" data-planet-dot="station" title="Stasiun Orbit IRHAM-11"></span>
+          <span class="mm-dot mm-sp-earth space-only-dot" data-planet-dot="earth" title="Planet Bumi (Pulau 3D)"></span>
           <span id="mm-car" class="mm-car"></span>
         </div>
 

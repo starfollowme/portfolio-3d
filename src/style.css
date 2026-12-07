@@ -63,6 +63,51 @@ a {
   text-decoration: none;
 }
 
+/* ---- Lightweight Instant Boot Splash (fades out on first 3D frame or /admin) ---- */
+.boot-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 42%, rgba(28, 37, 68, 0.86), rgba(9, 13, 26, 0.94));
+  pointer-events: none;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+.boot-loader.is-done {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.boot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(103, 232, 249, 0.34);
+  background: rgba(11, 16, 32, 0.88);
+  color: #e0f2fe;
+  font: 700 12.5px/1.1 var(--font-sans);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+.boot-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.26);
+  border-top-color: #38bdf8;
+  animation: bootSpin 0.72s linear infinite;
+}
+
+@keyframes bootSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 button,
 input,
 textarea {
@@ -319,9 +364,10 @@ textarea {
 /* ---- Centered Proximity Prompt Banner (RGB Glow Rim) ---- */
 .proximity-prompt {
   position: absolute;
-  left: 55%;
+  left: 50%;
   bottom: 24px;
   transform: translateX(-50%);
+  max-width: min(490px, calc(100vw - 860px));
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
@@ -334,6 +380,18 @@ textarea {
   color: var(--hud-ink);
   cursor: pointer;
   box-shadow: 0 16px 40px rgba(56, 189, 248, 0.34);
+}
+
+.prompt-copy {
+  min-width: 0;
+}
+
+.prompt-copy strong,
+.prompt-copy small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @keyframes promptPop {
@@ -451,13 +509,77 @@ body.is-space-mode .space-only-dot {
   display: block !important;
 }
 
-.mm-sp-bh { left: 50%; top: 10%; background: #f97316; box-shadow: 0 0 8px #f97316; }
-.mm-sp-pyros { left: 47%; top: 22%; background: #fb923c; box-shadow: 0 0 7px #fb923c; }
-.mm-sp-mars { left: 31%; top: 31%; background: #ef4444; box-shadow: 0 0 6px #ef4444; }
-.mm-sp-sat { left: 68%; top: 32%; background: #fbbf24; box-shadow: 0 0 6px #fbbf24; }
-.mm-sp-neb { left: 26%; top: 58%; background: #22d3ee; box-shadow: 0 0 6px #22d3ee; }
-.mm-sp-sta { left: 73%; top: 59%; background: #60a5fa; box-shadow: 0 0 6px #60a5fa; }
-.mm-sp-earth { left: 50%; top: 76%; background: #34d399; box-shadow: 0 0 8px #34d399; }
+.mm-sp-sun {
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(circle, #fffbeb 25%, #fbbf24 62%, #f97316 100%);
+  box-shadow: 0 0 10px #fde047, 0 0 16px rgba(249, 115, 22, 0.8);
+  z-index: 2;
+}
+.mm-sp-bh,
+.mm-sp-pyros,
+.mm-sp-mars,
+.mm-sp-sat,
+.mm-sp-neb,
+.mm-sp-sta,
+.mm-sp-earth {
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.mm-sp-bh { width: 6px; height: 6px; background: #f97316; box-shadow: 0 0 8px #f97316; }
+.mm-sp-pyros { width: 5px; height: 5px; background: #fb923c; box-shadow: 0 0 7px #fb923c; }
+.mm-sp-mars { width: 5px; height: 5px; background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+.mm-sp-sat { width: 6px; height: 6px; background: #fbbf24; box-shadow: 0 0 7px #fbbf24; }
+.mm-sp-neb { width: 5px; height: 5px; background: #22d3ee; box-shadow: 0 0 6px #22d3ee; }
+.mm-sp-sta { width: 4px; height: 4px; background: #93c5fd; box-shadow: 0 0 6px #38bdf8; }
+.mm-sp-earth { width: 6px; height: 6px; background: #34d399; box-shadow: 0 0 8px #34d399; }
+
+body.is-space-mode .minimap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%,
+      transparent 17%, rgba(251, 146, 60, 0.24) 18%, transparent 19.5%,
+      transparent 30%, rgba(52, 211, 153, 0.24) 31%, transparent 32.5%,
+      transparent 44%, rgba(239, 68, 68, 0.22) 45%, transparent 46.5%,
+      transparent 63%, rgba(251, 191, 36, 0.22) 64%, transparent 65.5%,
+      transparent 82%, rgba(34, 211, 238, 0.22) 83%, transparent 84.5%);
+  pointer-events: none;
+}
+
+.orbit-speed-btn {
+  pointer-events: auto;
+  border: 1px solid rgba(103, 232, 249, 0.42);
+  background: rgba(14, 165, 233, 0.16);
+  color: #bae6fd;
+  font: 700 10.5px/1 var(--font-mono);
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.orbit-speed-btn:hover {
+  background: rgba(56, 189, 248, 0.32);
+  color: #ffffff;
+}
+
+.orbit-speed-btn.is-fast {
+  border-color: rgba(251, 191, 36, 0.72);
+  background: rgba(245, 158, 11, 0.26);
+  color: #fef08a;
+}
+
+.orbit-speed-btn.is-paused {
+  border-color: rgba(192, 132, 252, 0.65);
+  background: rgba(139, 92, 246, 0.26);
+  color: #e9d5ff;
+}
 
 body.is-space-mode .mm-car {
   width: 0;
@@ -905,7 +1027,18 @@ body.is-space-mode .minimap {
   color: #a5f3fc;
 }
 
-/* ---- Strict Input-Platform Separation: Desktop Cockpit vs Mobile Dual-Thumb Gamepad ---- */
+/* ---- Strict Input-Platform Separation (BOTH Pre-JS CSS Media Default & Post-JS Body Toggle!) ---- */
+body:not(.is-mobile-ui) .hud-mobile-only {
+  display: none !important;
+}
+@media (max-width: 860px), (hover: none) and (pointer: coarse) {
+  body:not(.is-desktop-ui) .hud-desktop-only {
+    display: none !important;
+  }
+  body:not(.is-desktop-ui) .hud-mobile-only {
+    display: flex !important;
+  }
+}
 body.is-desktop-ui .hud-mobile-only {
   display: none !important;
 }
@@ -3267,9 +3400,15 @@ body.is-photo-mode .hud-layer * {
     top: 146px;
     left: 10px;
     right: auto;
+    max-width: calc(100vw - 20px);
     transform: none;
-    padding: 5px 10px;
+    padding: 4px 9px;
+    gap: 6px;
     font-size: 10px;
+  }
+  .orbit-speed-btn {
+    padding: 2px 6px;
+    font-size: 9.5px;
   }
   .mob-left-stick {
     left: 12px;
