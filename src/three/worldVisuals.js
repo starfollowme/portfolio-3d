@@ -1378,6 +1378,24 @@ function createLampHaloTexture() {
   });
 }
 
+// Soft bloom-like glow around a lamp bulb (white-hot core fading to warm amber)
+function createLampGlowTexture() {
+  return canvasTex(
+    64,
+    64,
+    (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255, 248, 222, 1)');
+      g.addColorStop(0.14, 'rgba(255, 222, 150, 0.78)');
+      g.addColorStop(0.42, 'rgba(255, 176, 84, 0.24)');
+      g.addColorStop(1, 'rgba(255, 150, 60, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    },
+    { aniso: 1 },
+  );
+}
+
 export function addStreetlampsAndFlora(scene, addStaticCollider, lowQuality = false) {
   const dummy = new THREE.Object3D();
   const colorTmp = new THREE.Color();
@@ -1447,6 +1465,26 @@ export function addStreetlampsAndFlora(scene, addStaticCollider, lowQuality = fa
     m.instanceMatrix.needsUpdate = true;
     scene.add(m);
   });
+
+  // Glowing bulbs at Dusk/Night: camera-facing soft sprites, all lamps in 1 draw call
+  const glowPos = new Float32Array(lampCoords.length * 3);
+  lampCoords.forEach(([lx, lz], i) => glowPos.set([lx + 0.45, 2.92, lz], i * 3));
+  const glowGeo = new THREE.BufferGeometry();
+  glowGeo.setAttribute('position', new THREE.BufferAttribute(glowPos, 3));
+  const lampGlow = new THREE.Points(
+    glowGeo,
+    new THREE.PointsMaterial({
+      map: createLampGlowTexture(),
+      color: new THREE.Color(1.8, 1.72, 1.6),
+      size: 3.2,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  lampGlow.visible = false;
+  scene.add(lampGlow);
 
   // ---- Seasonal Flowering Meadow Bushes (InstancedMesh, recolorable on season change!)
   const bushCoords = [
@@ -1603,5 +1641,5 @@ export function addStreetlampsAndFlora(scene, addStaticCollider, lowQuality = fa
   scene.add(motes);
 
   // 3 puffs + 4 blooms per bush, in bushCoords order: [x, z, scale]
-  return { motes, moteMat, applyBushSeason, lampHaloInst, bushPuffInst: puffInst, bushBloomInst: bloomInst, bushCoords, lampCoords };
+  return { motes, moteMat, applyBushSeason, lampHaloInst, lampGlow, bushPuffInst: puffInst, bushBloomInst: bloomInst, bushCoords, lampCoords };
 }

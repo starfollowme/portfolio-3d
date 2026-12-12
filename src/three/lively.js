@@ -2,6 +2,7 @@
 // - Stylized shading for every lit model: soft sky rim light + cool contact occlusion near the ground
 // - Soft contact shadows pooled around everything standing on the ground (baked once at startup)
 // - Slow cloud shadows drifting across the island & sea, and gentle colour patches in the lawn
+// - Warm streetlamp light pooled on the ground & everything standing near a lamp at dusk / night
 // - GPU wind for all plants (trees, palms, bushes, grass, flowers) + per-instance "shake" when bumped
 // - Meadow grass tufts & wildflower patches that follow the 4 seasons
 // - Butterflies by day, fireflies by night
@@ -37,12 +38,15 @@ export const LIFE = {
   // Lawn colour patches: lush shade (A) <-> sun-kissed (B) multipliers, per season
   groundA: { value: new THREE.Color(0.84, 0.94, 0.86) },
   groundB: { value: new THREE.Color(1.1, 1.06, 0.88) },
+  // Warm streetlamp light baked next to the contact shadows (aoMap .g): strength per time of day
+  lamp: { value: 0 },
+  lampColor: { value: new THREE.Color('#ffb15c') },
 };
 
 const LOOKS = {
-  day: { rim: '#fff3d6', rimStrength: 0.24, ao: '#56688c', aoStrength: 0.3, cloud: 0.58, groundAo: 0.55 },
-  sunset: { rim: '#ffc995', rimStrength: 0.3, ao: '#5e4a7c', aoStrength: 0.34, cloud: 0.5, groundAo: 0.6 },
-  night: { rim: '#7f9dff', rimStrength: 0.32, ao: '#1b1d45', aoStrength: 0.38, cloud: 0, groundAo: 0.45 },
+  day: { rim: '#fff3d6', rimStrength: 0.24, ao: '#56688c', aoStrength: 0.3, cloud: 0.58, groundAo: 0.55, lamp: 0 },
+  sunset: { rim: '#ffc995', rimStrength: 0.3, ao: '#5e4a7c', aoStrength: 0.34, cloud: 0.5, groundAo: 0.6, lamp: 0.3 },
+  night: { rim: '#7f9dff', rimStrength: 0.32, ao: '#1b1d45', aoStrength: 0.38, cloud: 0, groundAo: 0.45, lamp: 1.3 },
 };
 
 export function setLifeLook(timeKey, { clouds = true } = {}) {
@@ -53,6 +57,7 @@ export function setLifeLook(timeKey, { clouds = true } = {}) {
   LIFE.aoStrength.value = l.aoStrength;
   LIFE.cloud.value = clouds ? l.cloud : 0;
   LIFE.groundAo.value = l.groundAo;
+  LIFE.lamp.value = l.lamp;
 }
 
 const GROUND_TINTS = {
@@ -152,11 +157,13 @@ function createLifeNoiseTexture(size = 128) {
 }
 
 /**
- * Soft contact shadows on the ground around everything standing on the island.
- * Stamp footprints in world metres (x/z), then bake() blurs them once into LIFE.aoMap.
+ * Soft contact shadows on the ground around everything standing on the island, plus the warm
+ * light pools of the streetlamps. Stamp them in world metres (x/z), then bake() blurs both once
+ * into LIFE.aoMap (R = contact shadow, G = lamp light).
  */
 export function createGroundAo({ size = 256, half = 64 } = {}) {
   const grid = new Float32Array(size * size);
+  const light = new Float32Array(size * size);
   const cell = (half * 2) / size;
   const span = (a, b) => [Math.max(0, Math.floor((a + half) / cell)), Math.min(size - 1, Math.floor((b + half) / cell))];
   const put = (i, j, v) => {
@@ -197,6 +204,20 @@ export function createGroundAo({ size = 256, half = 64 } = {}) {
     }
   }
 
+  // Warm light pool under a lamp head: smooth bell falloff, neighbouring lamps add up
+  function stampLight(x, z, r, v = 1) {
+    const [i0, i1] = span(x - r, x + r);
+    const [j0, j1] = span(z - r, z + r);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const dx = -half + (i + 0.5) * cell - x;
+        const dz = -half + (j + 0.5) * cell - z;
+        const d2 = (dx * dx + dz * dz) / (r * r);
+        if (d2 < 1) light[j * size + i] += v * (1 - d2) * (1 - d2);
+      }
+    }
+  }
+
   function bake(sigma = 0.8) {
     const s = sigma / cell;
     const r = Math.ceil(s * 3);
@@ -209,30 +230,33 @@ export function createGroundAo({ size = 256, half = 64 } = {}) {
     }
     for (let k = 0; k < w.length; k++) w[k] /= sum;
 
+    // Separable blur per channel. The outer ring stays 0, so anything sampled beyond the island
+    // edge gets neither a contact shadow nor lamp light.
     const tmp = new Float32Array(size * size);
-    for (let j = 0; j < size; j++) {
-      for (let i = 0; i < size; i++) {
-        let acc = 0;
-        for (let k = -r; k <= r; k++) {
-          const ii = i + k;
-          if (ii >= 0 && ii < size) acc += grid[j * size + ii] * w[k + r];
+    const out = new Uint8Array(size * size * 2);
+    [grid, light].forEach((src, ch) => {
+      for (let j = 0; j < size; j++) {
+        for (let i = 0; i < size; i++) {
+          let acc = 0;
+          for (let k = -r; k <= r; k++) {
+            const ii = i + k;
+            if (ii >= 0 && ii < size) acc += src[j * size + ii] * w[k + r];
+          }
+          tmp[j * size + i] = acc;
         }
-        tmp[j * size + i] = acc;
       }
-    }
-    const out = new Uint8Array(size * size);
-    for (let j = 1; j < size - 1; j++) {
-      for (let i = 1; i < size - 1; i++) {
-        let acc = 0;
-        for (let k = -r; k <= r; k++) {
-          const jj = j + k;
-          if (jj >= 0 && jj < size) acc += tmp[jj * size + i] * w[k + r];
+      for (let j = 1; j < size - 1; j++) {
+        for (let i = 1; i < size - 1; i++) {
+          let acc = 0;
+          for (let k = -r; k <= r; k++) {
+            const jj = j + k;
+            if (jj >= 0 && jj < size) acc += tmp[jj * size + i] * w[k + r];
+          }
+          out[(j * size + i) * 2 + ch] = Math.round(Math.min(1, acc) * 255);
         }
-        out[j * size + i] = Math.round(Math.min(1, acc) * 255);
       }
-    }
-    // (the outer ring stays 0, so anything sampled beyond the island edge gets no contact shadow)
-    const tex = new THREE.DataTexture(out, size, size, THREE.RedFormat, THREE.UnsignedByteType);
+    });
+    const tex = new THREE.DataTexture(out, size, size, THREE.RGFormat, THREE.UnsignedByteType);
     tex.magFilter = THREE.LinearFilter;
     tex.minFilter = THREE.LinearFilter;
     tex.generateMipmaps = false;
@@ -244,7 +268,7 @@ export function createGroundAo({ size = 256, half = 64 } = {}) {
     return tex;
   }
 
-  return { stampBox, stampDisk, stampWhere, bake };
+  return { stampBox, stampDisk, stampWhere, stampLight, bake };
 }
 
 // =========================================================================
@@ -311,12 +335,18 @@ uniform float uLifeAoScale;
 uniform vec2 uLifeSunXZ;
 uniform sampler2D uLifeNoise;
 uniform sampler2D uLifeAoMap;
+uniform float uLifeLamp;
+uniform vec3 uLifeLampColor;
 float lifeCloudShadow(vec3 wp) {
   vec2 lifeCp = wp.xz - wp.y * uLifeSunXZ - uLifeTime * vec2(1.1, 0.62);
   return smoothstep(0.5, 0.76, texture2D(uLifeNoise, lifeCp * 0.0112).r) * uLifeCloud;
 }
-float lifeGroundAoAt(vec3 wp) {
-  return min(1.0, texture2D(uLifeAoMap, wp.xz * uLifeAoScale + 0.5).r * 1.6) * uLifeGroundAo;
+// .r = baked contact shadow, .g = streetlamp light pool
+vec2 lifeGroundMap(vec3 wp) {
+  return texture2D(uLifeAoMap, wp.xz * uLifeAoScale + 0.5).rg;
+}
+float lifeGroundAo(vec2 gm) {
+  return min(1.0, gm.r * 1.6) * uLifeGroundAo;
 }
 `;
 
@@ -330,8 +360,11 @@ const FRAG_SHADE = /* glsl */ `
   lifeAo = lifeAo * lifeAo * (3.0 - 2.0 * lifeAo);
   float lifeAoW = uLifeAoStrength * uLifeAoMul * (1.0 - lifeAo) * (1.0 - smoothstep(0.45, 0.92, lifeUp));
   // Floors & lawns near the ground also pick up the contact shadows of whatever stands around them
-  lifeAoW += lifeGroundAoAt(vLifeW) * uLifeAoMul * smoothstep(0.55, 0.9, lifeUp) * (1.0 - smoothstep(0.1, 0.45, vLifeW.y));
+  vec2 lifeGm = lifeGroundMap(vLifeW);
+  lifeAoW += lifeGroundAo(lifeGm) * uLifeAoMul * smoothstep(0.55, 0.9, lifeUp) * (1.0 - smoothstep(0.1, 0.45, vLifeW.y));
   outgoingLight *= mix(vec3(1.0), uLifeAoColor, min(lifeAoW, 0.85));
+  // Warm streetlamp light on grass, benches, villagers & the rover passing by (fades out above the lamp heads)
+  outgoingLight += diffuseColor.rgb * uLifeLampColor * (lifeGm.g * uLifeLamp * (1.0 - smoothstep(1.6, 3.8, vLifeW.y)));
   // Soft sky rim on silhouettes (side-facing surfaces only, so flat tops never haze over)
   float lifeFr = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
   float lifeSide = (1.0 - smoothstep(0.5, 0.95, lifeUp)) * smoothstep(-0.95, -0.2, lifeUp);
@@ -344,7 +377,9 @@ const FRAG_SHADE = /* glsl */ `
 const FRAG_GROUND = /* glsl */ `
 {
   outgoingLight -= (reflectedLight.directDiffuse + reflectedLight.directSpecular) * lifeCloudShadow(vLifeW);
-  outgoingLight *= mix(vec3(1.0), uLifeAoColor, lifeGroundAoAt(vLifeW));
+  vec2 lifeGm = lifeGroundMap(vLifeW);
+  outgoingLight *= mix(vec3(1.0), uLifeAoColor, lifeGroundAo(lifeGm));
+  outgoingLight += diffuseColor.rgb * uLifeLampColor * (lifeGm.g * uLifeLamp);
 }
 `;
 
@@ -357,6 +392,24 @@ const GROUND_VAR = /* glsl */ `
 }
 `;
 
+// Crisp world-space paving slabs for the big courtyards: thin anti-aliased seams + a slightly different
+// tone per slab, faded out with distance so nothing shimmers. Painted borders (saturated) stay clean.
+const GROUND_PAVING = /* glsl */ `
+{
+  vec2 lifeP = vLifeW.xz / 1.5;
+  vec2 lifeCell = floor(lifeP);
+  vec2 lifeFw = fwidth(lifeP);
+  vec2 lifeEdge = min(fract(lifeP), 1.0 - fract(lifeP));
+  vec2 lifeIn = smoothstep(vec2(0.014) - lifeFw, vec2(0.014) + lifeFw, lifeEdge);
+  float lifeSeam = 1.0 - lifeIn.x * lifeIn.y;
+  float lifeRnd = fract(sin(dot(lifeCell, vec2(12.9898, 78.233))) * 43758.5453);
+  float lifeHi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+  float lifeSat = (lifeHi - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))) / max(lifeHi, 0.001);
+  float lifeK = (1.0 - smoothstep(0.05, 0.2, max(lifeFw.x, lifeFw.y))) * (1.0 - smoothstep(0.45, 0.6, lifeSat));
+  diffuseColor.rgb *= 1.0 + lifeK * ((lifeRnd - 0.5) * 0.08 - lifeSeam * 0.17);
+}
+`;
+
 function surfaceUniforms() {
   return {
     uLifeTime: LIFE.time,
@@ -366,6 +419,8 @@ function surfaceUniforms() {
     uLifeSunXZ: LIFE.sunXZ,
     uLifeNoise: LIFE.noise,
     uLifeAoMap: LIFE.aoMap,
+    uLifeLamp: LIFE.lamp,
+    uLifeLampColor: LIFE.lampColor,
   };
 }
 
@@ -477,15 +532,17 @@ export function enlivenMaterial(mat, opts = {}) {
 }
 
 /**
- * Light patch for the big flat surfaces (lawn, roads, courts, cliffs): cloud shadows + contact shadows.
+ * Light patch for the big flat surfaces (lawn, roads, courts, cliffs): cloud shadows + contact shadows
+ * + streetlamp light.
  * opts.variation adds soft lush / sun-kissed colour patches (the main lawn).
+ * opts.paving    lays crisp stone slabs in world space (the courtyards).
  */
-export function enlivenGround(mat, { variation = false } = {}) {
+export function enlivenGround(mat, { variation = false, paving = false } = {}) {
   if (!mat || patchedMats.has(mat)) return mat;
   if (!(mat.isMeshLambertMaterial || mat.isMeshStandardMaterial || mat.isMeshPhongMaterial)) return mat;
   patchedMats.add(mat);
   mat.userData.life = { ground: true };
-  const key = `life|ground${variation ? 'V' : ''}`;
+  const key = `life|ground${variation ? 'V' : ''}${paving ? 'P' : ''}`;
 
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, surfaceUniforms(), {
@@ -501,6 +558,7 @@ export function enlivenGround(mat, { variation = false } = {}) {
     if (variation) fPars += 'uniform vec3 uLifeGroundA;\nuniform vec3 uLifeGroundB;\n';
     let fs = shader.fragmentShader.replace('#include <common>', `#include <common>\n${fPars}`);
     if (variation) fs = fs.replace('#include <map_fragment>', `#include <map_fragment>\n${GROUND_VAR}`);
+    if (paving) fs = fs.replace('#include <map_fragment>', `#include <map_fragment>\n${GROUND_PAVING}`);
     shader.fragmentShader = fs.replace('#include <opaque_fragment>', `${FRAG_GROUND}\n#include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => key;

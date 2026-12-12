@@ -699,6 +699,8 @@ export function createMiniWorld(
     moteMat,
     applyBushSeason,
     lampHaloInst,
+    lampGlow,
+    lampCoords,
     bushPuffInst,
     bushBloomInst,
     bushCoords,
@@ -4745,6 +4747,8 @@ export function createMiniWorld(
 
     lampHaloInst.visible = tp.isNight || key === 'sunset';
     lampHaloInst.material.opacity = tp.isNight ? 0.88 : 0.28;
+    lampGlow.visible = tp.isNight || key === 'sunset';
+    lampGlow.material.opacity = tp.isNight ? 0.95 : 0.4;
     if (lighthouseBeamPivot && lighthouseBeamMat) {
       lighthouseBeamPivot.visible = tp.isNight || key === 'sunset';
       lighthouseBeamMat.opacity = tp.isNight ? 0.44 : 0.18;
@@ -7037,11 +7041,15 @@ export function createMiniWorld(
     // benches... were stamped by the meadow mask), baked into one small texture
     treeSpots.forEach(([x, z, sc]) => groundAo.stampDisk(x, z, 1.35 * sc, 0.55));
     palmSpots.forEach(([x, z, sc]) => groundAo.stampDisk(x, z, 0.6 * sc, 0.7));
+    // ...plus the warm light pools under every streetlamp head & the villa porch lantern
+    lampCoords.forEach(([x, z]) => groundAo.stampLight(x + 0.45, z, 4.6, 1));
+    const porchAt = porchLamp.getWorldPosition(new THREE.Vector3());
+    groundAo.stampLight(porchAt.x, porchAt.z, 3.2, 0.75);
     groundAo.bake(1.1);
 
     // Lawn, roads, courts & cliffs keep their flat look but catch cloud & contact shadows too
     enlivenGround(groundMat, { variation: true });
-    flatMats.forEach((m) => enlivenGround(m));
+    flatMats.forEach((m) => enlivenGround(m, { paving: m === courtMat }));
     // ...and so does the sea
     oceanMat.uniforms.uCloudTex.value = LIFE.noise.value;
     oceanMat.uniforms.uCloudAmt = LIFE.cloud;
