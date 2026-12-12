@@ -639,6 +639,9 @@ export function createCrystalOceanMaterial(islandHalf, lowQuality = false) {
       uSkyTint: { value: new THREE.Color('#fde6c4') },
       uHorizon: { value: new THREE.Color('#f4c49c') },
       uBright: { value: 1.0 },
+      // Drifting cloud shadows, shared with the island (wired up by the living-world layer)
+      uCloudTex: { value: null },
+      uCloudAmt: { value: 0 },
       uIslets: {
         value: [
           new THREE.Vector4(68.5, -34.0, 6.2, 0),
@@ -683,6 +686,8 @@ export function createCrystalOceanMaterial(islandHalf, lowQuality = false) {
       uniform vec3 uHorizon;
       uniform float uBright;
       uniform vec4 uIslets[8];
+      uniform sampler2D uCloudTex;
+      uniform float uCloudAmt;
 
       void main() {
         vec2 p = vWorldPos.xz;
@@ -722,10 +727,11 @@ export function createCrystalOceanMaterial(islandHalf, lowQuality = false) {
           col += vec3(0.45, 0.88, 0.92) * caustics * 0.25 * causticFade * (0.55 + uBright * 0.45);
         }
 
-        vec2 slope = (s1.ba + s2.ba - 1.0) * 0.22;
-        vec3 N = normalize(vNormal + vec3(slope.x, 0.0, slope.y));
         vec3 camDelta = cameraPosition - vWorldPos;
         float camDist = length(camDelta);
+        // Calm the ripples far away so the open sea doesn't shimmer into noisy streaks
+        vec2 slope = (s1.ba + s2.ba - 1.0) * 0.22 * (1.0 - 0.6 * smoothstep(30.0, 120.0, camDist));
+        vec3 N = normalize(vNormal + vec3(slope.x, 0.0, slope.y));
         vec3 V = camDelta / max(camDist, 0.001);
         vec3 H = normalize(uSunDir + V);
 
@@ -751,6 +757,11 @@ export function createCrystalOceanMaterial(islandHalf, lowQuality = false) {
           float foamMask = clamp(foamInner * 0.78 + foamEdge * (0.45 + 0.55 * foamTex) + foamOuter * foamTex * 0.48, 0.0, 0.92);
           vec3 foamColor = mix(vec3(0.55, 0.72, 0.95), vec3(0.99, 0.98, 0.96), clamp(uBright, 0.35, 1.0));
           col = mix(col, foamColor, foamMask);
+        }
+
+        if (uCloudAmt > 0.001) {
+          float cloudSh = smoothstep(0.5, 0.76, texture2D(uCloudTex, (p - uTime * vec2(1.1, 0.62)) * 0.0112).r);
+          col *= 1.0 - cloudSh * uCloudAmt * 0.55;
         }
 
         float fogFactor = smoothstep(135.0, 295.0, camDist);
@@ -908,13 +919,81 @@ export function createDynamicSkySystem(scene, sunDir) {
   return { skyDome, skyUniforms, starMat, starField, moonMesh };
 }
 
-export function addDriftingClouds(scene) {
-  const puffGeo = new THREE.IcosahedronGeometry(1, 1);
-  const cloudMat = new THREE.MeshLambertMaterial({
-    color: '#fffbf5',
-    emissive: '#ffedd5',
-    emissiveIntensity: 0.22,
+// Soft painterly cumulus: sunlit crowns, tinted bellies, warm glow on the sun side & a bright rim
+const CLOUD_LOOKS = {
+  day: { top: '#ffffff', base: '#bccde6', sun: '#fff2d6', rim: '#ffffff', glow: 0.3, rimAmt: 0.24, bright: 1.5 },
+  sunset: { top: '#fff1de', base: '#dc9ea6', sun: '#ffc78c', rim: '#ffe1c0', glow: 0.45, rimAmt: 0.32, bright: 1.45 },
+  night: { top: '#454b8c', base: '#1c1f47', sun: '#000000', rim: '#8291ec', glow: 0, rimAmt: 0.3, bright: 0.85 },
+};
+
+export function addDriftingClouds(scene, sunDir = new THREE.Vector3(24, 34, 18), lowQuality = false) {
+  // Round puff with a flattened belly, so every cloud sits on one flat base like real cumulus
+  const puffGeo = new THREE.IcosahedronGeometry(1, lowQuality ? 1 : 2);
+  const pos = puffGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) < 0) pos.setY(i, pos.getY(i) * 0.42);
+  }
+  pos.needsUpdate = true; // (normals stay round, which keeps the shading soft)
+
+  const cloudMat = new THREE.ShaderMaterial({
+    fog: true,
+    uniforms: THREE.UniformsUtils.merge([
+      THREE.UniformsLib.fog,
+      {
+        uTop: { value: new THREE.Color() },
+        uBase: { value: new THREE.Color() },
+        uSunTint: { value: new THREE.Color() },
+        uRim: { value: new THREE.Color() },
+        uGlow: { value: 0 },
+        uRimAmt: { value: 0 },
+        uBright: { value: 1 },
+        uSunDir: { value: sunDir.clone().normalize() },
+      },
+    ]),
+    vertexShader: `
+      varying vec3 vN;
+      varying vec3 vView;
+      #include <fog_pars_vertex>
+      void main() {
+        mat4 m = modelMatrix;
+        #ifdef USE_INSTANCING
+          m = modelMatrix * instanceMatrix;
+        #endif
+        vN = transpose(inverse(mat3(m))) * normal;
+        vec4 wp = m * vec4(position, 1.0);
+        vView = cameraPosition - wp.xyz;
+        vec4 mvPosition = viewMatrix * wp;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uTop;
+      uniform vec3 uBase;
+      uniform vec3 uSunTint;
+      uniform vec3 uRim;
+      uniform float uGlow;
+      uniform float uRimAmt;
+      uniform float uBright;
+      uniform vec3 uSunDir;
+      varying vec3 vN;
+      varying vec3 vView;
+      #include <fog_pars_fragment>
+      void main() {
+        vec3 n = normalize(vN);
+        vec3 col = mix(uBase, uTop, smoothstep(-0.6, 0.8, n.y)) * uBright;
+        float sun = max(dot(n, uSunDir), 0.0);
+        col += uSunTint * (sun * sun * uGlow);
+        float rim = 1.0 - max(dot(n, normalize(vView)), 0.0);
+        col += uRim * (rim * rim * rim * uRimAmt);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }
+    `,
   });
+
   const rand = rng(314);
   const transforms = [];
   const dummy = new THREE.Object3D();
@@ -928,16 +1007,28 @@ export function addDriftingClouds(scene) {
     const rotY = rand() * Math.PI * 2;
     const cosR = Math.cos(rotY);
     const sinR = Math.sin(rotY);
-    const puffs = 3 + Math.floor(rand() * 3);
+    const size = 0.85 + rand() * 0.5;
+    const len = 3 + Math.floor(rand() * 3);
 
-    for (let p = 0; p < puffs; p++) {
-      const lx = (p - puffs * 0.5) * 2.1;
-      const ly = (rand() - 0.5) * 0.6;
-      const lz = (rand() - 0.5) * 1.4;
-      const s = 1.6 + rand() * 1.9;
-      dummy.position.set(cx + lx * cosR - lz * sinR, cy + ly, cz + lx * sinR + lz * cosR);
-      dummy.rotation.set(0, rotY, 0);
-      dummy.scale.set(s * 1.35, s * 0.62, s * 0.95);
+    // A tall crown in the middle with shoulders tapering to both ends...
+    const puffs = [];
+    for (let p = 0; p < len; p++) {
+      const t = p / (len - 1) - 0.5;
+      const s = (2.1 + (1 - Math.abs(t) * 1.6) * 1.9) * size * (0.85 + rand() * 0.3);
+      puffs.push([t * len * 2.6 * size, s, (rand() - 0.5) * 1.6 * size]);
+    }
+    // ...plus a few smaller puffs filling out the front & back
+    const extra = 2 + Math.floor(rand() * 2);
+    for (let p = 0; p < extra; p++) {
+      const s = (1.5 + rand() * 1.2) * size;
+      puffs.push([(rand() - 0.5) * len * 2.2 * size, s, (rand() > 0.5 ? 1 : -1) * (1.6 + rand() * 0.8) * size]);
+    }
+
+    for (const [lx, s, lz] of puffs) {
+      const sy = s * 0.78;
+      dummy.position.set(cx + lx * cosR - lz * sinR, cy + 0.42 * sy, cz + lx * sinR + lz * cosR);
+      dummy.rotation.set(0, rotY + (rand() - 0.5) * 0.6, 0);
+      dummy.scale.set(s * 1.2, sy, s);
       dummy.updateMatrix();
       transforms.push(dummy.matrix.clone());
     }
@@ -951,7 +1042,21 @@ export function addDriftingClouds(scene) {
   const cloudRing = new THREE.Group();
   cloudRing.add(cloudMesh);
   scene.add(cloudRing);
-  return { cloudRing, cloudMat };
+
+  function setCloudLook(timeKey) {
+    const l = CLOUD_LOOKS[timeKey] || CLOUD_LOOKS.sunset;
+    const u = cloudMat.uniforms;
+    u.uTop.value.set(l.top);
+    u.uBase.value.set(l.base);
+    u.uSunTint.value.set(l.sun);
+    u.uRim.value.set(l.rim);
+    u.uGlow.value = l.glow;
+    u.uRimAmt.value = l.rimAmt;
+    u.uBright.value = l.bright;
+  }
+  setCloudLook('sunset');
+
+  return { cloudRing, cloudMat, setCloudLook };
 }
 
 // =========================================================================

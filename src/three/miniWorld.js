@@ -34,7 +34,10 @@ import { createRocketLaunchpad } from './rocketPad.js';
 import {
   LIFE,
   setLifeLook,
+  setLifeSeason,
   enlivenMaterial,
+  enlivenGround,
+  createGroundAo,
   addShakeAttribute,
   createShakeSystem,
   createMeadow,
@@ -554,9 +557,11 @@ export function createMiniWorld(
 
   // ---- Dynamic Day / Sunset / Cyber-Night Sky, Stars, Moon & Clouds
   const sunDirVec = new THREE.Vector3(24, 34, 18);
+  // Cloud shadows are projected along the sunlight so they also slide over walls & roofs
+  LIFE.sunXZ.value.set(sunDirVec.x / sunDirVec.y, sunDirVec.z / sunDirVec.y);
   const { skyDome, skyUniforms, starMat, starField, moonMesh } = createDynamicSkySystem(scene, sunDirVec);
   const moonBasePos = moonMesh.position.clone();
-  const { cloudRing, cloudMat } = addDriftingClouds(scene);
+  const { cloudRing, cloudMat, setCloudLook } = addDriftingClouds(scene, sunDirVec, isMobileGpu);
 
   const hemiLight = new THREE.HemisphereLight('#e0f2fe', '#946b46', 1.08);
   scene.add(hemiLight);
@@ -4696,6 +4701,7 @@ export function createMiniWorld(
     moteMat.uniforms.uMode.value = p.weatherMode;
     moteMat.uniforms.uColorA.value.set(p.weatherColorA);
     moteMat.uniforms.uColorB.value.set(p.weatherColorB);
+    setLifeSeason(key);
     if (life) life.meadow.setSeason(key);
     refreshLifeAmbience();
     if (paused) renderer.render(scene, camera);
@@ -4735,9 +4741,7 @@ export function createMiniWorld(
     oceanMat.uniforms.uHorizon.value.set(tp.fog);
     oceanMat.uniforms.uBright.value = tp.oceanMul;
 
-    cloudMat.color.set(tp.isNight ? '#312e81' : '#fffbf5');
-    cloudMat.emissive.set(tp.isNight ? '#1e1b4b' : '#ffedd5');
-    cloudMat.emissiveIntensity = tp.isNight ? 0.36 : 0.22;
+    setCloudLook(key);
 
     lampHaloInst.visible = tp.isNight || key === 'sunset';
     lampHaloInst.material.opacity = tp.isNight ? 0.88 : 0.28;
@@ -4755,7 +4759,7 @@ export function createMiniWorld(
     headlightMat.emissiveIntensity = tp.isNight ? 3.2 : 1.8;
     carRgbGlow.scale.setScalar(tp.isNight ? 1.34 : 1.0);
     boatGlow.scale.setScalar(tp.isNight ? 1.24 : 1.0);
-    setLifeLook(key);
+    setLifeLook(key, { clouds: !reducedMotion });
     refreshLifeAmbience();
     renderer.shadowMap.needsUpdate = true;
     if (paused) renderer.render(scene, camera);
@@ -6660,7 +6664,8 @@ export function createMiniWorld(
   // =========================================================================
 
   // Occupancy grid of everything standing on the island, so grass & flowers only grow on open lawn.
-  function buildMeadowMask() {
+  // (also stamps the footprint of everything standing on the island into the contact-shadow map)
+  function buildMeadowMask(groundAo = null) {
     const CELL = 0.5;
     const HALF = 50;
     const N = Math.ceil((HALF * 2) / CELL);
@@ -6709,6 +6714,7 @@ export function createMiniWorld(
     const instM = new THREE.Matrix4();
     const scl = new THREE.Vector3();
 
+    const aoBox = new THREE.Box3();
     const stamp = (geo, worldMatrix) => {
       if (!geo.boundingBox) geo.computeBoundingBox();
       wBox.copy(geo.boundingBox).applyMatrix4(worldMatrix);
@@ -6716,13 +6722,25 @@ export function createMiniWorld(
       const w = wBox.max.x - wBox.min.x;
       const d = wBox.max.z - wBox.min.z;
       if (w > 80 || d > 80) return;
+      // Anything standing on the ground (not flat paving) pools a soft contact shadow around its base
+      const tall = groundAo && wBox.max.y > 0.5 && wBox.min.y < 0.6;
       if (w * d < 9) {
         markRect(wBox.min.x - MARGIN, wBox.min.z - MARGIN, wBox.max.x + MARGIN, wBox.max.z + MARGIN);
+        if (tall) groundAo.stampBox(wBox.min.x, wBox.min.z, wBox.max.x, wBox.max.z);
         return;
+      }
+      inv.copy(worldMatrix).invert();
+      if (tall) {
+        aoBox.copy(geo.boundingBox);
+        groundAo.stampWhere(wBox.min.x, wBox.min.z, wBox.max.x, wBox.max.z, (x, z) => {
+          ray.origin.set(x, 30, z);
+          ray.direction.set(0, -1, 0);
+          ray.applyMatrix4(inv);
+          return ray.intersectsBox(aoBox);
+        });
       }
       // Big footprints (diagonal roads, courts, terraces): precise vertical ray vs. the oriented local box
       if (wBox.max.x + MARGIN < -HALF || wBox.max.z + MARGIN < -HALF || wBox.min.x - MARGIN > HALF || wBox.min.z - MARGIN > HALF) return;
-      inv.copy(worldMatrix).invert();
       scl.setFromMatrixScale(worldMatrix);
       lBox.copy(geo.boundingBox);
       lBox.min.x -= MARGIN / (scl.x || 1);
@@ -6784,7 +6802,7 @@ export function createMiniWorld(
     };
   }
 
-  function createLifeLayer(isFree) {
+  function createLifeLayer(isFree, groundAo) {
     const lowGpu = isMobileGpu;
 
     // ---- 1. Wind for every plant + bump wiggles on the ones the rover can brush past
@@ -7015,6 +7033,19 @@ export function createMiniWorld(
       }
     });
 
+    // ---- 7. Contact shadows: soft pools under tree canopies & palm bases (buildings, rocks, lamps,
+    // benches... were stamped by the meadow mask), baked into one small texture
+    treeSpots.forEach(([x, z, sc]) => groundAo.stampDisk(x, z, 1.35 * sc, 0.55));
+    palmSpots.forEach(([x, z, sc]) => groundAo.stampDisk(x, z, 0.6 * sc, 0.7));
+    groundAo.bake(1.1);
+
+    // Lawn, roads, courts & cliffs keep their flat look but catch cloud & contact shadows too
+    enlivenGround(groundMat, { variation: true });
+    flatMats.forEach((m) => enlivenGround(m));
+    // ...and so does the sea
+    oceanMat.uniforms.uCloudTex.value = LIFE.noise.value;
+    oceanMat.uniforms.uCloudAmt = LIFE.cloud;
+
     return {
       meadow,
       butterflies,
@@ -7217,9 +7248,10 @@ export function createMiniWorld(
   }
 
   // Meadow mask must be measured from the individual meshes (before they are merged into batches)
-  const meadowFree = buildMeadowMask();
+  const groundAo = createGroundAo();
+  const meadowFree = buildMeadowMask(groundAo);
   optimizeStaticWorld();
-  life = createLifeLayer(meadowFree);
+  life = createLifeLayer(meadowFree, groundAo);
 
   // Initialize default golden-hour lighting cleanly (after all state & scene objects are ready)
   setTimeOfDay('sunset');

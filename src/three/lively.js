@@ -1,11 +1,13 @@
 // Living-World layer for the mini island.
 // - Stylized shading for every lit model: soft sky rim light + cool contact occlusion near the ground
+// - Soft contact shadows pooled around everything standing on the ground (baked once at startup)
+// - Slow cloud shadows drifting across the island & sea, and gentle colour patches in the lawn
 // - GPU wind for all plants (trees, palms, bushes, grass, flowers) + per-instance "shake" when bumped
 // - Meadow grass tufts & wildflower patches that follow the 4 seasons
 // - Butterflies by day, fireflies by night
 // - Little villagers that walk, sit, fish, take selfies, wave at the rover and hop out of its way
 // - Cozy chimney smoke
-// Everything is instanced or animated on the GPU, so the whole layer adds only ~15 draw calls.
+// Everything is instanced or shader-driven, so the whole layer only adds a handful of draw calls.
 
 import * as THREE from 'three';
 import { canvasTex, rng } from './kit.js';
@@ -22,20 +24,227 @@ export const LIFE = {
   aoStrength: { value: 0.34 },
   // Rover position (x, y, z): grass & flowers bend away from it
   push: { value: new THREE.Vector3(9999, 99, 9999) },
+  // Tiling detail noise: R = drifting cloud shadows, G = lawn colour patches, B = fine breakup
+  noise: { value: createLifeNoiseTexture() },
+  // Baked contact shadows around everything standing on the island (see createGroundAo)
+  aoMap: { value: createBlankTexture() },
+  aoScale: { value: 1 / 128 },
+  groundAo: { value: 0.6 },
+  // Share of direct sunlight a passing cloud blocks (0 at night or with reduced motion)
+  cloud: { value: 0.5 },
+  // Sun direction xz / y: cloud shadows are projected along the sunlight, so they wrap over tall models
+  sunXZ: { value: new THREE.Vector2(0.7, 0.53) },
+  // Lawn colour patches: lush shade (A) <-> sun-kissed (B) multipliers, per season
+  groundA: { value: new THREE.Color(0.84, 0.94, 0.86) },
+  groundB: { value: new THREE.Color(1.1, 1.06, 0.88) },
 };
 
 const LOOKS = {
-  day: { rim: '#fff3d6', rimStrength: 0.24, ao: '#56688c', aoStrength: 0.3 },
-  sunset: { rim: '#ffc995', rimStrength: 0.3, ao: '#5e4a7c', aoStrength: 0.34 },
-  night: { rim: '#7f9dff', rimStrength: 0.32, ao: '#1b1d45', aoStrength: 0.38 },
+  day: { rim: '#fff3d6', rimStrength: 0.24, ao: '#56688c', aoStrength: 0.3, cloud: 0.58, groundAo: 0.55 },
+  sunset: { rim: '#ffc995', rimStrength: 0.3, ao: '#5e4a7c', aoStrength: 0.34, cloud: 0.5, groundAo: 0.6 },
+  night: { rim: '#7f9dff', rimStrength: 0.32, ao: '#1b1d45', aoStrength: 0.38, cloud: 0, groundAo: 0.45 },
 };
 
-export function setLifeLook(timeKey) {
+export function setLifeLook(timeKey, { clouds = true } = {}) {
   const l = LOOKS[timeKey] || LOOKS.sunset;
   LIFE.rimColor.value.set(l.rim);
   LIFE.rimStrength.value = l.rimStrength;
   LIFE.aoColor.value.set(l.ao);
   LIFE.aoStrength.value = l.aoStrength;
+  LIFE.cloud.value = clouds ? l.cloud : 0;
+  LIFE.groundAo.value = l.groundAo;
+}
+
+const GROUND_TINTS = {
+  summer: [
+    [0.84, 0.94, 0.86],
+    [1.1, 1.06, 0.88],
+  ],
+  spring: [
+    [0.88, 0.96, 0.9],
+    [1.08, 1.05, 0.93],
+  ],
+  autumn: [
+    [0.9, 0.86, 0.84],
+    [1.09, 1.03, 0.88],
+  ],
+  winter: [
+    [0.93, 0.96, 1.03],
+    [1.03, 1.03, 1.01],
+  ],
+};
+
+export function setLifeSeason(seasonKey) {
+  const [a, b] = GROUND_TINTS[seasonKey] || GROUND_TINTS.summer;
+  LIFE.groundA.value.setRGB(a[0], a[1], a[2]);
+  LIFE.groundB.value.setRGB(b[0], b[1], b[2]);
+}
+
+function createBlankTexture() {
+  const tex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// Seamlessly tiling value-noise FBM, one pattern per channel (normalised to the full 0..1 range)
+function createLifeNoiseTexture(size = 128) {
+  const channels = [
+    { seed: 911, base: 5, octaves: 4 },
+    { seed: 312, base: 4, octaves: 4 },
+    { seed: 57, base: 16, octaves: 3 },
+  ];
+  const data = new Uint8Array(size * size * 4);
+  channels.forEach((c, ci) => {
+    const rand = rng(c.seed);
+    const layers = [];
+    for (let o = 0; o < c.octaves; o++) {
+      const period = c.base << o;
+      const lattice = new Float32Array(period * period);
+      for (let k = 0; k < lattice.length; k++) lattice[k] = rand();
+      layers.push({ period, lattice, amp: 0.5 ** o });
+    }
+    const vals = new Float32Array(size * size);
+    let min = Infinity;
+    let max = -Infinity;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let v = 0;
+        let norm = 0;
+        for (const L of layers) {
+          const p = L.period;
+          const fx = (x / size) * p;
+          const fy = (y / size) * p;
+          const x0 = Math.floor(fx);
+          const y0 = Math.floor(fy);
+          const tx = fx - x0;
+          const ty = fy - y0;
+          const sx = tx * tx * (3 - 2 * tx);
+          const sy = ty * ty * (3 - 2 * ty);
+          const i0 = x0 % p;
+          const i1 = (x0 + 1) % p;
+          const j0 = y0 % p;
+          const j1 = (y0 + 1) % p;
+          const a = L.lattice[j0 * p + i0];
+          const b = L.lattice[j0 * p + i1];
+          const d = L.lattice[j1 * p + i0];
+          const e = L.lattice[j1 * p + i1];
+          v += (a + (b - a) * sx + (d - a) * sy + (a - b - d + e) * sx * sy) * L.amp;
+          norm += L.amp;
+        }
+        v /= norm;
+        vals[y * size + x] = v;
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    }
+    const span = max - min || 1;
+    for (let k = 0; k < vals.length; k++) data[k * 4 + ci] = Math.round(((vals[k] - min) / span) * 255);
+  });
+  for (let k = 0; k < size * size; k++) data[k * 4 + 3] = 255;
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Soft contact shadows on the ground around everything standing on the island.
+ * Stamp footprints in world metres (x/z), then bake() blurs them once into LIFE.aoMap.
+ */
+export function createGroundAo({ size = 256, half = 64 } = {}) {
+  const grid = new Float32Array(size * size);
+  const cell = (half * 2) / size;
+  const span = (a, b) => [Math.max(0, Math.floor((a + half) / cell)), Math.min(size - 1, Math.floor((b + half) / cell))];
+  const put = (i, j, v) => {
+    const k = j * size + i;
+    if (grid[k] < v) grid[k] = v;
+  };
+
+  function stampBox(x0, z0, x1, z1, v = 1) {
+    const [i0, i1] = span(x0, x1);
+    const [j0, j1] = span(z0, z1);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) put(i, j, v);
+    }
+  }
+
+  // Soft round footprint (tree canopies, palm bases...)
+  function stampDisk(x, z, r, v = 1) {
+    const [i0, i1] = span(x - r, x + r);
+    const [j0, j1] = span(z - r, z + r);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const dx = -half + (i + 0.5) * cell - x;
+        const dz = -half + (j + 0.5) * cell - z;
+        const d2 = (dx * dx + dz * dz) / (r * r);
+        if (d2 < 1) put(i, j, v * (1 - d2 * 0.5));
+      }
+    }
+  }
+
+  // Oriented footprints: `inside(x, z)` decides per cell centre inside the given bounds
+  function stampWhere(x0, z0, x1, z1, inside) {
+    const [i0, i1] = span(x0, x1);
+    const [j0, j1] = span(z0, z1);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        if (inside(-half + (i + 0.5) * cell, -half + (j + 0.5) * cell)) put(i, j, 1);
+      }
+    }
+  }
+
+  function bake(sigma = 0.8) {
+    const s = sigma / cell;
+    const r = Math.ceil(s * 3);
+    const w = [];
+    let sum = 0;
+    for (let k = -r; k <= r; k++) {
+      const v = Math.exp(-(k * k) / (2 * s * s));
+      w.push(v);
+      sum += v;
+    }
+    for (let k = 0; k < w.length; k++) w[k] /= sum;
+
+    const tmp = new Float32Array(size * size);
+    for (let j = 0; j < size; j++) {
+      for (let i = 0; i < size; i++) {
+        let acc = 0;
+        for (let k = -r; k <= r; k++) {
+          const ii = i + k;
+          if (ii >= 0 && ii < size) acc += grid[j * size + ii] * w[k + r];
+        }
+        tmp[j * size + i] = acc;
+      }
+    }
+    const out = new Uint8Array(size * size);
+    for (let j = 1; j < size - 1; j++) {
+      for (let i = 1; i < size - 1; i++) {
+        let acc = 0;
+        for (let k = -r; k <= r; k++) {
+          const jj = j + k;
+          if (jj >= 0 && jj < size) acc += tmp[jj * size + i] * w[k + r];
+        }
+        out[j * size + i] = Math.round(Math.min(1, acc) * 255);
+      }
+    }
+    // (the outer ring stays 0, so anything sampled beyond the island edge gets no contact shadow)
+    const tex = new THREE.DataTexture(out, size, size, THREE.RedFormat, THREE.UnsignedByteType);
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    const old = LIFE.aoMap.value;
+    LIFE.aoMap.value = tex;
+    LIFE.aoScale.value = 1 / (half * 2);
+    if (old) old.dispose();
+    return tex;
+  }
+
+  return { stampBox, stampDisk, stampWhere, bake };
 }
 
 // =========================================================================
@@ -83,24 +292,46 @@ const PUSH_CODE = /* glsl */ `
   lifeDisp.y -= lifePk * lifeH * 0.5;
 `;
 
-const VERT_WORLD_Y = /* glsl */ `
+const VERT_WORLD = /* glsl */ `
 {
-  vec4 lifeWy = vec4(transformed, 1.0);
+  vec4 lifeWw = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
-    lifeWy = instanceMatrix * lifeWy;
+    lifeWw = instanceMatrix * lifeWw;
   #endif
-  vLifeY = (modelMatrix * lifeWy).y;
+  vLifeW = (modelMatrix * lifeWw).xyz;
+}
+`;
+
+// Shared by every patched surface: drifting cloud shadows + baked ground contact shadows
+const SURFACE_PARS = /* glsl */ `
+uniform float uLifeTime;
+uniform float uLifeCloud;
+uniform float uLifeGroundAo;
+uniform float uLifeAoScale;
+uniform vec2 uLifeSunXZ;
+uniform sampler2D uLifeNoise;
+uniform sampler2D uLifeAoMap;
+float lifeCloudShadow(vec3 wp) {
+  vec2 lifeCp = wp.xz - wp.y * uLifeSunXZ - uLifeTime * vec2(1.1, 0.62);
+  return smoothstep(0.5, 0.76, texture2D(uLifeNoise, lifeCp * 0.0112).r) * uLifeCloud;
+}
+float lifeGroundAoAt(vec3 wp) {
+  return min(1.0, texture2D(uLifeAoMap, wp.xz * uLifeAoScale + 0.5).r * 1.6) * uLifeGroundAo;
 }
 `;
 
 const FRAG_SHADE = /* glsl */ `
 {
+  // A passing cloud only blocks the direct sunlight (sky light & shade stay as they are)
+  outgoingLight -= (reflectedLight.directDiffuse + reflectedLight.directSpecular) * lifeCloudShadow(vLifeW);
   vec3 lifeUpV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   float lifeUp = dot(normal, lifeUpV);
-  float lifeAo = clamp(vLifeY / uLifeAoHeight, 0.0, 1.0);
+  float lifeAo = clamp(vLifeW.y / uLifeAoHeight, 0.0, 1.0);
   lifeAo = lifeAo * lifeAo * (3.0 - 2.0 * lifeAo);
   float lifeAoW = uLifeAoStrength * uLifeAoMul * (1.0 - lifeAo) * (1.0 - smoothstep(0.45, 0.92, lifeUp));
-  outgoingLight *= mix(vec3(1.0), uLifeAoColor, lifeAoW);
+  // Floors & lawns near the ground also pick up the contact shadows of whatever stands around them
+  lifeAoW += lifeGroundAoAt(vLifeW) * uLifeAoMul * smoothstep(0.55, 0.9, lifeUp) * (1.0 - smoothstep(0.1, 0.45, vLifeW.y));
+  outgoingLight *= mix(vec3(1.0), uLifeAoColor, min(lifeAoW, 0.85));
   // Soft sky rim on silhouettes (side-facing surfaces only, so flat tops never haze over)
   float lifeFr = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
   float lifeSide = (1.0 - smoothstep(0.5, 0.95, lifeUp)) * smoothstep(-0.95, -0.2, lifeUp);
@@ -108,6 +339,35 @@ const FRAG_SHADE = /* glsl */ `
   outgoingLight += uLifeRimColor * (lifeRim * uLifeRimStrength * uLifeRimMul);
 }
 `;
+
+// Ground, roads & cliffs: no rim/AO restyle, just cloud shadows + contact shadows
+const FRAG_GROUND = /* glsl */ `
+{
+  outgoingLight -= (reflectedLight.directDiffuse + reflectedLight.directSpecular) * lifeCloudShadow(vLifeW);
+  outgoingLight *= mix(vec3(1.0), uLifeAoColor, lifeGroundAoAt(vLifeW));
+}
+`;
+
+// Big soft lush / sun-kissed patches across the lawn so it never reads as one flat colour
+const GROUND_VAR = /* glsl */ `
+{
+  float lifeV = texture2D(uLifeNoise, vLifeW.xz * 0.0168 + vec2(0.31, 0.77)).g;
+  float lifeF = texture2D(uLifeNoise, vLifeW.xz * 0.071 + vec2(0.13, 0.41)).b;
+  diffuseColor.rgb *= mix(uLifeGroundA, uLifeGroundB, smoothstep(0.22, 0.78, lifeV * 0.78 + lifeF * 0.22));
+}
+`;
+
+function surfaceUniforms() {
+  return {
+    uLifeTime: LIFE.time,
+    uLifeCloud: LIFE.cloud,
+    uLifeGroundAo: LIFE.groundAo,
+    uLifeAoScale: LIFE.aoScale,
+    uLifeSunXZ: LIFE.sunXZ,
+    uLifeNoise: LIFE.noise,
+    uLifeAoMap: LIFE.aoMap,
+  };
+}
 
 const patchedMats = new WeakSet();
 
@@ -156,8 +416,7 @@ export function enlivenMaterial(mat, opts = {}) {
   const key = `life|${shade ? 'S' : ''}${wind ? 'W' : ''}${shake ? 'K' : ''}${gradient ? 'G' : ''}${flower ? 'F' : ''}${upNormals ? 'U' : ''}${push && wind ? 'P' : ''}`;
 
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, own, {
-      uLifeTime: LIFE.time,
+    Object.assign(shader.uniforms, own, surfaceUniforms(), {
       uLifeWind: LIFE.wind,
       uLifeRimColor: LIFE.rimColor,
       uLifeRimStrength: LIFE.rimStrength,
@@ -166,7 +425,7 @@ export function enlivenMaterial(mat, opts = {}) {
       uLifePush: LIFE.push,
     });
 
-    let vPars = 'uniform float uLifeTime;\nuniform float uLifeWind;\nuniform float uLifeWindAmp;\nuniform float uLifeWindBase;\nuniform float uLifeFlutter;\nvarying float vLifeY;\n';
+    let vPars = 'uniform float uLifeTime;\nuniform float uLifeWind;\nuniform float uLifeWindAmp;\nuniform float uLifeWindBase;\nuniform float uLifeFlutter;\nvarying vec3 vLifeW;\n';
     let vBegin = '';
     if (shake) vPars += 'attribute float aLifeShake;\n';
     if (push && wind) vPars += 'uniform vec3 uLifePush;\n';
@@ -181,16 +440,17 @@ export function enlivenMaterial(mat, opts = {}) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${vPars}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${vBegin}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_WORLD_Y}`);
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_WORLD}`);
 
-    let fPars = 'varying float vLifeY;\n';
+    let fPars = 'varying vec3 vLifeW;\n';
     if (usesTip) fPars += 'varying float vLifeTip;\n';
     if (gradient) fPars += 'uniform vec3 uLifeBase;\nuniform vec3 uLifeTip;\n';
     if (flower) fPars += 'uniform vec3 uLifeStem;\n';
     if (shade) {
       fPars +=
         'uniform vec3 uLifeRimColor;\nuniform float uLifeRimStrength;\nuniform vec3 uLifeAoColor;\nuniform float uLifeAoStrength;\n' +
-        'uniform float uLifeAoHeight;\nuniform float uLifeAoMul;\nuniform float uLifeRimMul;\n';
+        'uniform float uLifeAoHeight;\nuniform float uLifeAoMul;\nuniform float uLifeRimMul;\n' +
+        SURFACE_PARS;
     }
 
     let fs = shader.fragmentShader.replace('#include <common>', `#include <common>\n${fPars}`);
@@ -210,6 +470,38 @@ export function enlivenMaterial(mat, opts = {}) {
       fs = fs.replace('#include <opaque_fragment>', `${FRAG_SHADE}\n#include <opaque_fragment>`);
     }
     shader.fragmentShader = fs;
+  };
+  mat.customProgramCacheKey = () => key;
+  mat.needsUpdate = true;
+  return mat;
+}
+
+/**
+ * Light patch for the big flat surfaces (lawn, roads, courts, cliffs): cloud shadows + contact shadows.
+ * opts.variation adds soft lush / sun-kissed colour patches (the main lawn).
+ */
+export function enlivenGround(mat, { variation = false } = {}) {
+  if (!mat || patchedMats.has(mat)) return mat;
+  if (!(mat.isMeshLambertMaterial || mat.isMeshStandardMaterial || mat.isMeshPhongMaterial)) return mat;
+  patchedMats.add(mat);
+  mat.userData.life = { ground: true };
+  const key = `life|ground${variation ? 'V' : ''}`;
+
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, surfaceUniforms(), {
+      uLifeAoColor: LIFE.aoColor,
+      uLifeGroundA: LIFE.groundA,
+      uLifeGroundB: LIFE.groundB,
+    });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLifeW;\n')
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${VERT_WORLD}`);
+
+    let fPars = `varying vec3 vLifeW;\nuniform vec3 uLifeAoColor;\n${SURFACE_PARS}`;
+    if (variation) fPars += 'uniform vec3 uLifeGroundA;\nuniform vec3 uLifeGroundB;\n';
+    let fs = shader.fragmentShader.replace('#include <common>', `#include <common>\n${fPars}`);
+    if (variation) fs = fs.replace('#include <map_fragment>', `#include <map_fragment>\n${GROUND_VAR}`);
+    shader.fragmentShader = fs.replace('#include <opaque_fragment>', `${FRAG_GROUND}\n#include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => key;
   mat.needsUpdate = true;
