@@ -31,6 +31,18 @@ import {
   TIME_PRESETS,
 } from './worldVisuals.js';
 import { createRocketLaunchpad } from './rocketPad.js';
+import {
+  LIFE,
+  setLifeLook,
+  enlivenMaterial,
+  addShakeAttribute,
+  createShakeSystem,
+  createMeadow,
+  createButterflies,
+  createFireflies,
+  createVillagers,
+  createChimneySmoke,
+} from './lively.js';
 
 export const CAR_SKINS = {
   cobalt: {
@@ -563,6 +575,7 @@ export function createMiniWorld(
   sunLight.shadow.camera.bottom = -shHalf;
   sunLight.shadow.bias = -0.0005;
   sunLight.shadow.normalBias = 0.045;
+  sunLight.shadow.radius = isMobileGpu ? 1 : 2.2;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -665,6 +678,10 @@ export function createMiniWorld(
   const {
     boat: coastalSailboat,
     palmFrondMat,
+    palmFrondInst,
+    palmTrunkInst,
+    palmNutInst,
+    palmSpots,
     isletGrassMat,
     isletSandMat,
     rockInst,
@@ -672,7 +689,15 @@ export function createMiniWorld(
     lighthouseBeamPivot,
     lighthouseBeamMat,
   } = addCoastalDioramaDetails(scene, ISLAND_HALF, addStaticCollider, isMobileGpu);
-  const { motes: sunMotes, moteMat, applyBushSeason, lampHaloInst } = addStreetlampsAndFlora(scene, addStaticCollider, isMobileGpu);
+  const {
+    motes: sunMotes,
+    moteMat,
+    applyBushSeason,
+    lampHaloInst,
+    bushPuffInst,
+    bushBloomInst,
+    bushCoords,
+  } = addStreetlampsAndFlora(scene, addStaticCollider, isMobileGpu);
 
   // Click-to-Drive Waypoint Target Ripple Ring (Animated RGB Prism!)
   const waypointGroup = new THREE.Group();
@@ -790,9 +815,11 @@ export function createMiniWorld(
   for (const ch of letters) {
     const { shape, width } = createBlockLetterShape(ch);
     const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+    // Pivot at the bottom-centre so each letter can hop, squash & stretch in place
+    geo.translate(-width / 2, 0, -extrudeSettings.depth / 2);
     const sideMat = ch === 'I' ? letterAccentSideMat : letterSideMat;
     const mesh = new THREE.Mesh(geo, [letterFrontMat, sideMat]);
-    mesh.position.set(cursorX, 0.06, 0);
+    mesh.position.set(cursorX + width / 2, 0.06, extrudeSettings.depth / 2);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     builtLetters.push(mesh);
@@ -1706,6 +1733,17 @@ export function createMiniWorld(
   smkSignFace.position.set(0, 4.74, 1.58);
   studioGroup.add(smkSign, smkSignFace);
 
+  // Brick chimney on the back slope (its smoke puffs are animated by the living-world layer)
+  const chimneyMat = new THREE.MeshStandardMaterial({ color: '#b65a3c', roughness: 0.82 });
+  const chimney = new THREE.Mesh(new RoundedBoxGeometry(0.62, 1.15, 0.62, 2, 0.05), chimneyMat);
+  chimney.position.set(2.3, 4.38, -1.3);
+  chimney.castShadow = true;
+  chimney.receiveShadow = true;
+  const chimneyCap = new THREE.Mesh(new RoundedBoxGeometry(0.8, 0.14, 0.8, 2, 0.03), villaTrimMat);
+  chimneyCap.position.set(2.3, 4.98, -1.3);
+  chimneyCap.castShadow = true;
+  studioGroup.add(chimney, chimneyCap);
+
   const dishGroup = new THREE.Group();
   dishGroup.position.set(-2.1, 4.5, -1.25);
   const dishStem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.7, 10), steelMat);
@@ -2341,7 +2379,7 @@ export function createMiniWorld(
   const coneItems = [];
   const puffItems = [];
 
-  treeSpots.forEach(([x, z, sc, style]) => {
+  treeSpots.forEach(([x, z, sc, style], tree) => {
     addStaticCollider(x, z, 0.65 * sc);
 
     tDummy.position.set(x, 0.76 * sc, z);
@@ -2367,7 +2405,7 @@ export function createMiniWorld(
         tDummy.rotation.set(0, ry, 0);
         tDummy.scale.set(tr * sc, th * sc, tr * sc);
         tDummy.updateMatrix();
-        coneItems.push({ mat: tDummy.matrix.clone(), hex, cIdx, isHi });
+        coneItems.push({ mat: tDummy.matrix.clone(), hex, cIdx, isHi, tree });
       });
     } else if (kind === 1) {
       // Lush 4-Puff Sunlit Oak Canopy
@@ -2382,7 +2420,7 @@ export function createMiniWorld(
         tDummy.rotation.set(0, 0, 0);
         tDummy.scale.setScalar(pr * sc);
         tDummy.updateMatrix();
-        puffItems.push({ mat: tDummy.matrix.clone(), hex, cIdx, isHi });
+        puffItems.push({ mat: tDummy.matrix.clone(), hex, cIdx, isHi, tree });
       });
     } else {
       // Tall Sculpted Mediterranean Cypress Tree
@@ -2390,17 +2428,17 @@ export function createMiniWorld(
       tDummy.rotation.set(0, 0, 0);
       tDummy.scale.set(0.76 * sc, 1.1 * sc, 0.76 * sc);
       tDummy.updateMatrix();
-      puffItems.push({ mat: tDummy.matrix.clone(), hex: hexMain, cIdx, isHi: false });
+      puffItems.push({ mat: tDummy.matrix.clone(), hex: hexMain, cIdx, isHi: false, tree });
 
       tDummy.position.set(x, 2.95 * sc, z);
       tDummy.scale.set(0.57 * sc, 0.9 * sc, 0.57 * sc);
       tDummy.updateMatrix();
-      puffItems.push({ mat: tDummy.matrix.clone(), hex: hexHi, cIdx, isHi: true });
+      puffItems.push({ mat: tDummy.matrix.clone(), hex: hexHi, cIdx, isHi: true, tree });
 
       tDummy.position.set(x, 3.95 * sc, z);
       tDummy.scale.set(0.45 * sc, 1.15 * sc, 0.45 * sc);
       tDummy.updateMatrix();
-      coneItems.push({ mat: tDummy.matrix.clone(), hex: hexMain, cIdx, isHi: false });
+      coneItems.push({ mat: tDummy.matrix.clone(), hex: hexMain, cIdx, isHi: false, tree });
     }
   });
 
@@ -4595,6 +4633,7 @@ export function createMiniWorld(
   // 11C. DYNAMIC WORLD CUSTOMIZER: 4 SEASONS, DAY/SUNSET/NIGHT, CAR SKINS, RGB & PHOTO MODE
   // =========================================================================
   let currentSeason = 'summer';
+  let life = null; // Living-world layer (meadow, wind, villagers, butterflies...) - created after batching
   let currentTime = 'sunset';
   let currentCarSkin = 'cobalt';
   let currentRgbMode = 'rainbow';
@@ -4657,6 +4696,8 @@ export function createMiniWorld(
     moteMat.uniforms.uMode.value = p.weatherMode;
     moteMat.uniforms.uColorA.value.set(p.weatherColorA);
     moteMat.uniforms.uColorB.value.set(p.weatherColorB);
+    if (life) life.meadow.setSeason(key);
+    refreshLifeAmbience();
     if (paused) renderer.render(scene, camera);
   }
 
@@ -4714,6 +4755,8 @@ export function createMiniWorld(
     headlightMat.emissiveIntensity = tp.isNight ? 3.2 : 1.8;
     carRgbGlow.scale.setScalar(tp.isNight ? 1.34 : 1.0);
     boatGlow.scale.setScalar(tp.isNight ? 1.24 : 1.0);
+    setLifeLook(key);
+    refreshLifeAmbience();
     renderer.shadowMap.needsUpdate = true;
     if (paused) renderer.render(scene, camera);
   }
@@ -4924,6 +4967,9 @@ export function createMiniWorld(
     car.landingSquish = -0.14; // Cheerful upward hop!
     hornAnim = 1.0;
     onSoundEvent('horn');
+    // Villagers nearby wave back & the IRHAM letters do a little hop wave
+    if (life) life.villagers.onHorn();
+    if (vehicleMode === 'car' && Math.hypot(car.x, car.z + 3) < 30) triggerLetterWave();
   }
 
   function resetCamera() {
@@ -6058,6 +6104,7 @@ export function createMiniWorld(
     moteMat.uniforms.uTime.value = now;
     starMat.uniforms.uTime.value = now;
     skyUniforms.uTime.value = now;
+    LIFE.time.value = now;
     // Pulse launchpad gantry aviation beacon on Earth
     rocketLaunchpad.gantryBeacon.scale.setScalar(0.85 + Math.sin(now * 5.5) * 0.25);
 
@@ -6071,8 +6118,9 @@ export function createMiniWorld(
       if (!reducedMotion) boatRoot.position.y = -0.52 + Math.sin(now * 1.6) * 0.07;
     }
     stepDynamicPropsAndBall(dt);
-    stepParticles(dt);
     const fol = vehicleMode === 'boat' ? boat : car;
+    updateLife(dt, now, fol);
+    stepParticles(dt);
 
     // Collectible Spinning GitHub Stars Check & Animation
     for (let i = 0; i < starCollectibles.length; i++) {
@@ -6607,6 +6655,543 @@ export function createMiniWorld(
     }
   }
 
+  // =========================================================================
+  // 15. LIVING WORLD LAYER: WIND, BUMP WIGGLES, MEADOW, BUTTERFLIES, FIREFLIES, VILLAGERS & SMOKE
+  // =========================================================================
+
+  // Occupancy grid of everything standing on the island, so grass & flowers only grow on open lawn.
+  function buildMeadowMask() {
+    const CELL = 0.5;
+    const HALF = 50;
+    const N = Math.ceil((HALF * 2) / CELL);
+    const blocked = new Uint8Array(N * N);
+    const toCell = (v) => Math.floor((v + HALF) / CELL);
+    const clampCell = (c) => Math.min(N - 1, Math.max(0, c));
+    const markRect = (x0, z0, x1, z1) => {
+      if (x1 < -HALF || z1 < -HALF || x0 > HALF || z0 > HALF) return;
+      const i0 = clampCell(toCell(x0));
+      const i1 = clampCell(toCell(x1));
+      const j0 = clampCell(toCell(z0));
+      const j1 = clampCell(toCell(z1));
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) blocked[j * N + i] = 1;
+      }
+    };
+
+    const skip = new Set();
+    [
+      carRoot,
+      carContactShadow,
+      boatRoot,
+      soccerBallMesh,
+      waypointGroup,
+      oceanMesh,
+      skyDome,
+      starField,
+      moonMesh,
+      cloudRing,
+      sunMotes,
+      groundMesh,
+      upperCliff,
+      lowerCliff,
+      sandRim,
+      coastalSailboat,
+    ].forEach((root) => {
+      if (root) root.traverse((n) => skip.add(n));
+    });
+
+    scene.updateMatrixWorld(true);
+    const MARGIN = 0.3;
+    const wBox = new THREE.Box3();
+    const lBox = new THREE.Box3();
+    const inv = new THREE.Matrix4();
+    const ray = new THREE.Ray();
+    const instM = new THREE.Matrix4();
+    const scl = new THREE.Vector3();
+
+    const stamp = (geo, worldMatrix) => {
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      wBox.copy(geo.boundingBox).applyMatrix4(worldMatrix);
+      if (wBox.isEmpty() || wBox.max.y < 0.004 || wBox.min.y > 0.9) return;
+      const w = wBox.max.x - wBox.min.x;
+      const d = wBox.max.z - wBox.min.z;
+      if (w > 80 || d > 80) return;
+      if (w * d < 9) {
+        markRect(wBox.min.x - MARGIN, wBox.min.z - MARGIN, wBox.max.x + MARGIN, wBox.max.z + MARGIN);
+        return;
+      }
+      // Big footprints (diagonal roads, courts, terraces): precise vertical ray vs. the oriented local box
+      if (wBox.max.x + MARGIN < -HALF || wBox.max.z + MARGIN < -HALF || wBox.min.x - MARGIN > HALF || wBox.min.z - MARGIN > HALF) return;
+      inv.copy(worldMatrix).invert();
+      scl.setFromMatrixScale(worldMatrix);
+      lBox.copy(geo.boundingBox);
+      lBox.min.x -= MARGIN / (scl.x || 1);
+      lBox.max.x += MARGIN / (scl.x || 1);
+      lBox.min.y -= MARGIN / (scl.y || 1);
+      lBox.max.y += MARGIN / (scl.y || 1);
+      lBox.min.z -= MARGIN / (scl.z || 1);
+      lBox.max.z += MARGIN / (scl.z || 1);
+      const i0 = clampCell(toCell(wBox.min.x - MARGIN));
+      const i1 = clampCell(toCell(wBox.max.x + MARGIN));
+      const j0 = clampCell(toCell(wBox.min.z - MARGIN));
+      const j1 = clampCell(toCell(wBox.max.z + MARGIN));
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const k = j * N + i;
+          if (blocked[k]) continue;
+          ray.origin.set(-HALF + (i + 0.5) * CELL, 30, -HALF + (j + 0.5) * CELL);
+          ray.direction.set(0, -1, 0);
+          ray.applyMatrix4(inv);
+          if (ray.intersectsBox(lBox)) blocked[k] = 1;
+        }
+      }
+    };
+
+    scene.traverseVisible((o) => {
+      if (!o.isMesh || !o.geometry || skip.has(o)) return;
+      if (o.isInstancedMesh) {
+        for (let k = 0; k < o.count; k++) {
+          o.getMatrixAt(k, instM);
+          instM.premultiply(o.matrixWorld);
+          stamp(o.geometry, instM);
+        }
+        return;
+      }
+      stamp(o.geometry, o.matrixWorld);
+    });
+
+    // Trees, lamps, palms, towers... keep a little clearing around every collider
+    for (const c of staticColliders) {
+      const r = c.r + 0.35;
+      if (c.x + r < -HALF || c.z + r < -HALF || c.x - r > HALF || c.z - r > HALF) continue;
+      const i0 = clampCell(toCell(c.x - r));
+      const i1 = clampCell(toCell(c.x + r));
+      const j0 = clampCell(toCell(c.z - r));
+      const j1 = clampCell(toCell(c.z + r));
+      for (let j = j0; j <= j1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const dx = -HALF + (i + 0.5) * CELL - c.x;
+          const dz = -HALF + (j + 0.5) * CELL - c.z;
+          if (dx * dx + dz * dz < r * r) blocked[j * N + i] = 1;
+        }
+      }
+    }
+
+    // Stay on the green lawn (the ground texture fades to a sandy shore near the rim & corners)
+    return (x, z) => {
+      if (Math.abs(x) > 47 || Math.abs(z) > 47 || x * x + z * z > 57 * 57) return false;
+      return !blocked[clampCell(toCell(z)) * N + clampCell(toCell(x))];
+    };
+  }
+
+  function createLifeLayer(isFree) {
+    const lowGpu = isMobileGpu;
+
+    // ---- 1. Wind for every plant + bump wiggles on the ones the rover can brush past
+    const treeWind = { amp: 0.0035, flutter: 0, base: 0 };
+    const leafWind = { amp: 0.0035, flutter: 0.012, base: 0 };
+    const palmWind = { amp: 0.0042, flutter: 0, base: 0 };
+    const bushWind = { amp: 0.05, flutter: 0.01, base: 0 };
+    const isleWind = { amp: 0.003, flutter: 0, base: -0.4 };
+    const plantCfg = new Map([
+      [treeTrunkInst.material, { wind: treeWind, shake: true }],
+      [treeConeInst.material, { wind: leafWind, shake: true }],
+      [treePuffInst.material, { wind: leafWind, shake: true }],
+      [palmTrunkInst.material, { wind: palmWind, shake: true }],
+      [palmFrondMat, { wind: { ...palmWind, flutter: 0.02 }, shake: true }],
+      [palmNutInst.material, { wind: palmWind, shake: true }],
+      [bushPuffInst.material, { wind: bushWind, shake: true }],
+      [bushBloomInst.material, { wind: { ...bushWind, flutter: 0.014 }, shake: true }],
+      [palmTrunkMat2, { wind: isleWind }],
+      [palmLeafMat2, { wind: { ...isleWind, flutter: 0.018 } }],
+      [palmNutMat2, { wind: isleWind }],
+      [monasPineMat, { wind: { amp: 0.004, flutter: 0.008, base: 1.2 } }],
+      [hedgeMat, { wind: { amp: 0.05, flutter: 0.008, base: 0.4 } }],
+      [urnLeafMat, { wind: { amp: 0.05, flutter: 0.008, base: 0.8 } }],
+    ]);
+
+    const range = (start, n) => Array.from({ length: n }, (_, k) => start + k);
+    const shakeTargets = [];
+    const trunkShake = addShakeAttribute(treeTrunkInst);
+    const coneShake = addShakeAttribute(treeConeInst);
+    const puffShake = addShakeAttribute(treePuffInst);
+    const coneIdx = treeSpots.map(() => []);
+    const puffIdx = treeSpots.map(() => []);
+    coneItems.forEach((d, i) => coneIdx[d.tree].push(i));
+    puffItems.forEach((d, i) => puffIdx[d.tree].push(i));
+    treeSpots.forEach(([x, z, sc], ti) => {
+      shakeTargets.push({
+        kind: 'tree',
+        x,
+        z,
+        r: 0.65 * sc,
+        top: 3.1 * sc,
+        amt: 0,
+        wasActive: false,
+        touching: false,
+        attrs: [
+          { attr: trunkShake, idx: [ti] },
+          { attr: coneShake, idx: coneIdx[ti] },
+          { attr: puffShake, idx: puffIdx[ti] },
+        ],
+      });
+    });
+    // Palms: 5 trunk segments, 3 coconuts & 12 fronds each (palmSpots order); islet palms are out of reach
+    const palmTrunkShake = addShakeAttribute(palmTrunkInst);
+    const palmNutShake = addShakeAttribute(palmNutInst);
+    const palmFrondShake = addShakeAttribute(palmFrondInst);
+    palmSpots.forEach(([x, z, sc, , onIsland], pi) => {
+      if (!onIsland) return;
+      shakeTargets.push({
+        kind: 'palm',
+        x,
+        z,
+        r: 0.55 * sc,
+        top: 4.0 * sc,
+        amt: 0,
+        wasActive: false,
+        touching: false,
+        attrs: [
+          { attr: palmTrunkShake, idx: range(pi * 5, 5) },
+          { attr: palmNutShake, idx: range(pi * 3, 3) },
+          { attr: palmFrondShake, idx: range(pi * 12, 12) },
+        ],
+      });
+    });
+    // Flower bushes: 3 puffs + 4 blooms each (the rover can drive right through them)
+    const bushPuffShake = addShakeAttribute(bushPuffInst);
+    const bushBloomShake = addShakeAttribute(bushBloomInst);
+    bushCoords.forEach(([x, z, sc], bi) => {
+      shakeTargets.push({
+        kind: 'bush',
+        x,
+        z,
+        r: 0.5 * sc,
+        top: 0.85 * sc,
+        amt: 0,
+        wasActive: false,
+        touching: false,
+        attrs: [
+          { attr: bushPuffShake, idx: range(bi * 3, 3) },
+          { attr: bushBloomShake, idx: range(bi * 4, 4) },
+        ],
+      });
+    });
+    const shake = createShakeSystem(shakeTargets);
+
+    // ---- 2. Meadow grass tufts & wildflower patches on the open lawn
+    const meadow = createMeadow({
+      scene,
+      isFree,
+      grassCount: lowGpu ? 1200 : 2600,
+      flowerCount: lowGpu ? 240 : 480,
+    });
+    if (currentQuality === 'low') meadow.setDensity(lowGpu ? 0.5 : 0.65);
+
+    // ---- 3. Butterflies around flowers & bushes by day, fireflies around trees at night
+    const bushSpots = bushCoords.map(([x, z]) => [x, z]);
+    const butterflies = createButterflies({
+      scene,
+      homes: [...meadow.clusters, ...bushSpots],
+      count: lowGpu ? 10 : 16,
+    });
+    const fireflies = createFireflies({
+      scene,
+      spots: [...treeSpots.map(([x, z]) => [x, z]), ...meadow.clusters, ...bushSpots],
+      count: lowGpu ? 70 : 140,
+    });
+
+    // ---- 4. Villagers living their little lives around every zone
+    scene.updateMatrixWorld(true);
+    const museumSpot = museumGroup.localToWorld(new THREE.Vector3(-3.2, 0, 1.6));
+    const benchSpot = bench.localToWorld(new THREE.Vector3(0, 0, 0.04));
+    const SKIN = ['#8d5524', '#c68642', '#e0ac69', '#d1a374', '#a0522d'];
+    const villagerDefs = [
+      // Plaza stroller looping around the IRHAM monument square
+      {
+        kind: 'walk',
+        path: [[-6.2, 1.4, 1.5], [4.9, 1.4], [5.2, 9.6, 2.5], [-6.0, 9.8]],
+        shirt: '#f97316',
+        pants: '#1e3a8a',
+        skin: SKIN[1],
+        hair: '#1f1a17',
+        speed: 1.05,
+      },
+      // Selfie in front of the giant letters (pink hijab)
+      { kind: 'selfie', x: 2.3, z: -0.85, yaw: 0.05, shirt: '#fde68a', sleeves: '#fde68a', pants: '#7c3aed', skin: SKIN[2], hair: '#ec4899' },
+      // Gallery visitors
+      {
+        kind: 'walk',
+        path: [[-9.5, -26.4, 3], [10.5, -26.4, 3], [10.5, -34.6, 2], [-9.5, -34.6, 2]],
+        shirt: '#0ea5e9',
+        pants: '#334155',
+        skin: SKIN[2],
+        hair: '#3b2f2f',
+        speed: 0.9,
+      },
+      { kind: 'watch', x: 11.2, z: -17.6, yaw: 2.02, shirt: '#a855f7', pants: '#1f2937', skin: SKIN[0], hair: '#111827' },
+      // Museum guest admiring the hero frames
+      {
+        kind: 'watch',
+        x: museumSpot.x,
+        y: 0.22,
+        z: museumSpot.z,
+        yaw: museumRotY + Math.PI,
+        shirt: '#10b981',
+        pants: '#78350f',
+        skin: SKIN[1],
+        hair: '#4b3621',
+      },
+      // SMK student in uniform strolling through the Skills Park
+      {
+        kind: 'walk',
+        path: [[36.4, -3.2, 2], [41.6, -3.2], [41.6, 7.4, 2.5], [36.4, 7.4]],
+        shirt: '#f8fafc',
+        sleeves: '#f8fafc',
+        pants: '#6b7280',
+        skin: SKIN[3],
+        hair: '#1c1917',
+        speed: 1.15,
+      },
+      // Boulevard jogger
+      {
+        kind: 'walk',
+        path: [
+          [5.0, 12.6],
+          [5.0, 16.8],
+          [4.3, 18.0],
+          [5.0, 19.2],
+          [5.0, 27.4, 1.5],
+          [-4.8, 27.4],
+          [-4.8, 19.2],
+          [-4.1, 18.0],
+          [-4.8, 16.8],
+          [-4.8, 12.6, 1.5],
+        ],
+        shirt: '#facc15',
+        pants: '#1e40af',
+        skin: SKIN[2],
+        hair: '#2d2a26',
+        speed: 1.6,
+      },
+      // Grandpa resting on the postbox bench
+      { kind: 'sit', x: benchSpot.x, y: 0.58, z: benchSpot.z, yaw: -0.45, shirt: '#ef4444', pants: '#374151', skin: SKIN[0], hair: '#d4d4d8' },
+      // Fisherman in a caping hat at the end of the pier
+      { kind: 'fish', x: 62.15, y: 0.05, z: 21.7, yaw: Math.PI / 2, shirt: '#2563eb', pants: '#57534e', skin: SKIN[4], hair: '#1c1917', hat: '#e8c27a' },
+    ];
+    const villagers = createVillagers({ scene, defs: villagerDefs });
+
+    // ---- 5. Cozy smoke from the villa chimney
+    const smokeAt = studioGroup.localToWorld(new THREE.Vector3(2.3, 5.12, -1.3));
+    const smoke = createChimneySmoke({ scene, x: smokeAt.x, y: smokeAt.y, z: smokeAt.z, count: lowGpu ? 7 : 10 });
+
+    // ---- 6. Stylized shading (soft sky rim + contact occlusion) on every remaining lit model
+    const flatMats = new Set([
+      groundMat,
+      sharedRoadMat,
+      courtMat,
+      upperCliff.material,
+      lowerCliff.material,
+      sandRim.material,
+      isletGrassMat,
+      isletSandMat,
+      islandGrassMat,
+      islandSandMat,
+      islandBeachShelfMat,
+    ]);
+    const vehicleMats = new Set();
+    [carRoot, boatRoot, coastalSailboat].forEach((root) =>
+      root.traverse((o) => {
+        if (!o.material) return;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => vehicleMats.add(m));
+      }),
+    );
+    scene.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m || flatMats.has(m) || m.transparent || m.userData.life) continue;
+        enlivenMaterial(m, { ...(plantCfg.get(m) || {}), ao: !vehicleMats.has(m) });
+      }
+    });
+
+    return {
+      meadow,
+      butterflies,
+      fireflies,
+      villagers,
+      smoke,
+      shake,
+      ctx: { carActive: false, carX: 0, carZ: 0, carSpeed: 0, carAirborne: false, reducedMotion: false, waterY: -0.66 },
+    };
+  }
+
+  // Butterflies, fireflies & chimney smoke follow both the season and the time of day
+  function refreshLifeAmbience() {
+    if (!life) return;
+    const night = currentTime === 'night';
+    // Reduced-motion visitors get a calm scene: no fluttering butterflies or blinking fireflies
+    const ambient = reducedMotion ? 0 : 1;
+    const flyShare = ambient * ({ spring: 1, summer: 0.85, autumn: 0.45, winter: 0 }[currentSeason] ?? 0.85);
+    life.butterflies.setAmount(night ? 0 : currentTime === 'sunset' ? flyShare * 0.6 : flyShare);
+    const glowShare = ambient * (currentSeason === 'winter' ? 0 : currentSeason === 'autumn' ? 0.6 : 1);
+    life.fireflies.setAmount(night ? glowShare : currentTime === 'sunset' ? glowShare * 0.2 : 0);
+    life.smoke.setNight(night);
+  }
+
+  function spawnLeafBurst(t, spd) {
+    const p = SEASON_PRESETS[currentSeason];
+    const cols =
+      t.kind === 'bush'
+        ? [...p.bloomColors, ...p.bushColors]
+        : t.kind === 'palm'
+          ? [p.palmFrond, p.palmFrond, '#a3e635']
+          : [...p.treeMain, ...p.treeHi];
+    const n = Math.min(9, 3 + Math.round(spd * 0.45));
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const out = 0.5 + Math.random() * 1.3;
+      spawnParticle(
+        t.x + Math.cos(a) * t.r * 1.4,
+        t.top * (0.55 + Math.random() * 0.4),
+        t.z + Math.sin(a) * t.r * 1.4,
+        Math.cos(a) * out,
+        0.6 + Math.random() * 1.1,
+        Math.sin(a) * out,
+        cols[Math.floor(Math.random() * cols.length)],
+        t.kind === 'bush' ? 0.26 : 0.32,
+        1.0 + Math.random() * 0.5,
+      );
+    }
+  }
+
+  function updateLife(dt, now, fol) {
+    if (!life) return;
+    LIFE.time.value = now;
+    LIFE.wind.value = reducedMotion ? 0 : 1;
+    const onWheels = vehicleMode === 'car';
+    LIFE.push.value.set(onWheels ? car.x : 9999, onWheels ? car.y : 99, onWheels ? car.z : 9999);
+
+    const ctx = life.ctx;
+    ctx.carActive = onWheels;
+    ctx.carX = car.x;
+    ctx.carZ = car.z;
+    ctx.carSpeed = car.speed;
+    ctx.carAirborne = car.airborne;
+    ctx.reducedMotion = reducedMotion;
+    life.villagers.update(dt, now, ctx);
+    life.fireflies.update(dt);
+
+    if (!reducedMotion) {
+      life.butterflies.update(dt, now, ctx);
+      life.smoke.update(dt, now);
+
+      // Brushing past (or bumping into) trees, palms & bushes makes them wiggle and shed a few leaves
+      if (onWheels && car.y < 1.4) {
+        const spd = Math.abs(car.speed);
+        for (const t of life.shake.targets) {
+          const dx = car.x - t.x;
+          const dz = car.z - t.z;
+          const reach = 1.16 + t.r + 0.2;
+          if (dx * dx + dz * dz < reach * reach) {
+            if (!t.touching && spd > 0.6) {
+              life.shake.poke(t, Math.min(1, 0.4 + spd * 0.08));
+              spawnLeafBurst(t, spd);
+            } else if (spd > 0.6) {
+              life.shake.poke(t, dt * Math.min(spd, 10) * 0.12);
+            }
+            t.touching = true;
+          } else {
+            t.touching = false;
+          }
+        }
+      }
+      life.shake.update(dt);
+    }
+
+    updateLetterWave(dt, fol);
+  }
+
+  // ---- IRHAM letters: a playful hop-wave every few seconds (and whenever the horn honks nearby)
+  let letterWaveT = -1;
+  let letterWaveTimer = 6;
+  const letterTmp = new THREE.Vector3();
+  function triggerLetterWave() {
+    if (reducedMotion || letterWaveT >= 0) return;
+    letterWaveT = 0;
+    builtLetters.forEach((m) => {
+      m.userData.landed = false;
+    });
+  }
+
+  function updateLetterWave(dt, fol) {
+    letterWaveTimer -= dt;
+    if (letterWaveTimer <= 0) {
+      letterWaveTimer = 10 + Math.random() * 6;
+      if (Math.hypot(fol.x, fol.z + 3) < 48) triggerLetterWave();
+    }
+    if (letterWaveT < 0) return;
+    letterWaveT += dt;
+    let running = false;
+    for (let i = 0; i < builtLetters.length; i++) {
+      const m = builtLetters[i];
+      const t = letterWaveT - i * 0.12;
+      let y = 0;
+      let sx = 1;
+      let sy = 1;
+      let rz = 0;
+      if (t < 0) {
+        running = true;
+      } else if (t < 0.8) {
+        running = true;
+        if (t < 0.1) {
+          // Anticipation squash
+          const k = Math.sin((t / 0.1) * Math.PI * 0.5);
+          sy = 1 - 0.14 * k;
+          sx = 1 + 0.07 * k;
+        } else if (t < 0.6) {
+          // Airborne stretch + tiny wobble
+          const k = (t - 0.1) / 0.5;
+          const s = Math.sin(k * Math.PI);
+          y = s * 0.62;
+          sy = 1 + 0.1 * s;
+          sx = 1 - 0.05 * s;
+          rz = Math.sin(k * Math.PI * 2) * 0.07 * (i % 2 ? 1 : -1);
+        } else {
+          // Landing squash + a puff of dust
+          if (!m.userData.landed) {
+            m.userData.landed = true;
+            m.getWorldPosition(letterTmp);
+            for (let k = 0; k < 3; k++) {
+              const a = Math.random() * Math.PI * 2;
+              spawnParticle(
+                letterTmp.x + Math.cos(a) * 0.5,
+                letterTmp.y + 0.05,
+                letterTmp.z + 0.45 + Math.sin(a) * 0.25,
+                Math.cos(a) * 1.4,
+                0.9,
+                Math.abs(Math.sin(a)) * 0.8,
+                '#f5e6d3',
+                0.3,
+                0.45,
+              );
+            }
+          }
+          const k = (t - 0.6) / 0.2;
+          const s = Math.sin(k * Math.PI);
+          sy = 1 - 0.12 * s;
+          sx = 1 + 0.06 * s;
+        }
+      }
+      m.position.y = 0.06 + y;
+      m.scale.set(sx, sy, sx);
+      m.rotation.z = rz;
+    }
+    // Refresh hopping-letter shadows every other frame (or once more when the wave settles)
+    if (renderer.shadowMap.enabled && (frames % 2 === 0 || !running)) renderer.shadowMap.needsUpdate = true;
+    if (!running) letterWaveT = -1;
+  }
+
   function setQuality(mode = 'auto') {
     const next = mode === 'low' || mode === 'high' ? mode : isMobileGpu ? 'low' : 'high';
     currentQuality = next;
@@ -6625,12 +7210,16 @@ export function createMiniWorld(
       useEnvMap = true;
       pmrem.dispose();
     }
+    if (life) life.meadow.setDensity(isLow ? (isMobileGpu ? 0.5 : 0.65) : 1);
     setTimeOfDay(currentTime);
     renderer.shadowMap.needsUpdate = true;
     if (paused) renderer.render(scene, camera);
   }
 
+  // Meadow mask must be measured from the individual meshes (before they are merged into batches)
+  const meadowFree = buildMeadowMask();
   optimizeStaticWorld();
+  life = createLifeLayer(meadowFree);
 
   // Initialize default golden-hour lighting cleanly (after all state & scene objects are ready)
   setTimeOfDay('sunset');

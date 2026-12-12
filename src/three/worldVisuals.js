@@ -1242,7 +1242,21 @@ export function addCoastalDioramaDetails(scene, islandHalf, addStaticCollider, l
   boat.add(hull, stripe, mast, mainSail, pennant);
   scene.add(boat);
 
-  return { boat, palmFrondMat, isletGrassMat, isletSandMat, rockInst, rockData, lighthouseBeamPivot, lighthouseBeamMat };
+  return {
+    boat,
+    palmFrondMat,
+    palmFrondInst,
+    palmTrunkInst,
+    palmNutInst,
+    // 12 fronds per palm, in palmSpots order: [x, z, scale, lean, hasCollider]
+    palmSpots,
+    isletGrassMat,
+    isletSandMat,
+    rockInst,
+    rockData,
+    lighthouseBeamPivot,
+    lighthouseBeamMat,
+  };
 }
 
 // =========================================================================
@@ -1483,5 +1497,6 @@ export function addStreetlampsAndFlora(scene, addStaticCollider, lowQuality = fa
   motes.frustumCulled = false;
   scene.add(motes);
 
-  return { motes, moteMat, applyBushSeason, lampHaloInst };
+  // 3 puffs + 4 blooms per bush, in bushCoords order: [x, z, scale]
+  return { motes, moteMat, applyBushSeason, lampHaloInst, bushPuffInst: puffInst, bushBloomInst: bloomInst, bushCoords, lampCoords };
 }
